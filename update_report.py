@@ -32,10 +32,11 @@ SUMMARY_FILE = os.path.join(DATA_DIR, "summary.json")
 FUTURES_FILE = os.path.join(DATA_DIR, "futures.json")
 SCREENER_FILE = os.path.join(DATA_DIR, "screener.json")
 PAPER_FILE = os.path.join(DATA_DIR, "paper_trade.json")
+TICKER_META_FILE = os.path.join(DATA_DIR, "ticker_meta.json")
 
 MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
-DAILY_CALENDAR_DAYS = 740
+DAILY_CALENDAR_DAYS = 1820
 HOURLY_CALENDAR_DAYS = 40
 
 INDICES = [
@@ -222,7 +223,7 @@ def get_hourly_bars(ticker, calendar_days=HOURLY_CALENDAR_DAYS):
         return []
 
 
-def format_daily_candles(bars, limit=505, decimals=2):
+def format_daily_candles(bars, limit=1300, decimals=2):
     return [
         {
             "time": b["time"] if isinstance(b.get("time"), str) else datetime.fromtimestamp(b["t"] / 1000, timezone.utc).strftime("%Y-%m-%d"),
@@ -718,7 +719,7 @@ def fetch_futures_and_cot(universe_tickers):
             dates_10y = [idx.strftime("%Y-%m-%d") for idx in sub.index]
             seas = calc_10y_seasonality(closes_10y, dates_10y, forward_days=20)
 
-            sub_2y = sub.tail(505)
+            sub_2y = sub.tail(1265)
             bars = []
             for idx, row in sub_2y.iterrows():
                 o_v = float(row["Open"]) if row["Open"] == row["Open"] else float(row["Close"])
@@ -882,9 +883,9 @@ def ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym=None, latest_date=""
     need_api = (len(bars) < 10) or (latest_date and str(bars[-1].get("time") or "")[:10] < latest_date)
     if need_api and API_KEY:
         try:
-            m_bars = get_daily_bars(tk, calendar_days=380)
+            m_bars = get_daily_bars(tk, calendar_days=DAILY_CALENDAR_DAYS)
             if m_bars:
-                bars = format_daily_candles(m_bars, limit=300, decimals=2)
+                bars = format_daily_candles(m_bars, limit=1300, decimals=2)
         except Exception:
             pass
 
@@ -1597,6 +1598,58 @@ def build_ai_brief(trade_date, indices, breadth, sectors):
     return fallback
 
 
+
+def fetch_and_update_ticker_meta(tickers, existing_meta):
+    """Fetch market_cap & 1-sentence Cantonese description (cached in data/ticker_meta.json)."""
+    meta = dict(existing_meta or {})
+    if not API_KEY:
+        return meta
+    new_cnt = 0
+    for tk in tickers:
+        tk = str(tk or "").strip().upper()
+        if not tk or tk in ("DXY","6E","6J","6B","6A","6C","6N","6M","GC","SI","HG","PL","CL","NG","RB","HO","ZC","ZS","ZW","SB","KC","CC","LE","ES","NQ","RTY"):
+            continue
+        cur = meta.get(tk) or {}
+        if cur.get("desc_zh") and cur.get("mcap_usd") is not None:
+            continue
+        if new_cnt >= 35:
+            break
+        try:
+            url = f"{BASE_URL}/v3/reference/tickers/{tk}?apiKey={API_KEY}"
+            res = http_json(url).get("results") or {}
+            if not res:
+                continue
+            mcap = res.get("market_cap")
+            mcap_usd = round(float(mcap), 0) if mcap is not None else None
+            name = (res.get("name") or tk).strip()
+            sic = (res.get("sic_description") or "").strip()
+            desc_en = (res.get("description") or "").strip()[:360]
+            desc_zh = cur.get("desc_zh") or ""
+            if not desc_zh and GEMINI_KEY and (desc_en or sic or name):
+                try:
+                    prompt = (
+                        f"用一句精簡香港廣東話（32字內）介紹美股 {tk}（{name}）主要業務，直接講重點，唔好加引號或開頭廢話：\n"
+                        f"行業：{sic}\n簡介：{desc_en}"
+                    )
+                    g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+                    g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}]})
+                    desc_zh = g_res["candidates"][0]["content"]["parts"][0]["text"].strip().replace("\n", " ")[:60]
+                except Exception:
+                    desc_zh = ""
+            if not desc_zh:
+                sec_lbl, _ = map_sic_to_sector_etf(sic.upper())
+                desc_zh = f"{name}（{sec_lbl}）"
+            meta[tk] = {
+                "name": name,
+                "mcap_usd": mcap_usd,
+                "desc_zh": desc_zh,
+            }
+            new_cnt += 1
+        except Exception:
+            continue
+    return meta
+
+
 def load_json_safe(path, default_val):
     if os.path.exists(path):
         try:
@@ -1651,6 +1704,7 @@ def main():
             "above_ema21": m["above_ema21"], "above_ma50": m["above_ma50"],
         })
 
+    mini_candles = {}
     sectors_out = []
     sec_chg20_map = {}
     sec_rel20_map = {}
@@ -1659,6 +1713,7 @@ def main():
         if not b:
             continue
         save_ticker_candle_file(sym, format_daily_candles(b), get_hourly_bars(sym))
+        mini_candles[sym] = build_mini_candle_payload(b, tail=48)
         m = calc_metrics(b)
         rel20 = round(m["chg20d"] - spy_m["chg20d"], 2)
         sec_chg20_map[sym] = m["chg20d"]
@@ -1692,7 +1747,6 @@ def main():
     dropped_tickers = sorted(list(prev_dyn_set - today_dyn_set)) if prev_dyn_set else []
 
     watchlist_out = []
-    mini_candles = {}
     universe_tickers = sorted(list({x["ticker"] for x in indices_out} | {x["ticker"] for x in sectors_out}))
 
     for sym, bucket, sec_name, etf_sym in wl_specs:
@@ -1782,6 +1836,17 @@ def main():
         "pdf_reports": pdf_list if pdf_list else existing.get("pdf_reports", []),
         "scanner_history": scan_hist,
     }
+
+    existing_meta = load_json_safe(TICKER_META_FILE, {})
+    meta_targets = list(universe_tickers)
+    if screener_data:
+        for r in (screener_data.get("candidates") or screener_data.get("Candidates") or []):
+            t = str(r.get("Ticker") or "").upper()
+            if t and t not in meta_targets:
+                meta_targets.append(t)
+    ticker_meta = fetch_and_update_ticker_meta(meta_targets, existing_meta)
+    with open(TICKER_META_FILE, "w", encoding="utf-8") as f:
+        json.dump(ticker_meta, f, ensure_ascii=False, separators=(",", ":"))
 
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
