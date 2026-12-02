@@ -4264,6 +4264,7 @@ function finalizeBoot(dataObj, isLive) {
   SUMMARY = dataObj;
   document.getElementById("skeleton-loader").classList.add("hidden");
   document.getElementById("main-content").classList.remove("hidden");
+  triggerBlastGateOpen();
   document.getElementById("status-dot").className = isLive ? "w-2.5 h-2.5 rounded-full monoeye-led shrink-0" : "w-2.5 h-2.5 rounded-full bg-[#C9A24D] shrink-0";
   document.getElementById("load-alert-bar").classList.toggle("hidden", isLive);
 
@@ -4314,7 +4315,7 @@ function triggerBlastGateOpen() {
   clearTimeout(window._gateHideTimer);
   window._gateHideTimer = setTimeout(function() {
     ov.classList.add("gate-done");
-  }, 1680);
+  }, 1850);
 }
 
 function bootApp() {
