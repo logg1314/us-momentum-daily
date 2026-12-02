@@ -251,6 +251,94 @@
       color: #E5C158;
     }
     .hud-btn-gold:hover { background: rgba(201,162,77,0.34); color: #fff5cc; }
+    /* --- War Room Tactical Motion & Multi-Agent Regime Board --- */
+    @keyframes radarSweep {
+      0% { left: -28%; opacity: 0; }
+      15% { opacity: 0.75; }
+      85% { opacity: 0.45; }
+      100% { left: 108%; opacity: 0; }
+    }
+    .chart-radar-beam {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 22%;
+      background: linear-gradient(90deg, transparent 0%, rgba(229, 193, 88, 0.04) 40%, rgba(229, 193, 88, 0.16) 50%, rgba(34, 211, 238, 0.04) 60%, transparent 100%);
+      pointer-events: none;
+      z-index: 15;
+      animation: radarSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes cardStaggerIn {
+      0% { opacity: 0; transform: translateY(8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .hud-stagger-in {
+      animation: cardStaggerIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .hud-card.target-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(201, 162, 77, 0.65);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75), 0 0 14px rgba(201, 162, 77, 0.12);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    @keyframes dataFlowDash {
+      to { stroke-dashoffset: -24; }
+    }
+    .agent-flow-line {
+      stroke-dasharray: 5 5;
+      animation: dataFlowDash 1.1s linear infinite;
+    }
+
+    @keyframes nodePing {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.25); opacity: 0.25; }
+    }
+    .agent-ping-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nodePing 2.2s ease-in-out infinite;
+    }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+    .eq-bar {
+      width: 2.5px;
+      height: 4px;
+      border-radius: 1px;
+      background: #E5C158;
+      display: inline-block;
+    }
+    .eq-active .eq-bar {
+      animation: eqBounce 0.65s ease-in-out infinite;
+    }
+    .eq-active .eq-bar:nth-child(2) { animation-delay: 0.14s; }
+    .eq-active .eq-bar:nth-child(3) { animation-delay: 0.28s; }
+    .eq-active .eq-bar:nth-child(4) { animation-delay: 0.42s; }
+
+    #live-countdown-track {
+      position: relative;
+      height: 2px;
+      width: 100%;
+      background: rgba(36, 59, 46, 0.45);
+      overflow: hidden;
+    }
+    #live-countdown-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22d3ee, #E5C158, #FF2A5F);
+      transition: width 0.2s linear;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .chart-radar-beam, .hud-stagger-in, .agent-flow-line, .agent-ping-ring, .eq-active .eq-bar, .monoeye-led {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-500/30">
@@ -287,6 +375,9 @@
             <button type="button" id="btn-audio-play" class="inline-flex items-center gap-1 text-[#E5C158] hover:text-white font-extrabold" title="播放 / 暫停粵語戰報">
               <svg id="audio-play-icon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
               <span id="audio-status-lbl">粵語簡報</span>
+              <span id="audio-eq-box" class="inline-flex items-end gap-[2px] h-3.5 ml-0.5" aria-hidden="true">
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+              </span>
             </button>
             <button type="button" id="btn-audio-replay" class="px-1 text-slate-300 hover:text-[#E5C158] font-bold" title="由頭重播 (Repeat)">↺</button>
             <div class="flex items-center gap-1.5">
@@ -336,6 +427,7 @@
         </button>
       </div>
     </div>
+    <div id="live-countdown-track" class="hidden"><div id="live-countdown-fill"></div></div>
   </header>
 
   <div id="load-alert-bar" class="hidden max-w-6xl mx-auto px-2 sm:px-4 pt-3">
@@ -519,6 +611,55 @@
         </div>
 
         <div id="mod1-body" class="space-y-4">
+                    <!-- Regime & Multi-Agent Context Board (Breadth > Volatility > Liquidity > Risk > Execution) -->
+          <div id="regime-agent-board" class="rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 font-mono-hud space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#C9A24D]/60 text-[10px] font-extrabold text-[#E5C158]">REGIME CONTEXT BOARD</span>
+                <span id="agent-board-gate-txt" class="text-[11px] font-bold text-slate-200">CONTEXT EVALUATING...</span>
+              </div>
+              <span id="agent-board-sync-txt" class="text-[10px] text-slate-400">LET CONTEXT DECIDE STRATEGY</span>
+            </div>
+            <!-- Animated SVG Pipeline Connector -->
+            <div class="hidden sm:block w-full overflow-hidden">
+              <svg viewBox="0 0 800 22" class="w-full h-[20px]" preserveAspectRatio="none">
+                <line x1="80" y1="11" x2="720" y2="11" stroke="#243B2E" stroke-width="1.5" />
+                <line class="agent-flow-line" x1="80" y1="11" x2="720" y2="11" stroke="#E5C158" stroke-width="1.8" />
+                <circle class="agent-ping-ring" cx="80" cy="11" r="4" fill="#22d3ee" />
+                <circle class="agent-ping-ring" cx="240" cy="11" r="4" fill="#E5C158" />
+                <circle class="agent-ping-ring" cx="400" cy="11" r="4" fill="#38bdf8" />
+                <circle class="agent-ping-ring" cx="560" cy="11" r="4" fill="#FF2A5F" />
+                <circle class="agent-ping-ring" cx="720" cy="11" r="4" fill="#10b981" />
+              </svg>
+            </div>
+            <div id="agent-stages-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px]">
+              <div id="ag-node-breadth" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
+                <div class="flex justify-between items-center"><span class="font-extrabold text-[#22d3ee]">1. BREADTH</span><span id="ag-st-breadth" class="text-slate-400">--</span></div>
+                <div id="ag-val-breadth" class="text-xs font-bold text-white mt-0.5">--</div>
+                <div id="ag-sub-breadth" class="text-[9px] text-slate-400 truncate">市場參與度主導</div>
+              </div>
+              <div id="ag-node-vol" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
+                <div class="flex justify-between items-center"><span class="font-extrabold text-[#E5C158]">2. VOLATILITY</span><span id="ag-st-vol" class="text-slate-400">--</span></div>
+                <div id="ag-val-vol" class="text-xs font-bold text-white mt-0.5">--</div>
+                <div id="ag-sub-vol" class="text-[9px] text-slate-400 truncate">波動率與均線狀態</div>
+              </div>
+              <div id="ag-node-liq" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
+                <div class="flex justify-between items-center"><span class="font-extrabold text-sky-300">3. LIQUIDITY</span><span id="ag-st-liq" class="text-slate-400">--</span></div>
+                <div id="ag-val-liq" class="text-xs font-bold text-white mt-0.5">--</div>
+                <div id="ag-sub-liq" class="text-[9px] text-slate-400 truncate">有效容量與成交額</div>
+              </div>
+              <div id="ag-node-risk" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
+                <div class="flex justify-between items-center"><span class="font-extrabold text-[#FF2A5F]">4. RISK LIMIT</span><span id="ag-st-risk" class="text-slate-400">--</span></div>
+                <div id="ag-val-risk" class="text-xs font-bold text-white mt-0.5">--</div>
+                <div id="ag-sub-risk" class="text-[9px] text-slate-400 truncate">相關性與單筆上限</div>
+              </div>
+              <div id="ag-node-exec" class="col-span-2 sm:col-span-1 p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
+                <div class="flex justify-between items-center"><span class="font-extrabold text-emerald-300">5. EXECUTION</span><span id="ag-st-exec" class="text-slate-400">--</span></div>
+                <div id="ag-val-exec" class="text-xs font-bold text-white mt-0.5">--</div>
+                <div id="ag-sub-exec" class="text-[9px] text-slate-400 truncate">策略交接與防追高</div>
+              </div>
+            </div>
+          </div>
           <div id="regime-banner" class="rounded-[3px] p-4 sm:p-5 text-white bg-gradient-to-r from-rose-900/90 to-red-950 border border-rose-500/40">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -1759,12 +1900,25 @@ function setLivePolling(enable) {
   var lbl = document.getElementById("live-poll-lbl");
   if (dot) dot.className = LIVE_POLL_ENABLED ? "w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" : "w-1.5 h-1.5 rounded-full bg-slate-500";
   if (lbl) lbl.textContent = LIVE_POLL_ENABLED ? "LIVE: 20s" : "LIVE: OFF";
+  var cdTrack = document.getElementById("live-countdown-track");
+  var cdFill = document.getElementById("live-countdown-fill");
+  if (window._liveCdTimer) { clearInterval(window._liveCdTimer); window._liveCdTimer = null; }
   if (LIVE_POLL_ENABLED) {
+    if (cdTrack) cdTrack.classList.remove("hidden");
+    var tickMs = 0;
+    window._liveCdTimer = setInterval(function() {
+      if (document.hidden) return;
+      tickMs = (tickMs + 250) % 20000;
+      if (cdFill) cdFill.style.width = ((tickMs / 20000) * 100).toFixed(1) + "%";
+    }, 250);
     LIVE_POLL_TIMER = setInterval(function() {
       if (document.hidden) return;
       renderCandlestick(ACTIVE_SYMBOL, ACTIVE_TF, true);
       if (ACTIVE_MAINTAB === "screener") syncIntradayPaceRvol();
     }, 20000);
+  } else {
+    if (cdTrack) cdTrack.classList.add("hidden");
+    if (cdFill) cdFill.style.width = "0%";
   }
 }
 
@@ -1798,6 +1952,7 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
         mask.classList.add("hidden");
         var bars = j.bars || j[ACTIVE_TF] || j["1D"] || [];
         if (bars.length < 3) throw new Error("暫無分鐘線數據（請確認 Worker 已更新分鐘線模式）");
+        triggerRadarSweep();
         plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
         if (!silentRefresh) showToast("已載入 " + ACTIVE_SYMBOL + " " + ACTIVE_TF + " 盤中分鐘線 (" + bars.length + " 根)");
       }).catch(function(e) {
@@ -1822,6 +1977,7 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
         if (raw.length < 5) throw new Error("無數據");
         CANDLE_CACHE[ACTIVE_SYMBOL] = j;
         var bars = (ACTIVE_TF === "1W") ? aggregateWeekly(raw) : raw;
+        triggerRadarSweep();
         plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
         if (!silentRefresh) showToast("已透過 Cloudflare Worker 即時載入 " + ACTIVE_SYMBOL);
       }).catch(function(e) {
@@ -1860,7 +2016,8 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
     var raw = (ACTIVE_TF === "1H" && payload["1H"] && payload["1H"].length >= 10) ? payload["1H"] : (payload["1D"] || []);
     if (ACTIVE_TF === "1H" && (!payload["1H"] || payload["1H"].length < 10) && !silentRefresh) showToast("此標的暫無 1H 數據，已自動顯示日線");
     var bars = (ACTIVE_TF === "1W") ? aggregateWeekly(raw) : raw;
-    if (bars.length >= 5) plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
+    if (bars.length >= 5) triggerRadarSweep();
+        plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
   }).catch(function(err) {
     mask.classList.add("hidden");
     if (!silentRefresh) { console.error("Chart error:", err); showToast("載入 " + ACTIVE_SYMBOL + " 失敗：" + (err && err.message ? err.message : "請先執行 V3.0 Actions")); }
@@ -1949,11 +2106,111 @@ function compute5FactorRegime(r5, r10, t2108, maPass, atrPct, up4, dn4) {
   };
 }
 
+
+function animateNumberValue(el, targetNum, opts) {
+  if (!el) return;
+  opts = opts || {};
+  var dec = (opts.decimals != null) ? opts.decimals : 0;
+  var prefix = opts.prefix || "";
+  var suffix = opts.suffix || "";
+  var endVal = Number(targetNum);
+  if (isNaN(endVal)) { el.textContent = prefix + String(targetNum || "--") + suffix; return; }
+  var prevAttr = el.getAttribute("data-num-val");
+  var startVal = (prevAttr != null && !isNaN(Number(prevAttr))) ? Number(prevAttr) : endVal;
+  el.setAttribute("data-num-val", String(endVal));
+  if (Math.abs(endVal - startVal) < 0.005 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.textContent = prefix + (dec > 0 ? endVal.toFixed(dec) : Math.round(endVal).toLocaleString()) + suffix;
+    return;
+  }
+  var dur = 420, t0 = performance.now();
+  function step(now) {
+    var p = Math.min(1, (now - t0) / dur);
+    var ease = 1 - Math.pow(1 - p, 3);
+    var cur = startVal + (endVal - startVal) * ease;
+    el.textContent = prefix + (dec > 0 ? cur.toFixed(dec) : Math.round(cur).toLocaleString()) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+    else el.textContent = prefix + (dec > 0 ? endVal.toFixed(dec) : Math.round(endVal).toLocaleString()) + suffix;
+  }
+  requestAnimationFrame(step);
+}
+
+function triggerRadarSweep() {
+  var stage = document.getElementById("chart-stage");
+  if (!stage || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var old = stage.querySelector(".chart-radar-beam");
+  if (old) old.remove();
+  var beam = document.createElement("div");
+  beam.className = "chart-radar-beam";
+  stage.appendChild(beam);
+  setTimeout(function() { if (beam && beam.parentNode) beam.remove(); }, 720);
+}
+
+function applyCardStagger(containerId) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var box = document.getElementById(containerId);
+  if (!box) return;
+  var children = box.children;
+  for (var i = 0; i < Math.min(children.length, 15); i++) {
+    children[i].classList.remove("hud-stagger-in");
+    void children[i].offsetWidth;
+    children[i].style.animationDelay = (i * 25) + "ms";
+    children[i].classList.add("hud-stagger-in");
+  }
+}
+
+function updateRegimeContextBoard(r5, r10, t2108, atrPct, up4, dn4, score) {
+  var bVal = document.getElementById("ag-val-breadth"), bSt = document.getElementById("ag-st-breadth"), bSub = document.getElementById("ag-sub-breadth");
+  var vVal = document.getElementById("ag-val-vol"), vSt = document.getElementById("ag-st-vol"), vSub = document.getElementById("ag-sub-vol");
+  var lVal = document.getElementById("ag-val-liq"), lSt = document.getElementById("ag-st-liq"), lSub = document.getElementById("ag-sub-liq");
+  var rVal = document.getElementById("ag-val-risk"), rSt = document.getElementById("ag-st-risk"), rSub = document.getElementById("ag-sub-risk");
+  var eVal = document.getElementById("ag-val-exec"), eSt = document.getElementById("ag-st-exec"), eSub = document.getElementById("ag-sub-exec");
+  var gTxt = document.getElementById("agent-board-gate-txt");
+  if (!bVal) return;
+
+  var bOn = r5 >= 1.0;
+  bVal.textContent = "5D " + r5.toFixed(2) + " · >40MA " + t2108.toFixed(0) + "%";
+  bSt.textContent = bOn ? "LEAD" : "LOCK";
+  bSt.className = bOn ? "text-emerald-400 font-bold" : "text-[#FF2A5F] font-bold";
+  bSub.textContent = bOn ? "市場寬度擴散確認" : "5D比<1.0 寬度偏緊";
+
+  vVal.textContent = "SPY ATR " + atrPct.toFixed(2) + "% · " + up4 + "升/" + dn4 + "跌";
+  vSt.textContent = atrPct <= 1.8 ? "CALM" : "HIGH";
+  vSt.className = atrPct <= 1.8 ? "text-emerald-300 font-bold" : "text-amber-300 font-bold";
+  vSub.textContent = "10D比 " + r10.toFixed(2) + " · 5維 " + score + "/100";
+
+  var pt = PAPER_DATA || FALLBACK_PAPER_DATA;
+  var acc = (pt && pt.account) ? pt.account : {};
+  var cashP = Number(acc.cash_pct != null ? acc.cash_pct : 90);
+  lVal.textContent = "現金 " + cashP.toFixed(0) + "% · 淨值 $" + Math.round((acc.live_equity || 100000) / 1000) + "K";
+  lSt.textContent = "READY";
+  lSt.className = "text-sky-300 font-bold";
+  lSub.textContent = "高流動性主力標的優先";
+
+  var riskCap = bOn ? (score >= 65 ? "0.75%" : "0.50%") : "0.30%";
+  rVal.textContent = "上限 " + riskCap + " · 單股20%";
+  rSt.textContent = bOn ? "UNLOCK" : "GUARD";
+  rSt.className = bOn ? "text-emerald-300 font-bold" : "text-[#ffd1dc] font-bold";
+  rSub.textContent = "防集中暴露與超倍ADR止損";
+
+  var modeTxt = bOn ? "EP / VCP / Flag 突破" : "僅 A+ 緊湊型態 / 觀察";
+  eVal.textContent = modeTxt;
+  eSt.textContent = "ACTIVE";
+  eSt.className = "text-emerald-300 font-bold";
+  eSub.textContent = "跳空超 Pivot+0.5×ADR 不追";
+
+  if (gTxt) {
+    gTxt.textContent = bOn
+      ? ("CONTEXT: BREADTH-ON (" + r5.toFixed(2) + ") → 允許動能突破策略執行 (" + riskCap + ")")
+      : ("CONTEXT: BREADTH-DEFENSIVE (" + r5.toFixed(2) + ") → 限制高追高策略，鎖倉防守 (" + riskCap + ")");
+  }
+}
+
 function renderRegime(r5, r10, t2108, maPass, atrPct, up4, dn4, ema5Bench, sma10Bench) {
   var res = compute5FactorRegime(r5, r10, t2108, maPass, atrPct, up4, dn4);
   LAST_SUGGESTED_RISK = res.meta.risk;
   document.getElementById("regime-banner").className = "rounded-[3px] p-4 sm:p-5 text-white bg-gradient-to-r border " + res.meta.cls;
-  document.getElementById("score-val").textContent = res.score;
+  animateNumberValue(document.getElementById("score-val"), res.score, { decimals: 0 });
+  updateRegimeContextBoard(r5, r10, t2108, atrPct, up4, dn4, res.score);
   document.getElementById("regime-label").textContent = res.meta.label;
   document.getElementById("regime-action").textContent = res.meta.action;
   document.getElementById("regime-risk-badge").textContent = res.meta.riskText;
@@ -2097,6 +2354,7 @@ function renderSectorViews() {
 
   renderRrgSvg();
   var minisMap = SUMMARY.mini_candles || {};
+  applyCardStagger("sector-panel-cards");
   document.getElementById("sector-panel-cards").innerHTML = list.map(function(s) {
     var hasWall = !!CORE_30_SUBSECTORS[s.ticker];
     var relBadgeCls = (Number(s.rel20) || 0) >= 0 ? "bg-emerald-950/70 border-emerald-600/40 text-emerald-300" : "bg-rose-950/70 border-rose-600/40 text-rose-300";
@@ -2265,6 +2523,7 @@ function renderWatchlist() {
       + '<div class="grid grid-cols-2 gap-1.5"><button type="button" data-sym="' + w.ticker + '" class="view-candle-btn py-1.5 rounded-lg bg-[#16241e] text-amber-300 text-xs font-bold">5Y 大圖</button>'
       + '<button type="button" data-ticker="' + w.ticker + '" data-entry="' + w.close + '" data-stop="' + w.stop + '" data-atr="' + (w.atr14 || 2) + '" class="send-calc-btn py-1.5 rounded-lg bg-amber-500/20 border border-[#243B2E] text-amber-200 text-xs font-semibold">帶入計算機</button></div></div>';
   }).join("") || '<p class="text-xs text-slate-500">無符合條件股票。</p>';
+  applyCardStagger("screener-cards-grid");
   hydrateScreenerMiniCandles(items);
   bindCandleButtons();
   bindSendCalcButtons();
@@ -2485,6 +2744,7 @@ function renderScreenerTab() {
       + '<button type="button" data-tk="' + tk + '" data-setup="' + encodeURIComponent(r.Setup || "") + '" data-tier="' + tier + '" data-pv="' + pv + '" data-st="' + (st5 > 0 ? st5 : bl) + '" class="gen-paper-order-btn w-full py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/40 text-emerald-200 text-[11px] font-bold">一鍵生成 Paper Trade 開倉指令</button></div>';
   }).join("") || '<p class="col-span-full text-xs text-slate-500">無符合篩選條件嘅 QM 候選股。</p>';
 
+  applyCardStagger("screener-cards-grid");
   hydrateScreenerMiniCandles(items);
   bindCandleButtons();
   bindSendCalcButtons();
@@ -3244,10 +3504,13 @@ function buildCantoneseBriefChunks() {
 
 function updateAudioUiIcons(isPlaying) {
   var icon = document.getElementById("audio-play-icon");
-  if (!icon) return;
-  icon.innerHTML = isPlaying
-    ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
-    : '<polygon points="6 4 20 12 6 20 6 4"/>';
+  if (icon) {
+    icon.innerHTML = isPlaying
+      ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+      : '<polygon points="6 4 20 12 6 20 6 4"/>';
+  }
+  var eq = document.getElementById("audio-eq-box");
+  if (eq) eq.classList.toggle("eq-active", !!isPlaying);
 }
 
 function fmtSecMMSS(sec) {
