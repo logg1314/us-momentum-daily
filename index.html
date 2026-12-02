@@ -339,9 +339,162 @@
         animation: none !important;
       }
     }
+  
+    /* --- Multi-Layer Blast Gate Entrance (Top/Bottom + Left/Right Staggered Open) --- */
+    #blast-gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      pointer-events: none;
+      overflow: hidden;
+      background: transparent;
+    }
+    #blast-gate-overlay.gate-done {
+      display: none !important;
+    }
+    .bg-panel {
+      position: absolute;
+      will-change: transform, opacity;
+      transition-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+    }
+    /* Outer Top & Bottom Heavy Blast Shutters */
+    .bg-top-outer {
+      top: 0; left: 0; right: 0; height: 50%;
+      background: linear-gradient(180deg, #070C09 0%, #0C1510 82%, #132019 100%);
+      border-bottom: 2px solid #C9A24D;
+      box-shadow: 0 6px 28px rgba(0, 0, 0, 0.85);
+      transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1) 0.25s;
+      z-index: 2;
+    }
+    .bg-bot-outer {
+      bottom: 0; left: 0; right: 0; height: 50%;
+      background: linear-gradient(0deg, #070C09 0%, #0C1510 82%, #132019 100%);
+      border-top: 2px solid #C9A24D;
+      box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.85);
+      transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1) 0.25s;
+      z-index: 2;
+    }
+    /* Inner Top & Bottom Secondary Blast Ribs */
+    .bg-top-inner {
+      top: 0; left: 0; right: 0; height: 50%;
+      background: linear-gradient(180deg, #0a120e 0%, #0f1b15 100%);
+      border-bottom: 1px solid rgba(255, 42, 95, 0.45);
+      transition: transform 0.92s cubic-bezier(0.76, 0, 0.24, 1) 0.37s;
+      z-index: 1;
+    }
+    .bg-bot-inner {
+      bottom: 0; left: 0; right: 0; height: 50%;
+      background: linear-gradient(0deg, #0a120e 0%, #0f1b15 100%);
+      border-top: 1px solid rgba(255, 42, 95, 0.45);
+      transition: transform 0.92s cubic-bezier(0.76, 0, 0.24, 1) 0.37s;
+      z-index: 1;
+    }
+    /* Left & Right Heavy Armor Leaves (Slightly delayed after Top/Bottom crack open) */
+    .bg-left-outer {
+      top: 0; bottom: 0; left: 0; width: 50%;
+      background: linear-gradient(90deg, #060a08 0%, #0d1712 85%, #16261e 100%);
+      border-right: 2px solid #C9A24D;
+      box-shadow: 8px 0 32px rgba(0, 0, 0, 0.9);
+      transition: transform 0.95s cubic-bezier(0.76, 0, 0.24, 1) 0.46s;
+      z-index: 4;
+    }
+    .bg-right-outer {
+      top: 0; bottom: 0; right: 0; width: 50%;
+      background: linear-gradient(270deg, #060a08 0%, #0d1712 85%, #16261e 100%);
+      border-left: 2px solid #C9A24D;
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.9);
+      transition: transform 0.95s cubic-bezier(0.76, 0, 0.24, 1) 0.46s;
+      z-index: 4;
+    }
+    .bg-left-inner {
+      top: 0; bottom: 0; left: 0; width: 50%;
+      background: linear-gradient(90deg, #080d0b 0%, #111e18 100%);
+      border-right: 1px solid rgba(229, 193, 88, 0.45);
+      transition: transform 1.02s cubic-bezier(0.76, 0, 0.24, 1) 0.56s;
+      z-index: 3;
+    }
+    .bg-right-inner {
+      top: 0; bottom: 0; right: 0; width: 50%;
+      background: linear-gradient(270deg, #080d0b 0%, #111e18 100%);
+      border-left: 1px solid rgba(229, 193, 88, 0.45);
+      transition: transform 1.02s cubic-bezier(0.76, 0, 0.24, 1) 0.56s;
+      z-index: 3;
+    }
+
+    /* Hazard stripes & structural rib texture */
+    .blast-rib-pattern {
+      background-image:
+        repeating-linear-gradient(90deg, rgba(201,162,77,0.06) 0px, rgba(201,162,77,0.06) 2px, transparent 2px, transparent 28px),
+        repeating-linear-gradient(135deg, rgba(255,42,95,0.14) 0px, rgba(255,42,95,0.14) 6px, transparent 6px, transparent 12px);
+      background-size: auto, 100% 10px;
+      background-repeat: repeat, no-repeat;
+      background-position: 0 0, 0 bottom;
+    }
+    .blast-rib-pattern-top {
+      background-image:
+        repeating-linear-gradient(90deg, rgba(201,162,77,0.06) 0px, rgba(201,162,77,0.06) 2px, transparent 2px, transparent 28px),
+        repeating-linear-gradient(135deg, rgba(255,42,95,0.14) 0px, rgba(255,42,95,0.14) 6px, transparent 6px, transparent 12px);
+      background-size: auto, 100% 10px;
+      background-repeat: repeat, no-repeat;
+      background-position: 0 0, 0 top;
+    }
+
+    /* Center Crest HUD Badge (Abstract crimson-gold armor crest, zero copyrighted terms) */
+    #blast-gate-crest {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.35s ease 0.18s, transform 0.45s ease 0.18s;
+    }
+    #blast-gate-overlay.gate-open .bg-top-outer { transform: translateY(-102%); }
+    #blast-gate-overlay.gate-open .bg-top-inner { transform: translateY(-102%); }
+    #blast-gate-overlay.gate-open .bg-bot-outer { transform: translateY(102%); }
+    #blast-gate-overlay.gate-open .bg-bot-inner { transform: translateY(102%); }
+    #blast-gate-overlay.gate-open .bg-left-outer { transform: translateX(-102%); }
+    #blast-gate-overlay.gate-open .bg-left-inner { transform: translateX(-102%); }
+    #blast-gate-overlay.gate-open .bg-right-outer { transform: translateX(102%); }
+    #blast-gate-overlay.gate-open .bg-right-inner { transform: translateX(102%); }
+    #blast-gate-overlay.gate-open #blast-gate-crest {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.86);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #blast-gate-overlay { display: none !important; }
+    }
+
   </style>
 </head>
 <body class="antialiased selection:bg-amber-500/30">
+    <!-- Multi-Layer Blast Gate Entrance (Top/Bottom + Left/Right Staggered Open) -->
+  <div id="blast-gate-overlay" aria-hidden="true">
+    <div class="bg-panel bg-top-inner"></div>
+    <div class="bg-panel bg-bot-inner"></div>
+    <div class="bg-panel bg-top-outer blast-rib-pattern"></div>
+    <div class="bg-panel bg-bot-outer blast-rib-pattern-top"></div>
+    <div class="bg-panel bg-left-inner"></div>
+    <div class="bg-panel bg-right-inner"></div>
+    <div class="bg-panel bg-left-outer"></div>
+    <div class="bg-panel bg-right-outer"></div>
+    <div id="blast-gate-crest" class="font-mono-hud pointer-events-none">
+      <svg width="84" height="84" viewBox="0 0 84 84" class="drop-shadow-[0_0_16px_rgba(255,42,95,0.45)]">
+        <polygon points="42,4 76,23 76,61 42,80 8,61 8,23" fill="#090f0c" stroke="#C9A24D" stroke-width="2" />
+        <polygon points="42,14 66,28 66,56 42,70 18,56 18,28" fill="none" stroke="rgba(255,42,95,0.55)" stroke-width="1.2" />
+        <path d="M24,38 L42,26 L60,38 L54,56 L30,56 Z" fill="#1b0910" stroke="#FF2A5F" stroke-width="1.8" />
+        <circle cx="42" cy="43" r="6" fill="#FF2A5F" />
+        <circle cx="42" cy="43" r="2.2" fill="#ffd1dc" />
+      </svg>
+      <div class="px-2.5 py-0.5 bg-[#070C09]/95 border border-[#C9A24D]/70 text-[10px] font-extrabold tracking-widest text-[#E5C158]">
+        BLAST GATE · UNLOCKING
+      </div>
+    </div>
+  </div>
   <div id="top-anchor"></div>
   <div id="toast-box" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-[10000] hidden px-4 py-2 rounded-[3px] bg-emerald-950/95 border border-emerald-500/60 text-emerald-200 text-xs font-bold shadow-2xl max-w-[92vw] text-center"></div>
 
@@ -398,6 +551,7 @@
           </button>
           <button type="button" id="btn-compact" class="px-2.5 py-1 hud-btn text-[11px] font-bold font-mono-hud">精簡模式</button>
           <button type="button" id="btn-copy-brief" class="px-2.5 py-1 hud-btn text-[11px] font-bold font-mono-hud text-slate-200">複製摘要</button>
+          <button type="button" id="btn-replay-gate" class="px-2 py-1 hud-btn text-[11px] font-bold font-mono-hud text-[#E5C158]" title="重播多層防爆閘門入場動畫">重播閘門</button>
           <select id="date-selector" class="hud-input px-2 py-1 text-xs font-bold font-mono-hud min-w-0 max-w-full"></select>
           <span id="regime-pill" class="px-2.5 py-1 rounded-[2px] text-xs font-bold font-mono-hud bg-[#132019] border border-[#243B2E] text-slate-300 whitespace-nowrap">INIT</span>
           <span id="header-risk-gate" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-xs font-extrabold font-mono-hud bg-[#1a0d12] border border-[#FF2A5F]/75 text-[#ffd1dc] whitespace-nowrap" title="Stockbee 5D Ratio 風險閘門 (r5 < 1.0 鎖定 0.3% / >= 1.0 解鎖 0.5%+)">
@@ -3941,6 +4095,8 @@ function bindEventsOnce() {
     if (!on) setTimeout(resizeCharts, 80);
   });
 
+  var repGateBtn = document.getElementById("btn-replay-gate");
+  if (repGateBtn) repGateBtn.addEventListener("click", function() { triggerBlastGateOpen(); });
   document.getElementById("btn-copy-brief").addEventListener("click", function() {
     if (!CURRENT_REPORT) return;
     var br = CURRENT_REPORT.breadth || {};
@@ -4136,6 +4292,29 @@ function finalizeBoot(dataObj, isLive) {
   renderCandlestick("SPY", ACTIVE_TF || "1D");
   renderPdfHub();
   updateCalc();
+}
+
+
+function triggerBlastGateOpen() {
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var ov0 = document.getElementById("blast-gate-overlay");
+    if (ov0) ov0.classList.add("gate-done");
+    return;
+  }
+  var ov = document.getElementById("blast-gate-overlay");
+  if (!ov) return;
+  ov.classList.remove("gate-done");
+  ov.classList.remove("gate-open");
+  void ov.offsetWidth;
+  requestAnimationFrame(function() {
+    requestAnimationFrame(function() {
+      ov.classList.add("gate-open");
+    });
+  });
+  clearTimeout(window._gateHideTimer);
+  window._gateHideTimer = setTimeout(function() {
+    ov.classList.add("gate-done");
+  }, 1680);
 }
 
 function bootApp() {
