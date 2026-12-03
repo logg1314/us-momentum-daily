@@ -1,4 +1,4 @@
-name: Daily Momentum & Futures War Room V4.0
+name: Daily Momentum & Futures War Room V5.0
 
 on:
   repository_dispatch:
@@ -31,11 +31,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install yfinance
 
-      - name: Run V4.0 War Room update script
+      - name: Run V5.0 War Room update script
         env:
           MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRIVE_BRIDGE_URL: ${{ secrets.DRIVE_BRIDGE_URL }}
+          PAPER_BRIDGE_URL: ${{ secrets.PAPER_BRIDGE_URL }}
           SCREENER_REPO_TOKEN: ${{ secrets.SCREENER_REPO_TOKEN }}
           SCREENER_REPO: logg1314/qm-screener-auto
         run: python update_report.py
@@ -48,6 +49,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No data changes to commit."
           else
-            git commit -m "Auto-update War Room V4.0 data ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git commit -m "Auto-update War Room V5.0 data ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git push
           fi

@@ -10,6 +10,11 @@ import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime, timedelta, timezone
+try:
+    from zoneinfo import ZoneInfo
+    US_EASTERN = ZoneInfo("America/New_York")
+except Exception:
+    US_EASTERN = timezone(timedelta(hours=-5))
 
 try:
     import yfinance as yf
@@ -38,6 +43,7 @@ MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
 DAILY_CALENDAR_DAYS = 1820
 HOURLY_CALENDAR_DAYS = 40
+KNOWN_US_HALF_DAYS = {"2026-11-27", "2026-12-24", "2027-07-02", "2027-11-26"}
 
 INDICES = [
     ("SPY", "標普500"),
@@ -189,6 +195,17 @@ def get_ticker_profile(ticker):
         return None
 
 
+def is_us_session_closed_for_date(bar_date, now_et=None):
+    now_et = now_et or datetime.now(US_EASTERN)
+    today_et = now_et.date().isoformat()
+    if bar_date < today_et:
+        return True
+    if bar_date > today_et:
+        return False
+    cutoff = (13, 30) if bar_date in KNOWN_US_HALF_DAYS else (16, 30)
+    return (now_et.hour, now_et.minute) >= cutoff
+
+
 def get_daily_bars(ticker, calendar_days=DAILY_CALENDAR_DAYS):
     end = datetime.now(timezone.utc).date()
     start = end - timedelta(days=calendar_days)
@@ -196,7 +213,16 @@ def get_daily_bars(ticker, calendar_days=DAILY_CALENDAR_DAYS):
         f"{BASE_URL}/v2/aggs/ticker/{ticker}/range/1/day/"
         f"{start.isoformat()}/{end.isoformat()}?adjusted=true&sort=asc&limit=5000&apiKey={API_KEY}"
     )
-    return http_json(url).get("results", [])
+    raw = http_json(url).get("results", [])
+    now_et = datetime.now(US_EASTERN)
+    out = []
+    for b in raw:
+        if "t" in b:
+            b_dt = datetime.fromtimestamp(b["t"] / 1000.0, timezone.utc).strftime("%Y-%m-%d")
+            if not is_us_session_closed_for_date(b_dt, now_et=now_et):
+                continue
+        out.append(b)
+    return out
 
 
 def get_hourly_bars(ticker, calendar_days=HOURLY_CALENDAR_DAYS):
@@ -787,7 +813,7 @@ def fetch_futures_and_cot(universe_tickers):
 # ==============================================================================
 # MODULE B: FETCH QM SCREENER + OHLCV FROM PRIVATE GITHUB REPO (ROUTE B)
 # ==============================================================================
-def fetch_github_repo_json(repo, path, token):
+def fetch_github_repo_text(repo, path, token):
     url = f"https://api.github.com/repos/{repo}/contents/{path}"
     headers = {
         "Authorization": f"Bearer {token}",
@@ -797,12 +823,25 @@ def fetch_github_repo_json(repo, path, token):
     meta = http_json(url, headers=headers)
     if isinstance(meta, dict) and meta.get("content"):
         raw_bytes = base64.b64decode(meta["content"])
-        return json.loads(raw_bytes.decode("utf-8"))
+        return raw_bytes.decode("utf-8", errors="replace")
     if isinstance(meta, dict) and meta.get("download_url"):
         req = urllib.request.Request(meta["download_url"], headers=headers)
         with urllib.request.urlopen(req, timeout=45) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    return {}
+            return resp.read().decode("utf-8", errors="replace")
+    return ""
+
+
+def fetch_github_repo_json(repo, path, token):
+    raw = fetch_github_repo_text(repo, path, token)
+    return json.loads(raw) if raw.strip() else {}
+
+
+def fetch_github_repo_csv(repo, path, token):
+    raw = fetch_github_repo_text(repo, path, token)
+    if not raw.strip() or raw.lstrip().startswith("<"):
+        return []
+    reader = csv.DictReader(io.StringIO(raw))
+    return [dict(r) for r in reader if any(v and str(v).strip() for v in r.values())]
 
 
 def parse_ohlcv_map(ohlcv_raw):
@@ -815,22 +854,25 @@ def parse_ohlcv_map(ohlcv_raw):
                     out.setdefault(tk, []).append(r)
         return out
     if isinstance(ohlcv_raw, dict):
-        for container_key in ("bars", "candles", "data", "ohlcv", "history", "tickers"):
+        matched_container = False
+        for container_key in ("candidates", "indices", "bars", "candles", "data", "ohlcv", "history", "tickers"):
             sub = ohlcv_raw.get(container_key)
             if isinstance(sub, dict):
+                matched_container = True
                 for k, v in sub.items():
                     if isinstance(v, list) and v:
                         out[k.upper()] = v
-                if out:
-                    return out
+                    elif isinstance(v, dict) and isinstance(v.get("daily_130"), list) and v["daily_130"]:
+                        out[k.upper()] = v["daily_130"]
             elif isinstance(sub, list):
+                matched_container = True
                 for r in sub:
                     if isinstance(r, dict):
                         tk = (r.get("Ticker") or r.get("ticker") or r.get("symbol") or "").upper()
                         if tk:
                             out.setdefault(tk, []).append(r)
-                if out:
-                    return out
+        if out or matched_container:
+            return out
         for k, v in ohlcv_raw.items():
             if isinstance(v, list) and v:
                 out[k.upper()] = v
@@ -839,7 +881,7 @@ def parse_ohlcv_map(ohlcv_raw):
 
 def normalize_bar_item(h):
     if isinstance(h, dict):
-        d_str = str(h.get("Date") or h.get("date") or h.get("time") or h.get("t") or "")[:10]
+        d_str = str(h.get("d") or h.get("Date") or h.get("date") or h.get("time") or h.get("t") or "")[:10]
         if not d_str:
             return None
         o = float(h.get("Open") if h.get("Open") is not None else (h.get("open") if h.get("open") is not None else h.get("o", 0)))
@@ -855,32 +897,81 @@ def normalize_bar_item(h):
     return None
 
 
+def _is_suspect_intraday_bar(bars):
+    if not bars or len(bars) < 6:
+        return False
+    last_dt = str(bars[-1].get("time") or "")[:10]
+    if last_dt in KNOWN_US_HALF_DAYS:
+        return False
+    prev_vols = [int(x.get("volume") or 0) for x in bars[-6:-1]]
+    avg5 = sum(prev_vols) / 5.0
+    last_v = int(bars[-1].get("volume") or 0)
+    return avg5 >= 30000 and last_v < avg5 * 0.28
+
+
+def _merge_candle_series(older_bars, newer_bars, limit=1300):
+    if not older_bars:
+        return newer_bars[-limit:]
+    if not newer_bars:
+        return older_bars[-limit:]
+    by_dt = {}
+    for b in older_bars:
+        dt = str(b.get("time") or "")[:10]
+        if dt:
+            by_dt[dt] = b
+    for b in newer_bars:
+        dt = str(b.get("time") or "")[:10]
+        if dt:
+            by_dt[dt] = b
+    return [by_dt[k] for k in sorted(by_dt.keys())][-limit:]
+
+
 def ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym=None, latest_date=""):
-    """Ensure data/candles/{tk}.json exists and is up-to-date (>= latest_date)."""
+    """Ensure data/candles/{tk}.json exists, is up-to-date (>= latest_date), and free of partial intraday bars."""
     tk = tk.upper()
     path = os.path.join(CANDLES_DIR, f"{tk}.json")
     cached_bars = []
+    cached_hourly = []
     if os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
                 j = json.load(f)
+            cached_hourly = j.get("1H") or []
             if j.get("1D") and len(j["1D"]) >= 5:
                 cached_bars = j["1D"]
-                last_dt = str(cached_bars[-1].get("time") or "")[:10]
-                if not latest_date or last_dt >= latest_date:
-                    if tk not in universe_tickers:
-                        universe_tickers.append(tk)
-                    return cached_bars
         except Exception:
             pass
 
-    bars = []
+    sym_bars = []
     if ohlcv_by_sym and tk in ohlcv_by_sym:
-        bars = [nb for nb in (normalize_bar_item(h) for h in ohlcv_by_sym[tk]) if nb is not None]
-        bars.sort(key=lambda x: x["time"])
+        sym_bars = [nb for nb in (normalize_bar_item(h) for h in ohlcv_by_sym[tk]) if nb is not None]
+        sym_bars.sort(key=lambda x: x["time"])
 
-    # If ohlcv_by_sym is missing or stale compared to latest_date, fetch fresh bars from Massive API
-    need_api = (len(bars) < 10) or (latest_date and str(bars[-1].get("time") or "")[:10] < latest_date)
+    if cached_bars:
+        last_dt = str(cached_bars[-1].get("time") or "")[:10]
+        suspect_intraday = _is_suspect_intraday_bar(cached_bars)
+        sym_newer_or_cleaner = bool(
+            sym_bars
+            and str(sym_bars[-1].get("time") or "")[:10] >= last_dt
+            and (
+                str(sym_bars[-1].get("time") or "")[:10] > last_dt
+                or abs(sym_bars[-1]["close"] - cached_bars[-1]["close"]) > 0.02
+                or sym_bars[-1]["volume"] > int(cached_bars[-1].get("volume") or 0) * 1.25
+            )
+        )
+        if (not latest_date or last_dt >= latest_date) and not suspect_intraday and not sym_newer_or_cleaner:
+            if tk not in universe_tickers:
+                universe_tickers.append(tk)
+            return cached_bars
+
+    bars = _merge_candle_series(cached_bars[:-1] if _is_suspect_intraday_bar(cached_bars) else cached_bars, sym_bars)
+
+    # Fetch full 5Y history from Massive API if missing, stale, or still suspect
+    need_api = (
+        (len(bars) < 250 and len(cached_bars) < 250)
+        or (latest_date and (not bars or str(bars[-1].get("time") or "")[:10] < latest_date))
+        or _is_suspect_intraday_bar(bars)
+    )
     if need_api and API_KEY:
         try:
             m_bars = get_daily_bars(tk, calendar_days=DAILY_CALENDAR_DAYS)
@@ -893,7 +984,7 @@ def ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym=None, latest_date=""
         bars = cached_bars
 
     if bars:
-        save_ticker_candle_file(tk, bars, [])
+        save_ticker_candle_file(tk, bars, cached_hourly)
         if tk not in universe_tickers:
             universe_tickers.append(tk)
     return bars
@@ -906,13 +997,20 @@ def sync_qm_screener(universe_tickers, massive_dyn_tickers, latest_date=""):
         scr = fetch_github_repo_json(SCREENER_REPO, "latest/screener.json", SCREENER_TOKEN)
         if not scr:
             return None, {}
-        ohlcv_raw = {}
+        ohlcv_by_sym = {}
         try:
             ohlcv_raw = fetch_github_repo_json(SCREENER_REPO, "latest/ohlcv.json", SCREENER_TOKEN)
+            ohlcv_by_sym.update(parse_ohlcv_map(ohlcv_raw))
         except Exception as e:
             print(f"WARN [QM Screener ohlcv.json]: {e}")
+        try:
+            hold_raw = fetch_github_repo_json(SCREENER_REPO, "data/ledger/holdings_ohlcv_latest.json", SCREENER_TOKEN)
+            for k, v in parse_ohlcv_map(hold_raw).items():
+                if k not in ohlcv_by_sym:
+                    ohlcv_by_sym[k] = v
+        except Exception:
+            pass
 
-        ohlcv_by_sym = parse_ohlcv_map(ohlcv_raw)
         cand_list = scr.get("candidates") or scr.get("Candidates") or []
         mini_scr = {}
 
@@ -941,7 +1039,7 @@ def sync_qm_screener(universe_tickers, massive_dyn_tickers, latest_date=""):
 
 
 # ==============================================================================
-# MODULE C: V4.0 AI PAPER TRADE WAR ROOM (SYNC + LIVE MTM + MAE/MFE + ATTRIBUTION)
+# MODULE C: V5.0 AI PAPER TRADE WAR ROOM (SYNC + LIVE MTM + MAE/MFE + ATTRIBUTION)
 # ==============================================================================
 def fetch_google_sheet_tab_csv(sheet_id, tab_name):
     url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv&sheet={urllib.parse.quote(tab_name)}"
@@ -954,11 +1052,42 @@ def fetch_google_sheet_tab_csv(sheet_id, tab_name):
 
 def load_paper_trade_sources():
     """
-    Tries 3 automatic channels in priority order:
-    1) PAPER_BRIDGE_URL (Apps Script JSON returning {ledger, pending, control, snapshots})
-    2) Public/Link-viewable Google Sheet QM_Paper_Command_Center via gviz CSV export
-    3) Optional PAPER_REPO GitHub JSON/CSV
+    Tries automatic channels in priority order:
+    1) Settled ground-truth CSVs in SCREENER_REPO (`data/ledger/trade_ledger.csv`, `daily_snapshots.csv`, `control_pass.csv`)
+       + live unsynced `Pending_Orders` / `Control_Queue` from `QM_Paper_Command_Center` Google Sheet
+    2) PAPER_BRIDGE_URL (Apps Script JSON returning {ledger, pending, control, snapshots})
+    3) Public/Link-viewable Google Sheet `QM_Paper_Command_Center` via gviz CSV export
+    4) Optional PAPER_REPO GitHub JSON
     """
+    if SCREENER_REPO and SCREENER_TOKEN:
+        try:
+            ledger = fetch_github_repo_csv(SCREENER_REPO, "data/ledger/trade_ledger.csv", SCREENER_TOKEN)
+            snapshots = fetch_github_repo_csv(SCREENER_REPO, "data/ledger/daily_snapshots.csv", SCREENER_TOKEN)
+            control = fetch_github_repo_csv(SCREENER_REPO, "data/ledger/control_pass.csv", SCREENER_TOKEN)
+            if ledger or snapshots:
+                pending = []
+                if PAPER_SHEET_ID:
+                    try:
+                        pending = fetch_google_sheet_tab_csv(PAPER_SHEET_ID, "Pending_Orders")
+                        sheet_ctrl = fetch_google_sheet_tab_csv(PAPER_SHEET_ID, "Control_Queue")
+                        seen_ctrl = {(str(c.get("scan_date") or "")[:10], str(c.get("ticker") or "").upper()) for c in control}
+                        for sc in sheet_ctrl:
+                            ck = (str(sc.get("scan_date") or "")[:10], str(sc.get("ticker") or "").upper())
+                            if ck[0] and ck[1] and ck not in seen_ctrl:
+                                control.append(sc)
+                                seen_ctrl.add(ck)
+                    except Exception:
+                        pass
+                return {
+                    "source": "qm-screener-auto (Paper Lab v3.3) + Command Sheet",
+                    "ledger": ledger,
+                    "pending": pending,
+                    "control": control,
+                    "snapshots": snapshots,
+                }
+        except Exception as e:
+            print(f"WARN [Screener Repo Paper Ledger]: {e}")
+
     if PAPER_BRIDGE_URL:
         try:
             raw = http_text(PAPER_BRIDGE_URL).strip()
@@ -1077,7 +1206,12 @@ def safe_float(val, default=0.0):
 def fetch_ai_context_from_screener_repo():
     if not SCREENER_TOKEN or not SCREENER_REPO:
         return None
-    for path in ("data/AI_Context_LATEST.json", "latest/AI_Context_LATEST.json", "AI_Context_LATEST.json"):
+    for path in (
+        "data/ledger/ai_context_latest.json",
+        "data/AI_Context_LATEST.json",
+        "latest/AI_Context_LATEST.json",
+        "AI_Context_LATEST.json",
+    ):
         try:
             j = fetch_github_repo_json(SCREENER_REPO, path, SCREENER_TOKEN)
             if isinstance(j, dict) and (j.get("account_stats") or j.get("active_book")):
@@ -1091,45 +1225,59 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
     latest_us_dt = datetime.fromtimestamp(spy_bars[-1]["t"] / 1000, timezone.utc).strftime("%Y-%m-%d") if spy_bars else ""
     acc_raw = ctx.get("account_stats") or {}
     active_book = ctx.get("active_book") or []
-    pending_raw = ctx.get("pending_orders") or []
+    closed_recent = ctx.get("recent_closed_10") or []
+    pending_raw = list(ctx.get("pending_orders") or [])
     ctrl_raw = ctx.get("control_group_summary") or ctx.get("control_group") or []
     snaps = ctx.get("daily_snapshots") or ctx.get("equity_curve") or []
 
     enriched_trades = []
+    active_pending = []
     regime_buckets, setup_buckets, tier_buckets = {}, {}, {}
     total_realized = safe_float(acc_raw.get("realized_pnl_usd"), 0.0)
     total_unrealized = 0.0
     total_open_risk = 0.0
 
-    for item in active_book:
+    for item in active_book + closed_recent:
         tk = str(item.get("ticker") or "").upper()
         if not tk:
             continue
+        st_upper = str(item.get("status") or "OPEN").upper()
+        if st_upper == "PENDING_TRIGGER":
+            pending_raw.append(item)
+            continue
+        if st_upper != "OPEN" and not st_upper.startswith("CLOSED"):
+            continue
         bars = ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym, latest_date=latest_us_dt)
         fill_p = safe_float(item.get("fill_price") or item.get("entry_price"))
-        last_c = safe_float(item.get("last_close") or item.get("current_price"), bars[-1]["close"] if bars else fill_p)
+        last_c = bars[-1]["close"] if bars else safe_float(item.get("last_close") or item.get("current_price"), fill_p)
         init_st = safe_float(item.get("stop_loss") or item.get("init_stop"))
         cur_st = safe_float(item.get("current_stop"), init_st)
         t2r = safe_float(item.get("partial_2r_target") or item.get("target_2r"))
-        sh = int(safe_float(item.get("remaining_shares") or item.get("shares")))
-        ur = safe_float(item.get("unrealized_r") or item.get("r_multiple"))
-        upnl = safe_float(item.get("unrealized_pnl_usd") or item.get("unrealized_pnl"), round((last_c - fill_p) * sh, 2))
-        mfe_r = safe_float(item.get("mfe_r"), max(0.0, ur))
-        mae_r = safe_float(item.get("mae_r"), min(0.0, ur))
-        open_risk = round(max(0.0, (fill_p - cur_st) * sh), 2)
-        total_unrealized += upnl
-        total_open_risk += open_risk
+        sh = int(safe_float(item.get("shares")))
+        rem_sh = int(safe_float(item.get("remaining_shares"), sh if st_upper == "OPEN" else 0))
+        init_r_ps = abs(fill_p - init_st) if (fill_p > 0 and init_st > 0 and fill_p != init_st) else 1.0
+        ur = round((last_c - fill_p) / init_r_ps, 2) if st_upper == "OPEN" else 0.0
+        upnl = round((last_c - fill_p) * rem_sh, 2) if st_upper == "OPEN" else 0.0
+        rpnl = safe_float(item.get("realized_pnl_usd"), 0.0)
+        rr = safe_float(item.get("realized_r"), 0.0)
+        mfe_r = safe_float(item.get("mfe_r"), max(0.0, ur if st_upper == "OPEN" else rr))
+        mae_r = safe_float(item.get("mae_r"), min(0.0, ur if st_upper == "OPEN" else rr))
+        open_risk = round(max(0.0, (fill_p - cur_st) * rem_sh), 2) if st_upper == "OPEN" else 0.0
+        if st_upper == "OPEN":
+            total_unrealized += upnl
+            total_open_risk += open_risk
 
         setup_tag = str(item.get("setup_tag") or "Post_EP_Flag_A+")
         tier = str(item.get("screener_tier") or item.get("tier") or "S").upper()
         regime_short = str(item.get("market_regime") or ctx.get("market_regime") or "Defensive_Caution").split("(")[0].strip()
+        eff_r = ur if st_upper == "OPEN" else rr
 
         for grp_map, grp_key in ((regime_buckets, regime_short), (setup_buckets, setup_tag), (tier_buckets, f"Tier {tier}")):
             bkt = grp_map.setdefault(grp_key, {"name": grp_key, "count": 0, "wins": 0, "sum_r": 0.0, "sum_mfe": 0.0, "sum_mae": 0.0})
             bkt["count"] += 1
-            if ur > 0:
+            if eff_r > 0:
                 bkt["wins"] += 1
-            bkt["sum_r"] += ur
+            bkt["sum_r"] += eff_r
             bkt["sum_mfe"] += mfe_r
             bkt["sum_mae"] += mae_r
 
@@ -1139,7 +1287,7 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
         enriched_trades.append({
             "order_id": item.get("order_id", ""),
             "ticker": tk,
-            "status": str(item.get("status") or "OPEN").upper(),
+            "status": st_upper,
             "setup_tag": setup_tag,
             "tier": tier,
             "market_regime": regime_short,
@@ -1151,12 +1299,12 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
             "current_stop": round(cur_st, 2),
             "target_2r": round(t2r, 2),
             "shares": sh,
-            "remaining_shares": sh,
+            "remaining_shares": rem_sh,
             "open_risk_usd": open_risk,
             "unrealized_pnl": round(upnl, 2),
             "unrealized_r": round(ur, 2),
-            "realized_pnl": 0.0,
-            "realized_r": 0.0,
+            "realized_pnl": round(rpnl, 2),
+            "realized_r": round(rr, 2),
             "mfe_r": round(mfe_r, 2),
             "mae_r": round(mae_r, 2),
             "dist_stop_pct": dist_st,
@@ -1165,10 +1313,40 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
             "notes": item.get("notes", ""),
         })
 
+    seen_pend = set()
+    for p in pending_raw:
+        tk = str(p.get("ticker") or "").upper()
+        trig = safe_float(p.get("trigger_price"))
+        if not tk or (tk, round(trig, 2)) in seen_pend:
+            continue
+        seen_pend.add((tk, round(trig, 2)))
+        p_bars = ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym, latest_date=latest_us_dt)
+        adr20 = calc_adr20_pct(p_bars)
+        max_chase = round(trig * (1.0 + 0.5 * (adr20 / 100.0)), 2) if trig > 0 else 0.0
+        plan_dt = str(p.get("valid_from") or p.get("plan_date") or "")[:10]
+        active_pending.append({
+            "order_id": p.get("order_id", ""),
+            "plan_date": plan_dt,
+            "ticker": tk,
+            "setup_tag": p.get("setup_tag", ""),
+            "tier": p.get("screener_tier") or p.get("tier") or "",
+            "trigger_price": trig,
+            "stop_loss": safe_float(p.get("stop_loss")),
+            "shares": int(safe_float(p.get("shares"))),
+            "risk_usd": safe_float(p.get("risk_usd")),
+            "partial_2r_target": safe_float(p.get("partial_2r_target")),
+            "adr20_pct": adr20,
+            "max_chase_price": max_chase,
+            "gap_status": "READY",
+            "sync_status": "PENDING_TRIGGER",
+            "notes": p.get("notes", ""),
+        })
+
     base_cap = safe_float(acc_raw.get("starting_capital"), 100000.0)
-    live_eq = safe_float(acc_raw.get("equity_usd") or acc_raw.get("live_equity"), round(base_cap + total_realized + total_unrealized, 2))
-    cash_pct = safe_float(acc_raw.get("cash_pct"), 90.0)
-    cash_usd = safe_float(acc_raw.get("cash_usd"), round(live_eq * (cash_pct / 100.0), 2))
+    live_eq = round(base_cap + total_realized + total_unrealized, 2)
+    deployed = sum(t["last_close"] * t["remaining_shares"] for t in enriched_trades if t["status"] == "OPEN")
+    cash_usd = round(live_eq - deployed, 2)
+    cash_pct = round(max(0.0, (cash_usd / live_eq) * 100.0), 1) if live_eq > 0 else 100.0
 
     curve = [{"date": "Start", "equity": base_cap, "spy_equity": base_cap, "cash_pct": 100.0, "dd_pct": 0.0}]
     for s in snaps:
@@ -1183,25 +1361,28 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
             "dd_pct": safe_float(s.get("dd_pct"), 0.0),
         })
     if len(curve) == 1:
-        curve.append({"date": str(ctx.get("as_of_date") or "Latest")[:10], "equity": live_eq, "spy_equity": base_cap, "cash_pct": cash_pct, "dd_pct": safe_float(acc_raw.get("max_drawdown_pct"), 0.0)})
+        curve.append({"date": str(ctx.get("as_of_us_date") or ctx.get("as_of_date") or latest_us_dt or "Latest")[:10], "equity": live_eq, "spy_equity": base_cap, "cash_pct": cash_pct, "dd_pct": safe_float(acc_raw.get("max_dd_pct") or acc_raw.get("max_drawdown_pct"), 0.0)})
 
     ctrl_out = []
     for c in (ctrl_raw if isinstance(ctrl_raw, list) else []):
         tk = str(c.get("ticker") or "").upper()
-        if not tk:
+        scan_c = safe_float(c.get("scan_close"))
+        if not tk or scan_c <= 0:
             continue
-        ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym, latest_date=latest_us_dt)
+        c_bars = ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym, latest_date=latest_us_dt)
+        cur_c = c_bars[-1]["close"] if c_bars else safe_float(c.get("cur_close") or c.get("last_close"), scan_c)
+        ret_p = round(((cur_c - scan_c) / scan_c) * 100.0, 2)
         ctrl_out.append({
             "scan_date": str(c.get("scan_date") or "")[:10],
             "ticker": tk,
             "tier": str(c.get("screener_tier") or c.get("tier") or "S").upper(),
             "decision": str(c.get("ai_decision") or c.get("decision") or "WATCH").upper(),
             "reason": str(c.get("pass_reason") or c.get("reason") or ""),
-            "scan_close": round(safe_float(c.get("scan_close")), 2),
-            "cur_close": round(safe_float(c.get("cur_close") or c.get("last_close")), 2),
-            "ret_pct": round(safe_float(c.get("ret_pct") or c.get("return_pct")), 2),
-            "max_up_pct": round(safe_float(c.get("max_up_pct")), 2),
-            "max_dd_pct": round(safe_float(c.get("max_dd_pct")), 2),
+            "scan_close": round(scan_c, 2),
+            "cur_close": round(cur_c, 2),
+            "ret_pct": ret_p,
+            "max_up_pct": round(safe_float(c.get("max_gain_20d_pct") or c.get("max_up_pct"), ret_p), 2),
+            "max_dd_pct": round(safe_float(c.get("max_dd_20d_pct") or c.get("max_dd_pct"), ret_p), 2),
         })
 
     def fin_b(bmap):
@@ -1211,6 +1392,7 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
             out.append({"name": v["name"], "count": v["count"], "win_rate": round((v["wins"]/cnt)*100.0, 1), "avg_r": round(v["sum_r"]/cnt, 2), "total_r": round(v["sum_r"], 2), "avg_mfe": round(v["sum_mfe"]/cnt, 2), "avg_mae": round(v["sum_mae"]/cnt, 2)})
         return sorted(out, key=lambda x: x["total_r"], reverse=True)
 
+    open_only = [t for t in enriched_trades if t["status"] == "OPEN"]
     hkt_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M HKT")
     return {
         "updated_at": f"自動同步於 {hkt_now}",
@@ -1223,16 +1405,16 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
             "unrealized_pnl_usd": round(total_unrealized, 2),
             "cash_usd": cash_usd,
             "cash_pct": cash_pct,
-            "open_positions": len(enriched_trades),
+            "open_positions": len(open_only),
             "open_risk_usd": round(total_open_risk, 2),
             "open_risk_pct": round((total_open_risk / live_eq) * 100.0, 2) if live_eq > 0 else 0.0,
-            "max_dd_pct": safe_float(acc_raw.get("max_drawdown_pct"), 0.0),
+            "max_dd_pct": safe_float(acc_raw.get("max_dd_pct") or acc_raw.get("max_drawdown_pct"), 0.0),
             "closed_count": int(safe_float(acc_raw.get("closed_trades"), 0)),
-            "win_rate": acc_raw.get("win_rate"),
-            "expectancy_r": round(sum(t["unrealized_r"] for t in enriched_trades) / max(1, len(enriched_trades)), 2),
+            "win_rate": acc_raw.get("win_rate_pct") if acc_raw.get("win_rate_pct") is not None else acc_raw.get("win_rate"),
+            "expectancy_r": round(sum(t["unrealized_r"] for t in open_only) / max(1, len(open_only)), 2),
         },
         "trades": enriched_trades,
-        "pending_orders": pending_raw,
+        "pending_orders": active_pending,
         "control_group": ctrl_out,
         "equity_curve": curve,
         "breadth_regime_split": build_breadth_regime_split(enriched_trades, breadth_history),
@@ -1245,21 +1427,22 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
 
 
 def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existing_paper, breadth_history=None):
-    ai_ctx = fetch_ai_context_from_screener_repo()
-    if ai_ctx:
-        print("SUCCESS [Paper Trade V4.0]: Synced directly from AI_Context_LATEST.json!")
-        return convert_ai_context_to_paper_war_room(ai_ctx, universe_tickers, spy_bars, ohlcv_by_sym, breadth_history=breadth_history)
     raw_src = load_paper_trade_sources()
     if not raw_src:
-        print("WARN [Paper Trade V4.0]: Could not fetch live Sheet/Bridge; keeping cached paper_trade.json if present.")
+        ai_ctx = fetch_ai_context_from_screener_repo()
+        if ai_ctx:
+            print("SUCCESS [Paper Trade V5.0]: Synced from ai_context_latest.json fallback!")
+            return convert_ai_context_to_paper_war_room(ai_ctx, universe_tickers, spy_bars, ohlcv_by_sym, breadth_history=breadth_history)
+        print("WARN [Paper Trade V5.0]: Could not fetch live Ledger/Sheet/Bridge; keeping cached paper_trade.json if present.")
         return existing_paper
 
     ledger_rows = raw_src.get("ledger") or []
-    pending_rows = raw_src.get("pending") or []
+    pending_rows = list(raw_src.get("pending") or [])
     control_rows = raw_src.get("control") or []
     snap_rows = raw_src.get("snapshots") or []
 
     enriched_trades = []
+    ledger_pending_rows = []
     total_realized_usd = 0.0
     total_unrealized_usd = 0.0
     total_open_risk_usd = 0.0
@@ -1277,15 +1460,21 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
     active_open_tickers = set()
     for row in ledger_rows:
         oid = (row.get("order_id") or "").strip().upper()
-        if oid:
-            ledger_order_ids.add(oid)
         tk = (row.get("ticker") or "").strip().upper()
         if not tk:
             continue
         status = (row.get("status") or "OPEN").strip().upper()
+        if status == "PENDING_TRIGGER":
+            ledger_pending_rows.append(row)
+            if oid:
+                ledger_order_ids.add(oid)
+            continue
+        if oid:
+            ledger_order_ids.add(oid)
         if status == "OPEN":
             active_open_tickers.add(tk)
-        if status in ("EXPIRED", "EXPIRED_NO_FILL", "CANCELLED"):
+        elif not status.startswith("CLOSED"):
+            # Skip EXPIRED_NO_FILL, CANCELLED_*, SKIPPED_GAP_UP, etc. so they never pollute active/closed stats
             continue
         entry_date = (row.get("entry_date") or row.get("plan_date") or "").strip()[:10]
         fill_price = safe_float(row.get("fill_price") or row.get("trigger_price"))
@@ -1337,7 +1526,7 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
         total_open_risk_usd += open_risk_usd
 
         effective_r = realized_r if status != "OPEN" else unrealized_r
-        if status != "OPEN":
+        if status.startswith("CLOSED"):
             closed_r_list.append(realized_r)
             if realized_r > 0:
                 wins_r.append(realized_r)
@@ -1389,21 +1578,24 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
             "notes": row.get("notes", ""),
         })
 
-    # Pending Orders (strictly active NEW/PENDING only, not already in Ledger_Mirror, deduplicated)
+    # Pending Orders (combine settled PENDING_TRIGGER rows from trade_ledger + unsynced NEW rows from Command Sheet)
     active_pending = []
     seen_pending_keys = set()
-    for p in pending_rows:
+    combined_pending = [(p, True) for p in ledger_pending_rows] + [(p, False) for p in pending_rows]
+    for p, from_settled_ledger in combined_pending:
         st = (p.get("sync_status") or p.get("status") or "").strip().upper()
+        ctype = (p.get("cmd_type") or p.get("action_type") or "NEW_ORDER").strip().upper()
         oid = (p.get("order_id") or "").strip().upper()
         tk = (p.get("ticker") or "").strip().upper()
         plan_dt = (p.get("plan_date") or "").strip()[:10]
-        if not tk:
+        valid_dt = (p.get("valid_from") or plan_dt or "").strip()[:10]
+        if not tk or ctype not in ("", "NEW_ORDER"):
             continue
-        if oid and oid in ledger_order_ids:
+        if (not from_settled_ledger) and oid and oid in ledger_order_ids:
             continue
-        if st and st not in ("NEW", "PENDING", "QUEUED", "ACTIVE"):
+        if st and st not in ("NEW", "PENDING", "QUEUED", "ACTIVE", "PENDING_TRIGGER"):
             continue
-        if latest_us_dt and plan_dt and plan_dt <= latest_us_dt:
+        if (not from_settled_ledger) and latest_us_dt and valid_dt and valid_dt <= latest_us_dt:
             continue
         trig = safe_float(p.get("trigger_price"))
         dedup_key = (tk, round(trig, 2))
@@ -1414,10 +1606,11 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
         adr20 = calc_adr20_pct(p_bars)
         max_chase = round(trig * (1.0 + 0.5 * (adr20 / 100.0)), 2) if trig > 0 else 0.0
         last_open = safe_float(p_bars[-1].get("open")) if p_bars else 0.0
-        gap_skipped = bool(trig > 0 and max_chase > 0 and last_open > max_chase and p_bars and str(p_bars[-1].get("time") or "")[:10] >= plan_dt)
+        eff_dt = valid_dt or plan_dt
+        gap_skipped = bool(trig > 0 and max_chase > 0 and last_open > max_chase and p_bars and eff_dt and str(p_bars[-1].get("time") or "")[:10] >= eff_dt)
         active_pending.append({
             "order_id": p.get("order_id", ""),
-            "plan_date": plan_dt,
+            "plan_date": eff_dt,
             "ticker": tk,
             "setup_tag": p.get("setup_tag", ""),
             "tier": p.get("screener_tier", ""),
@@ -1793,8 +1986,48 @@ def main():
     if screener_data:
         with open(SCREENER_FILE, "w", encoding="utf-8") as f:
             json.dump(screener_data, f, ensure_ascii=False, separators=(",", ":"))
+        sb = screener_data.get("market_breadth") or {}
+        if str(sb.get("Last_US_Bar_Date") or "")[:10] == trade_date:
+            s20 = safe_float(sb.get("Above_SMA20_Pct"), breadth_out["t2108"])
+            s50 = safe_float(sb.get("Above_SMA50_Pct"), breadth_out["pct_above50"])
+            s200 = safe_float(sb.get("Above_SMA200_Pct"), breadth_out["pct_above200"])
+            t2108_cs = round((s20 + s50) / 2.0, 1) if (sb.get("Above_SMA20_Pct") is not None and sb.get("Above_SMA50_Pct") is not None) else breadth_out["t2108"]
+            u4_cs = int(safe_float(sb.get("UP4_Count"), breadth_out["up4"]))
+            d4_cs = int(safe_float(sb.get("DN4_Count"), breadth_out["dn4"]))
+            r5_cs = round(safe_float(sb.get("UP4_DN4_Ratio_5D"), breadth_out["ratio5d"]), 2)
+            r10_cs = round(safe_float(sb.get("UP4_DN4_Ratio_10D"), breadth_out["ratio10d"]), 2)
+            nhnl_cs = int(safe_float(sb.get("Net_52W_Highs"), breadth_out["net_nhnl"]))
+            sc_cs = calc_5d_regime_score(r5_cs, r10_cs, t2108_cs, breadth_out["idx_ma_pass"], breadth_out["spy_atr_pct"], u4_cs, d4_cs)
+            breadth_out.update({
+                "up4": u4_cs,
+                "dn4": d4_cs,
+                "ratio5d": r5_cs,
+                "ratio10d": r10_cs,
+                "t2108": t2108_cs,
+                "pct_above50": round(s50, 1),
+                "pct_above200": round(s200, 1),
+                "net_nhnl": nhnl_cs,
+                "score": sc_cs,
+            })
+            if breadth_history_20d:
+                breadth_history_20d[-1].update({
+                    "up4": u4_cs,
+                    "dn4": d4_cs,
+                    "r5": r5_cs,
+                    "r10": r10_cs,
+                    "t2108": t2108_cs,
+                    "ma50": round(s50, 1),
+                    "ma200": round(s200, 1),
+                    "nhnl": nhnl_cs,
+                    "score": sc_cs,
+                })
+                scores_20 = [x["score"] for x in breadth_history_20d]
+                breadth_out["score_ema5"] = round(calc_ema_list(scores_20, 5)[-1], 1)
+                breadth_out["score_sma10"] = round(sum(scores_20[-10:]) / len(scores_20[-10:]), 1)
+                breadth_history_20d[-1]["score_ema5"] = breadth_out["score_ema5"]
+                breadth_history_20d[-1]["score_sma10"] = breadth_out["score_sma10"]
 
-    # Tab 4: V4.0 AI Paper Trade War Room
+    # Tab 4: V5.0 AI Paper Trade War Room
     paper_data = build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existing_paper, breadth_history=breadth_history_20d)
     if paper_data:
         with open(PAPER_FILE, "w", encoding="utf-8") as f:
@@ -1827,7 +2060,7 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "4.0",
+        "version": "5.0",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "reports_by_date": reports_by_date,
@@ -1851,7 +2084,7 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V4.0 built! summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(f"SUCCESS: V5.0 built! summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
 
 
 if __name__ == "__main__":
