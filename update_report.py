@@ -2,6 +2,7 @@ import base64
 import csv
 import io
 import json
+import math
 import os
 import re
 import time
@@ -38,6 +39,8 @@ FUTURES_FILE = os.path.join(DATA_DIR, "futures.json")
 SCREENER_FILE = os.path.join(DATA_DIR, "screener.json")
 PAPER_FILE = os.path.join(DATA_DIR, "paper_trade.json")
 TICKER_META_FILE = os.path.join(DATA_DIR, "ticker_meta.json")
+MACRO_CALENDAR_FILE = os.path.join(DATA_DIR, "macro_calendar.json")
+FUTURES_SPECS_FILE = os.path.join(DATA_DIR, "futures_specs.json")
 
 MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
@@ -86,7 +89,7 @@ BLOCKED_NAME_KEYWORDS = (
 )
 
 FUTURES_SPECS = [
-    ("DXY", "美元指數 (基準)", "FX", "DX=F", "098662", 2),
+    ("DXY", "美元指數 (基準)", "FX", "DX-Y.NYB", "098662", 2),
     ("6E", "歐元期貨 (EUR)", "FX", "6E=F", "099741", 4),
     ("6J", "日圓期貨 (JPY)", "FX", "6J=F", "097741", 6),
     ("6B", "英鎊期貨 (GBP)", "FX", "6B=F", "096742", 4),
@@ -369,19 +372,229 @@ def calc_metrics(bars, decimals=2):
     }
 
 
-def calc_rrg_trail(bars, spy_bars, steps=5):
+_DIVIDEND_CACHE = {}
+
+
+def get_dividends(ticker, lookback_days=400):
+    """Fetch cash dividends via Massive /v3/reference/dividends for Adj Close REL calculation."""
+    if ticker in _DIVIDEND_CACHE:
+        return _DIVIDEND_CACHE[ticker]
+    if not API_KEY:
+        _DIVIDEND_CACHE[ticker] = []
+        return []
+    try:
+        start = (datetime.now(timezone.utc).date() - timedelta(days=lookback_days)).isoformat()
+        url = (
+            f"{BASE_URL}/v3/reference/dividends?ticker={urllib.parse.quote(ticker)}"
+            f"&ex_dividend_date.gte={start}&limit=50&apiKey={API_KEY}"
+        )
+        res = http_json(url, retries=2).get("results", []) or []
+        out = []
+        for item in res:
+            ex_d = str(item.get("ex_dividend_date") or "")[:10]
+            amt = float(item.get("cash_amount") or 0.0)
+            if ex_d and amt > 0:
+                out.append((ex_d, amt))
+        _DIVIDEND_CACHE[ticker] = out
+        return out
+    except Exception as e:
+        print(f"WARN [Dividends {ticker}]: {e}")
+        _DIVIDEND_CACHE[ticker] = []
+        return []
+
+
+def _bar_date_str(b):
+    if isinstance(b.get("time"), str):
+        return b["time"][:10]
+    if "t" in b:
+        return datetime.fromtimestamp(b["t"] / 1000.0, timezone.utc).strftime("%Y-%m-%d")
+    return ""
+
+
+def build_adj_close_map(bars, dividends=None):
+    """
+    Build {YYYY-MM-DD: adj_close} using CRSP / Yahoo Finance backward dividend factor.
+    Split-only Close is preserved separately for price/EMA/stop calculations (V2.2 dual-price spec).
+    """
+    date_close = []
+    for b in bars:
+        d = _bar_date_str(b)
+        c = float(b.get("c", b.get("close", 0.0)) or 0.0)
+        if d and c > 0:
+            date_close.append((d, c))
+    if not date_close:
+        return {}
+    div_by_date = {}
+    for ex_d, amt in (dividends or []):
+        if ex_d and amt > 0:
+            div_by_date[ex_d] = div_by_date.get(ex_d, 0.0) + float(amt)
+
+    # Walk backward: if date_close[i] is an ex-div date, bars < i multiply by (1 - div / close[i-1])
+    n = len(date_close)
+    adj_map = {}
+    cum_factor = 1.0
+    for i in range(n - 1, -1, -1):
+        d, c = date_close[i]
+        adj_map[d] = c * cum_factor
+        if d in div_by_date and i > 0:
+            prev_c = date_close[i - 1][1]
+            if prev_c > div_by_date[d] and prev_c > 0:
+                cum_factor *= (1.0 - div_by_date[d] / prev_c)
+    return adj_map
+
+
+def _rolling_z_100(series, window=50, scale=2.0):
+    out = []
+    for i in range(len(series)):
+        w = series[max(0, i - window + 1): i + 1]
+        if len(w) < 5:
+            out.append(100.0)
+            continue
+        mu = sum(w) / len(w)
+        var = sum((x - mu) ** 2 for x in w) / len(w)
+        sd = math.sqrt(var)
+        out.append(100.0 + ((series[i] - mu) / sd) * scale if sd > 1e-9 else 100.0)
+    return out
+
+
+def calc_rel_metrics(bars, spy_bars, rsp_bars=None, divs=None, spy_divs=None, rsp_divs=None, vol_ratio=1.0):
+    """
+    Unified date-aligned dividend-adjusted REL & RRG engine (V5.1).
+    Guarantees trail[-1] == [rel60, rel20] with zero intermediate rounding drift.
+    """
+    adj_a = build_adj_close_map(bars, divs)
+    adj_s = build_adj_close_map(spy_bars, spy_divs)
+    adj_r = build_adj_close_map(rsp_bars, rsp_divs) if rsp_bars else {}
+
+    common = sorted(d for d in adj_a.keys() if d in adj_s)
+    if len(common) < 22:
+        return {
+            "rel5": 0.0, "rel20": 0.0, "rel60": 0.0, "drel": 0.0,
+            "rel20_rsp": 0.0, "beta120": 1.0, "alpha20": 0.0, "rel20_z": 0.0,
+            "rs_20d_high": False, "early_turn": False,
+            "trail": [], "jdk_trail": [], "rs_ratio": 100.0, "rs_momentum": 100.0,
+        }
+
+    def _rel_at(end_idx, n_days):
+        if end_idx - n_days < 0:
+            return 0.0
+        d1, d0 = common[end_idx], common[end_idx - n_days]
+        r_a = (adj_a[d1] / adj_a[d0] - 1.0) * 100.0
+        r_s = (adj_s[d1] / adj_s[d0] - 1.0) * 100.0
+        return r_a - r_s
+
+    last_i = len(common) - 1
+    rel5_raw = _rel_at(last_i, 5)
+    rel20_raw = _rel_at(last_i, 20)
+    rel60_raw = _rel_at(last_i, 60) if last_i >= 60 else _rel_at(last_i, last_i)
+    rel5 = round(rel5_raw, 2)
+    rel20 = round(rel20_raw, 2)
+    rel60 = round(rel60_raw, 2)
+    drel = round(rel20_raw - rel60_raw, 2)
+
+    # REL20 vs RSP (Equal Weight S&P 500)
+    rel20_rsp = 0.0
+    if adj_r:
+        common_r = sorted(d for d in adj_a.keys() if d in adj_r)
+        if len(common_r) >= 21:
+            d1, d0 = common_r[-1], common_r[-21]
+            rel20_rsp = round(((adj_a[d1] / adj_a[d0]) - (adj_r[d1] / adj_r[d0])) * 100.0, 2)
+
+    # 120D Beta & Beta-Adjusted Alpha20
+    ret_a, ret_s = [], []
+    start_b = max(1, len(common) - 120)
+    for i in range(start_b, len(common)):
+        d1, d0 = common[i], common[i - 1]
+        ret_a.append(adj_a[d1] / adj_a[d0] - 1.0)
+        ret_s.append(adj_s[d1] / adj_s[d0] - 1.0)
+    beta120 = 1.0
+    if len(ret_s) >= 20:
+        ma = sum(ret_a) / len(ret_a)
+        ms = sum(ret_s) / len(ret_s)
+        var_s = sum((x - ms) ** 2 for x in ret_s)
+        if var_s > 1e-12:
+            cov = sum((a - ma) * (s - ms) for a, s in zip(ret_a, ret_s))
+            beta120 = round(cov / var_s, 2)
+
+    r_a20 = (adj_a[common[-1]] / adj_a[common[-21]] - 1.0) * 100.0
+    r_s20 = (adj_s[common[-1]] / adj_s[common[-21]] - 1.0) * 100.0
+    alpha20 = round(r_a20 - beta120 * r_s20, 2)
+
+    # Volatility-normalized REL20 (20D active return z-score)
+    rel20_z = 0.0
+    if len(ret_a) >= 20:
+        act20 = [(a - s) for a, s in zip(ret_a[-20:], ret_s[-20:])]
+        mu_act = sum(act20) / len(act20)
+        var_act = sum((x - mu_act) ** 2 for x in act20) / len(act20)
+        sigma_20d = math.sqrt(var_act) * math.sqrt(20.0) * 100.0
+        if sigma_20d > 0.05:
+            rel20_z = round(rel20_raw / sigma_20d, 2)
+
+    # RS Line 20D High & Early Turn 4-Gate Radar (SYSTEM_BRAIN V2.2)
+    rs_series = [adj_a[d] / adj_s[d] for d in common]
+    rs_20d_high = False
+    if len(rs_series) >= 20:
+        prev19_max = max(rs_series[-20:-1])
+        rs_20d_high = prev19_max > 0 and (rs_series[-1] >= prev19_max * 0.9999)
+
+    closes_raw = [float(b.get("c", b.get("close", 0.0)) or 0.0) for b in bars]
+    ema21_last = calc_ema_list(closes_raw, 21)[-1] if closes_raw else 0.0
+    dist_ema21_pct = ((closes_raw[-1] - ema21_last) / ema21_last * 100.0) if ema21_last > 0 else 99.0
+    early_turn = bool(
+        (-5.0 <= rel60 <= 8.0)
+        and (rel5 >= 1.5)
+        and ((0.0 <= dist_ema21_pct < 2.0) or rs_20d_high)
+        and (vol_ratio >= 1.15)
+    )
+
+    # Classic REL60 x REL20 trail (5 daily steps, strictly matching [rel60, rel20] at endpoint)
     trail = []
-    if len(bars) < 65 or len(spy_bars) < 65:
-        return trail
-    for offset in range(steps - 1, -1, -1):
-        end_i = len(bars) - offset
-        spy_end = len(spy_bars) - offset
-        c, c20, c60 = bars[end_i - 1]["c"], bars[end_i - 21]["c"], bars[end_i - 61]["c"]
-        sc, sc20, sc60 = spy_bars[spy_end - 1]["c"], spy_bars[spy_end - 21]["c"], spy_bars[spy_end - 61]["c"]
-        rel20 = round(((c / c20) - (sc / sc20)) * 100.0, 2)
-        rel60 = round(((c / c60) - (sc / sc60)) * 100.0, 2)
-        trail.append([rel60, rel20])
-    return trail
+    if len(common) >= 65:
+        for offset in range(4, -1, -1):
+            idx = last_i - offset
+            trail.append([round(_rel_at(idx, 60), 2), round(_rel_at(idx, 20), 2)])
+
+    # JdK-style RRG (RS-Ratio & RS-Momentum, 5 weekly points)
+    jdk_trail = []
+    rs_ratio_last, rs_mom_last = 100.0, 100.0
+    if len(rs_series) >= 90:
+        rs_norm = []
+        for i in range(len(rs_series)):
+            w = rs_series[max(0, i - 49): i + 1]
+            sma50 = sum(w) / len(w)
+            rs_norm.append(rs_series[i] / sma50 if sma50 > 0 else 1.0)
+        ratio_s = _rolling_z_100(rs_norm, window=50, scale=2.0)
+        roc10 = [0.0] * len(ratio_s)
+        for i in range(10, len(ratio_s)):
+            roc10[i] = (ratio_s[i] / ratio_s[i - 10] - 1.0) * 100.0 if ratio_s[i - 10] > 0 else 0.0
+        mom_s = _rolling_z_100(roc10, window=50, scale=2.0)
+        for k in range(4, -1, -1):
+            idx = len(ratio_s) - 1 - k * 5
+            if idx >= 0:
+                jdk_trail.append([round(ratio_s[idx], 2), round(mom_s[idx], 2)])
+        if jdk_trail:
+            rs_ratio_last, rs_mom_last = jdk_trail[-1][0], jdk_trail[-1][1]
+
+    return {
+        "rel5": rel5,
+        "rel20": rel20,
+        "rel60": rel60,
+        "drel": drel,
+        "rel20_rsp": rel20_rsp,
+        "beta120": beta120,
+        "alpha20": alpha20,
+        "rel20_z": rel20_z,
+        "rs_20d_high": rs_20d_high,
+        "early_turn": early_turn,
+        "trail": trail,
+        "jdk_trail": jdk_trail,
+        "rs_ratio": rs_ratio_last,
+        "rs_momentum": rs_mom_last,
+    }
+
+
+def calc_rrg_trail(bars, spy_bars, steps=5):
+    return calc_rel_metrics(bars, spy_bars)["trail"]
 
 
 def calc_5d_regime_score(r5, r10, t2108, idx_ma_pass, spy_atr_pct, up4, dn4):
@@ -718,13 +931,67 @@ def calc_10y_seasonality(closes_10y, dates_10y, forward_days=20):
     return {"win_rate": round((wins / len(rets)) * 100), "avg_ret": round(sum(rets) / len(rets), 2), "samples": len(rets)}
 
 
+def calc_roll_days_left(roll_cycle, ref_date=None):
+    """Estimate calendar days until the next front-month futures roll window."""
+    today = ref_date or datetime.now(timezone.utc).date()
+    y, m = today.year, today.month
+    if roll_cycle == "QUARTERLY":
+        # Mar, Jun, Sep, Dec: roll ~8 days before 3rd Friday (usually around 8th–11th)
+        for yr in (y, y + 1):
+            for mo in (3, 6, 9, 12):
+                first_day = datetime(yr, mo, 1).date()
+                first_fri = 1 + ((4 - first_day.weekday()) % 7)
+                third_fri = datetime(yr, mo, first_fri + 14).date()
+                roll_d = third_fri - timedelta(days=8)
+                if roll_d >= today:
+                    return (roll_d - today).days, roll_d.isoformat()
+    elif roll_cycle in ("MONTHLY_20", "MONTHLY_25"):
+        target_day = 15 if roll_cycle == "MONTHLY_20" else 21
+        for offset in (0, 1):
+            mo = ((m - 1 + offset) % 12) + 1
+            yr = y + ((m - 1 + offset) // 12)
+            roll_d = datetime(yr, mo, target_day).date()
+            if roll_d >= today:
+                return (roll_d - today).days, roll_d.isoformat()
+    elif roll_cycle == "METALS_BI":
+        # Active Gold months: Feb, Apr, Jun, Aug, Dec -> roll ~28th of prior month
+        for yr in (y, y + 1):
+            for mo in (1, 3, 5, 7, 11):
+                roll_d = datetime(yr, mo, 26).date()
+                if roll_d >= today:
+                    return (roll_d - today).days, roll_d.isoformat()
+    elif roll_cycle == "SILVER":
+        # Mar, May, Jul, Sep, Dec -> roll ~26th of prior month
+        for yr in (y, y + 1):
+            for mo in (2, 4, 6, 8, 11):
+                roll_d = datetime(yr, mo, 26).date()
+                if roll_d >= today:
+                    return (roll_d - today).days, roll_d.isoformat()
+    elif roll_cycle == "PLATINUM":
+        for yr in (y, y + 1):
+            for mo in (12, 3, 6, 9):
+                roll_d = datetime(yr, mo, 26).date()
+                if roll_d >= today:
+                    return (roll_d - today).days, roll_d.isoformat()
+    # Default AGRI / fallback
+    for yr in (y, y + 1):
+        for mo in (2, 4, 6, 8, 11):
+            roll_d = datetime(yr, mo, 25).date()
+            if roll_d >= today:
+                return (roll_d - today).days, roll_d.isoformat()
+    return None, ""
+
+
 def fetch_futures_and_cot(universe_tickers):
     cot_map = fetch_cftc_cot_3y()
+    specs_cfg = load_json_safe(FUTURES_SPECS_FILE, {})
+    specs_map = specs_cfg.get("specs") or {}
+    default_favs = specs_cfg.get("default_favorites") or ["DXY", "ES", "NQ", "RTY", "GC", "SI", "CL", "NG", "6E", "6J"]
     items = []
     mini_fut = {}
 
     if yf is None:
-        return {"updated_at": "", "items": [], "mini_candles": {}, "ratios": {}, "equity_cot_alerts": []}
+        return {"updated_at": "", "items": [], "mini_candles": {}, "ratios": {}, "equity_cot_alerts": [], "default_favorites": default_favs}
 
     yf_syms = [s[3] for s in FUTURES_SPECS]
     try:
@@ -773,14 +1040,27 @@ def fetch_futures_and_cot(universe_tickers):
             cot = cot_map.get(cftc_code)
             confluence = bool(cot and cot["cot_1y"] >= 80 and seas["win_rate"] >= 65 and m["above_ema21"])
 
+            spec = specs_map.get(disp_sym) or {}
+            roll_days, roll_date = calc_roll_days_left(spec.get("roll_cycle", "QUARTERLY"))
+            mom_z = round(m["chg20d"] / max(0.3, m["atr_pct"]), 2)
+            trend_pts = (15 if m["above_ema21"] else -10) + (15 if m["above_ma50"] else -10)
+            cot_pts = ((cot["cot_1y"] - 50) * 0.3) if cot else 0.0
+            seas_pts = ((seas["win_rate"] - 50) * 0.25) if seas else 0.0
+            mom_score = round(max(0.0, min(100.0, 50.0 + mom_z * 6.0 + trend_pts + cot_pts + seas_pts)), 1)
+
             items.append({
                 "ticker": disp_sym, "name": name_zh, "group": grp, "yf_sym": yf_sym,
                 "decimals": decimals, "close": m["close"], "chg1d": m["chg1d"],
                 "chg20d": m["chg20d"], "chg60d": m["chg60d"], "rsi14": m["rsi14"],
-                "atr14": m["atr14"], "atr_dist50": m["atr_dist50"],
+                "atr14": m["atr14"], "atr_pct": m["atr_pct"], "atr_dist50": m["atr_dist50"],
                 "above_ema21": m["above_ema21"], "above_ma50": m["above_ma50"],
                 "tightness": m["tightness"], "seasonality": seas, "cot": cot,
                 "confluence": confluence,
+                "spec": spec,
+                "roll_days_left": roll_days,
+                "roll_date": roll_date,
+                "mom_z": mom_z,
+                "mom_score": mom_score,
             })
         except Exception as e:
             print(f"WARN [Futures {disp_sym}]: {e}")
@@ -803,6 +1083,7 @@ def fetch_futures_and_cot(universe_tickers):
     hkt_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M HKT")
     return {
         "updated_at": f"自動更新於 {hkt_now}",
+        "default_favorites": default_favs,
         "items": items,
         "mini_candles": mini_fut,
         "ratios": ratios,
@@ -991,12 +1272,30 @@ def ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym=None, latest_date=""
 
 
 def sync_qm_screener(universe_tickers, massive_dyn_tickers, latest_date=""):
+    scr_meta = {"screener_date": "", "screener_stale": False}
     if not SCREENER_TOKEN:
-        return None, {}
+        scr_meta["screener_stale"] = True
+        return None, {}, scr_meta
     try:
-        scr = fetch_github_repo_json(SCREENER_REPO, "latest/screener.json", SCREENER_TOKEN)
+        wait_secs = int(os.environ.get("SCREENER_WAIT_SECS", "300" if os.environ.get("GITHUB_ACTIONS") == "true" else "0"))
+        max_attempts = 4 if (latest_date and wait_secs > 0) else 1
+        scr = None
+        for attempt in range(max_attempts):
+            scr = fetch_github_repo_json(SCREENER_REPO, "latest/screener.json", SCREENER_TOKEN)
+            if not scr:
+                break
+            sb = scr.get("market_breadth") or {}
+            scr_d = str(sb.get("Last_US_Bar_Date") or scr.get("as_of_date") or scr.get("trade_date") or "")[:10]
+            scr_meta["screener_date"] = scr_d
+            if not latest_date or (scr_d and scr_d >= latest_date):
+                scr_meta["screener_stale"] = False
+                break
+            scr_meta["screener_stale"] = True
+            if attempt < max_attempts - 1:
+                print(f"WAIT [Screener Freshness]: screener_date={scr_d} < trade_date={latest_date}, sleeping {wait_secs}s (attempt {attempt + 1}/{max_attempts - 1})...")
+                time.sleep(wait_secs)
         if not scr:
-            return None, {}
+            return None, {}, scr_meta
         ohlcv_by_sym = {}
         try:
             ohlcv_raw = fetch_github_repo_json(SCREENER_REPO, "latest/ohlcv.json", SCREENER_TOKEN)
@@ -1032,10 +1331,11 @@ def sync_qm_screener(universe_tickers, massive_dyn_tickers, latest_date=""):
             row["_confluence"] = (theme_rs > 0) or (tk in massive_dyn_tickers)
 
         scr["mini_candles"] = mini_scr
-        return scr, ohlcv_by_sym
+        return scr, ohlcv_by_sym, scr_meta
     except Exception as e:
         print(f"ERROR [QM Screener Route B]: {e}")
-        return None, {}
+        scr_meta["screener_stale"] = True
+        return None, {}, scr_meta
 
 
 # ==============================================================================
@@ -1755,8 +2055,266 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
             "by_tier": finalize_buckets(tier_buckets),
         },
     }
-    print(f"SUCCESS [Paper Trade V4.0]: Equity=${live_equity:,.2f}, Trades={len(enriched_trades)}, Pending={len(active_pending)}, Control={len(control_items)}.")
+    print(f"SUCCESS [Paper Trade V5.1]: Equity=${live_equity:,.2f}, Trades={len(enriched_trades)}, Pending={len(active_pending)}, Control={len(control_items)}.")
     return out_paper
+
+
+def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data, macro_events, trade_date):
+    """
+    Phase C & E intelligence for War Room Tab 04:
+    - action_list (STOP_HIT / NEAR_STOP / TARGET_2R / TRAIL_EMA10 / TIME_STOP / EARNINGS_GATE / MACRO_GATE)
+    - portfolio_heat (open risk, projected risk incl. pending, sector concentration, 60D correlation > 0.70)
+    - exposure_dial (ADVISORY 0/25/50/100% + equity-curve brake)
+    - setup_scorecard_v2 (per-track + Control comparison)
+    """
+    if not paper_data:
+        return paper_data
+    acct = paper_data.get("account") or {}
+    equity = safe_float(acct.get("live_equity"), 100000.0) or 100000.0
+    trades = paper_data.get("trades") or []
+    pending = paper_data.get("pending_orders") or []
+    control = paper_data.get("control_group") or []
+
+    # Map earnings & sector from screener.json if available
+    earnings_map = {}
+    sector_map = {}
+    if screener_data:
+        for row in (screener_data.get("candidates") or screener_data.get("Candidates") or []):
+            tk = str(row.get("Ticker") or "").upper()
+            if not tk:
+                continue
+            ed = str(row.get("Earnings_Date") or row.get("Next_Earnings") or "")[:10]
+            if ed:
+                earnings_map[tk] = ed
+            sec = str(row.get("Theme") or row.get("Sector") or "")
+            if sec:
+                sector_map[tk] = sec
+
+    # Upcoming macro events within 3 calendar days
+    upcoming_macro = []
+    try:
+        td_obj = datetime.fromisoformat(trade_date).date()
+        for ev in (macro_events or []):
+            ed_s = str(ev.get("date") or "")[:10]
+            if not ed_s:
+                continue
+            ed_obj = datetime.fromisoformat(ed_s).date()
+            dd = (ed_obj - td_obj).days
+            if 0 <= dd <= 4:
+                upcoming_macro.append({
+                    "date": ed_s,
+                    "days": dd,
+                    "name": ev.get("name", ""),
+                    "type": ev.get("type", ""),
+                })
+    except Exception:
+        pass
+
+    action_list = []
+    for ev in upcoming_macro:
+        if ev["days"] <= 2:
+            action_list.append({
+                "severity": "AMBER",
+                "ticker": "MACRO",
+                "rule": "MACRO_GATE",
+                "msg": f"{ev['days']} 日後 {ev['name']} ({ev['date']})，注意開倉風險",
+            })
+
+    open_trades = [t for t in trades if t.get("status") == "OPEN"]
+    closed_trades = [t for t in trades if str(t.get("status") or "").startswith("CLOSED")]
+
+    open_risk_usd = 0.0
+    sector_counts = {}
+    ret_series_map = {}
+    for t in open_trades:
+        tk = str(t.get("ticker") or "").upper()
+        last_c = safe_float(t.get("last_close"), 0.0)
+        cur_stop = safe_float(t.get("current_stop"), safe_float(t.get("init_stop"), 0.0))
+        ur = safe_float(t.get("unrealized_r"), 0.0)
+        hdays = int(safe_float(t.get("holding_days"), 0))
+        open_risk_usd += max(0.0, safe_float(t.get("open_risk_usd"), 0.0))
+
+        # Load local candle cache for ATR14, EMA10 & 60D correlation
+        c_path = os.path.join(CANDLES_DIR, f"{tk}.json")
+        c_data = load_json_safe(c_path, {})
+        c_bars = c_data.get("1D") or []
+        atr14 = 0.0
+        ema10 = 0.0
+        if len(c_bars) >= 16:
+            closes = [float(x["close"]) for x in c_bars if x.get("close", 0) > 0]
+            if closes:
+                ema10 = calc_ema_list(closes, 10)[-1]
+                rets = [(closes[i] / closes[i - 1] - 1.0) for i in range(max(1, len(closes) - 60), len(closes))]
+                if len(rets) >= 20:
+                    ret_series_map[tk] = rets
+            tr_vals = []
+            for i in range(max(1, len(c_bars) - 14), len(c_bars)):
+                h, l, pc = float(c_bars[i]["high"]), float(c_bars[i]["low"]), float(c_bars[i - 1]["close"])
+                tr_vals.append(max(h - l, abs(h - pc), abs(l - pc)))
+            if tr_vals:
+                atr14 = sum(tr_vals) / len(tr_vals)
+
+        if last_c > 0 and cur_stop > 0:
+            if last_c <= cur_stop:
+                action_list.append({"severity": "RED", "ticker": tk, "rule": "STOP_HIT", "msg": f"收市 ${last_c:.2f} ≤ 止損 ${cur_stop:.2f}，確認出場"})
+            elif atr14 > 0 and (last_c - cur_stop) < 0.5 * atr14:
+                action_list.append({"severity": "RED", "ticker": tk, "rule": "NEAR_STOP", "msg": f"距止損僅 ${(last_c - cur_stop):.2f} (<0.5 ATR)，高度警戒"})
+        if ur >= 2.0:
+            action_list.append({"severity": "GREEN", "ticker": tk, "rule": "TARGET_2R", "msg": f"浮盈 {ur:+.2f}R (≥2R)，建議減半倉並將止損移至保本"})
+        if ema10 > 0 and last_c > 0 and last_c < ema10 and ur >= 1.0:
+            action_list.append({"severity": "AMBER", "ticker": tk, "rule": "TRAIL_EMA10", "msg": f"收市 ${last_c:.2f} 跌穿 EMA10 ${ema10:.2f}，留意移動止損"})
+        if hdays >= 5 and ur < 0.5:
+            action_list.append({"severity": "AMBER", "ticker": tk, "rule": "TIME_STOP", "msg": f"持倉 {hdays} 日仍 {ur:+.2f}R (<0.5R)，檢視是否時間止損"})
+
+        e_date = earnings_map.get(tk, "")
+        if e_date and trade_date:
+            try:
+                dd = (datetime.fromisoformat(e_date).date() - datetime.fromisoformat(trade_date).date()).days
+                if 0 <= dd <= 5:
+                    action_list.append({"severity": "AMBER", "ticker": tk, "rule": "EARNINGS_GATE", "msg": f"{dd} 日後業績 ({e_date})，留意跳空風險"})
+                    t["earnings_warning"] = f"業績 {e_date} ({dd}D)"
+            except Exception:
+                pass
+
+        sec_lbl = sector_map.get(tk) or t.get("setup_tag") or "Other"
+        sector_counts[sec_lbl] = sector_counts.get(sec_lbl, 0) + 1
+
+    # Flag pending orders with upcoming earnings
+    pending_risk_usd = 0.0
+    for p in pending:
+        pending_risk_usd += max(0.0, safe_float(p.get("risk_usd"), 0.0))
+        tk = str(p.get("ticker") or "").upper()
+        e_date = earnings_map.get(tk, "")
+        if e_date and trade_date:
+            try:
+                dd = (datetime.fromisoformat(e_date).date() - datetime.fromisoformat(trade_date).date()).days
+                if 0 <= dd <= 14:
+                    p["earnings_warning"] = f"業績 {e_date} ({dd}D)"
+            except Exception:
+                pass
+
+    # Pairwise 60D return correlation among open positions
+    high_corr_pairs = []
+    tks = sorted(ret_series_map.keys())
+    for i in range(len(tks)):
+        for j in range(i + 1, len(tks)):
+            a, b = tks[i], tks[j]
+            ra, rb = ret_series_map[a], ret_series_map[b]
+            n = min(len(ra), len(rb))
+            if n < 20:
+                continue
+            xa, xb = ra[-n:], rb[-n:]
+            ma, mb = sum(xa) / n, sum(xb) / n
+            va = sum((x - ma) ** 2 for x in xa)
+            vb = sum((x - mb) ** 2 for x in xb)
+            if va > 1e-12 and vb > 1e-12:
+                corr = sum((x - ma) * (y - mb) for x, y in zip(xa, xb)) / math.sqrt(va * vb)
+                if corr >= 0.70:
+                    high_corr_pairs.append({"pair": f"{a}/{b}", "corr60": round(corr, 2)})
+
+    open_risk_pct = round(open_risk_usd / equity * 100.0, 2)
+    projected_heat_pct = round((open_risk_usd + pending_risk_usd) / equity * 100.0, 2)
+    conc_warnings = [f"{k} ({v}隻)" for k, v in sector_counts.items() if v >= 3]
+    portfolio_heat = {
+        "open_risk_usd": round(open_risk_usd, 2),
+        "open_risk_pct": open_risk_pct,
+        "pending_risk_usd": round(pending_risk_usd, 2),
+        "projected_heat_pct": projected_heat_pct,
+        "heat_cap_pct": 2.0,
+        "heat_breach": open_risk_pct > 2.0,
+        "projected_breach": projected_heat_pct > 2.0,
+        "sector_concentration_warnings": conc_warnings,
+        "high_corr_pairs": high_corr_pairs,
+    }
+
+    # Advisory Exposure Dial
+    score = safe_float((breadth_out or {}).get("score"), 50.0)
+    above_ma50 = bool((spy_m or {}).get("above_ma50", True))
+    above_ema21 = bool((spy_m or {}).get("above_ema21", True))
+    if score < 30 or (not above_ma50 and score < 40):
+        dial_idx = 0
+    elif score < 50:
+        dial_idx = 1
+    elif score < 70 or not above_ema21:
+        dial_idx = 2
+    else:
+        dial_idx = 3
+
+    equity_brake = False
+    brake_reason = ""
+    if len(closed_trades) >= 4:
+        r_vals = [safe_float(t.get("realized_r"), 0.0) for t in closed_trades[-10:]]
+        if len(r_vals) >= 4 and all(x < 0 for x in r_vals[-4:]):
+            equity_brake = True
+            brake_reason = "連輸 4 單觸發資金曲線剎車"
+        elif len(r_vals) >= 10:
+            wr10 = sum(1 for x in r_vals if x > 0) / len(r_vals)
+            if wr10 < 0.30:
+                equity_brake = True
+                brake_reason = f"近 10 單勝率 {wr10*100:.0f}% < 30%，降一級"
+    if equity_brake and dial_idx > 0:
+        dial_idx -= 1
+
+    dial_table = [(0, 0.0, 0), (25, 0.25, 40), (50, 0.35, 70), (100, 0.50, 100)]
+    dial_pct, risk_pct, max_gross = dial_table[dial_idx]
+    exposure_dial = {
+        "mode": "ADVISORY",
+        "dial_pct": dial_pct,
+        "risk_per_trade_pct": risk_pct,
+        "max_gross_pct": max_gross,
+        "regime_score": round(score, 1),
+        "spy_above_ema21": above_ema21,
+        "spy_above_ma50": above_ma50,
+        "equity_brake": equity_brake,
+        "brake_reason": brake_reason,
+    }
+
+    # Setup Scorecard v2
+    tracks = {}
+    for t in trades:
+        tag = str(t.get("setup_tag") or "Unknown").strip()
+        b = tracks.setdefault(tag, {"setup_tag": tag, "trades": 0, "closed": 0, "wins": 0, "r_list": [], "mfe_list": [], "mae_list": [], "control_count": 0, "control_rets": []})
+        b["trades"] += 1
+        if str(t.get("status") or "").startswith("CLOSED"):
+            b["closed"] += 1
+            rr = safe_float(t.get("realized_r"), 0.0)
+            b["r_list"].append(rr)
+            if rr > 0:
+                b["wins"] += 1
+        mfe, mae = safe_float(t.get("mfe_r"), 0.0), safe_float(t.get("mae_r"), 0.0)
+        if mfe != 0:
+            b["mfe_list"].append(mfe)
+        if mae != 0:
+            b["mae_list"].append(mae)
+    for c in control:
+        tag = str(c.get("setup_tag") or "Unclassified_Control").strip()
+        b = tracks.setdefault(tag, {"setup_tag": tag, "trades": 0, "closed": 0, "wins": 0, "r_list": [], "mfe_list": [], "mae_list": [], "control_count": 0, "control_rets": []})
+        b["control_count"] += 1
+        if c.get("ret_pct") is not None:
+            b["control_rets"].append(safe_float(c.get("ret_pct"), 0.0))
+
+    scorecard_v2 = []
+    for tag, b in sorted(tracks.items()):
+        cl = b["closed"]
+        scorecard_v2.append({
+            "setup_tag": tag,
+            "trades": b["trades"],
+            "closed": cl,
+            "win_rate": round(b["wins"] / cl * 100.0, 1) if cl > 0 else None,
+            "avg_r": round(sum(b["r_list"]) / cl, 2) if cl > 0 else None,
+            "avg_mfe_r": round(sum(b["mfe_list"]) / len(b["mfe_list"]), 2) if b["mfe_list"] else None,
+            "avg_mae_r": round(sum(b["mae_list"]) / len(b["mae_list"]), 2) if b["mae_list"] else None,
+            "sample_ok": cl >= 20,
+            "control_count": b["control_count"],
+            "control_avg_ret_pct": round(sum(b["control_rets"]) / len(b["control_rets"]), 2) if b["control_rets"] else None,
+        })
+
+    paper_data["action_list"] = action_list
+    paper_data["portfolio_heat"] = portfolio_heat
+    paper_data["exposure_dial"] = exposure_dial
+    paper_data["setup_scorecard_v2"] = scorecard_v2
+    paper_data["upcoming_macro"] = upcoming_macro
+    return paper_data
 
 
 def build_ai_brief(trade_date, indices, breadth, sectors):
@@ -1901,6 +2459,10 @@ def main():
     sectors_out = []
     sec_chg20_map = {}
     sec_rel20_map = {}
+    sec_alpha20_map = {}
+    spy_divs = get_dividends("SPY")
+    rsp_bars = index_bars_map.get("RSP")
+    rsp_divs = get_dividends("RSP") if rsp_bars else []
     for sym, name, is_core11 in SECTORS:
         b = get_daily_bars(sym)
         if not b:
@@ -1908,14 +2470,22 @@ def main():
         save_ticker_candle_file(sym, format_daily_candles(b), get_hourly_bars(sym))
         mini_candles[sym] = build_mini_candle_payload(b, tail=48)
         m = calc_metrics(b)
-        rel20 = round(m["chg20d"] - spy_m["chg20d"], 2)
+        sym_divs = get_dividends(sym)
+        rm = calc_rel_metrics(b, spy_bars, rsp_bars=rsp_bars, divs=sym_divs, spy_divs=spy_divs, rsp_divs=rsp_divs, vol_ratio=m["vol_ratio"])
         sec_chg20_map[sym] = m["chg20d"]
-        sec_rel20_map[sym] = rel20
+        sec_rel20_map[sym] = rm["rel20"]
+        sec_alpha20_map[sym] = rm["alpha20"]
         sectors_out.append({
             "ticker": sym, "name": name, "core11": is_core11,
             "close": m["close"], "chg1d": m["chg1d"], "chg20d": m["chg20d"],
-            "rel20": rel20, "rel60": round(m["chg60d"] - spy_m["chg60d"], 2),
-            "rsi14": m["rsi14"], "trail": calc_rrg_trail(b, spy_bars, steps=5),
+            "vol_ratio": m["vol_ratio"],
+            "rel5": rm["rel5"], "rel20": rm["rel20"], "rel60": rm["rel60"],
+            "drel": rm["drel"], "rel20_rsp": rm["rel20_rsp"],
+            "beta120": rm["beta120"], "alpha20": rm["alpha20"], "rel20_z": rm["rel20_z"],
+            "rs_20d_high": rm["rs_20d_high"], "early_turn": rm["early_turn"],
+            "rsi14": m["rsi14"],
+            "trail": rm["trail"], "jdk_trail": rm["jdk_trail"],
+            "rs_ratio": rm["rs_ratio"], "rs_momentum": rm["rs_momentum"],
         })
 
     breadth_out, breadth_history_20d, ep_profiles, rs_profiles = fetch_grouped_market_scan(spy_bars, index_bars_map)
@@ -1953,7 +2523,7 @@ def main():
         m = calc_metrics(b)
         etf_20 = sec_chg20_map.get(etf_sym, spy_m["chg20d"])
         alpha20 = round(m["chg20d"] - etf_20, 2)
-        sec_strong = sec_rel20_map.get(etf_sym, 0.0) > 0
+        sec_strong = (sec_rel20_map.get(etf_sym, 0.0) > 0) and (sec_alpha20_map.get(etf_sym, 0.0) > 0)
         is_new = (bucket in ("EP", "RS_LEADER")) and (bool(prev_dyn_set) and sym not in prev_dyn_set)
         grp = "LEADER" if (bucket in ("EP", "RS_LEADER") or (alpha20 >= 4 and m["atr_dist50"] >= 0)) else ("AVOID" if m["rsi14"] < 35 else "WATCH")
         news_line = fetch_ticker_news_cantonese(sym)
@@ -1966,7 +2536,7 @@ def main():
             "rsi14": m["rsi14"], "atr14": m["atr14"], "stop": m["stop"], "news": news_line,
         })
 
-    # Tab 2: Futures + CFTC COT + 10Y Seasonality
+    # Tab 2: Futures + CFTC COT + 10Y Seasonality + Contract Specs & Roll
     futures_data = fetch_futures_and_cot(universe_tickers)
     with open(FUTURES_FILE, "w", encoding="utf-8") as f:
         json.dump(futures_data, f, ensure_ascii=False, separators=(",", ":"))
@@ -1981,8 +2551,8 @@ def main():
                 "cot_1y": it["cot"]["cot_1y"] if it.get("cot") else None,
             })
 
-    # Tab 3: Private Repo QM Screener + OHLCV
-    screener_data, ohlcv_by_sym = sync_qm_screener(universe_tickers, today_dyn_set, latest_date=trade_date)
+    # Tab 3: Private Repo QM Screener + OHLCV (with freshness guard)
+    screener_data, ohlcv_by_sym, scr_meta = sync_qm_screener(universe_tickers, today_dyn_set, latest_date=trade_date)
     if screener_data:
         with open(SCREENER_FILE, "w", encoding="utf-8") as f:
             json.dump(screener_data, f, ensure_ascii=False, separators=(",", ":"))
@@ -2027,9 +2597,13 @@ def main():
                 breadth_history_20d[-1]["score_ema5"] = breadth_out["score_ema5"]
                 breadth_history_20d[-1]["score_sma10"] = breadth_out["score_sma10"]
 
-    # Tab 4: V5.0 AI Paper Trade War Room
+    macro_cal = load_json_safe(MACRO_CALENDAR_FILE, {"events": []})
+    macro_events = macro_cal.get("events") or []
+
+    # Tab 4: V5.1 AI Paper Trade War Room + Decision Intelligence
     paper_data = build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existing_paper, breadth_history=breadth_history_20d)
     if paper_data:
+        paper_data = build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data, macro_events, trade_date)
         with open(PAPER_FILE, "w", encoding="utf-8") as f:
             json.dump(paper_data, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -2041,6 +2615,40 @@ def main():
 
     ai_brief = build_ai_brief(trade_date, indices_out, breadth_out, sectors_out)
     hkt_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M HKT")
+
+    # Data Health Telemetry (Phase B5)
+    expected_fut = [s[0] for s in FUTURES_SPECS]
+    got_fut = {x["ticker"] for x in (futures_data.get("items") or [])}
+    missing_fut = [s for s in expected_fut if s not in got_fut]
+    cal_days_left = 0
+    if macro_events:
+        try:
+            max_ev_d = max(datetime.fromisoformat(str(e["date"])[:10]).date() for e in macro_events if e.get("date"))
+            cal_days_left = (max_ev_d - datetime.now(timezone.utc).date()).days
+        except Exception:
+            cal_days_left = 0
+    health_warnings = []
+    if scr_meta.get("screener_stale"):
+        health_warnings.append(f"Screener 日期落後 ({scr_meta.get('screener_date') or 'NONE'} < {trade_date})")
+    if missing_fut:
+        health_warnings.append(f"期貨缺失: {','.join(missing_fut[:6])}")
+    if cal_days_left <= 14:
+        health_warnings.append(f"宏觀事件表剩餘 {cal_days_left} 日，請更新 macro_calendar.json")
+    if not paper_data:
+        health_warnings.append("Paper Trade 數據未能同步")
+    health_status = "ERROR" if (not paper_data or len(sectors_out) < 10) else ("WARN" if health_warnings else "OK")
+    data_health = {
+        "status": health_status,
+        "trade_date": trade_date,
+        "screener_date": scr_meta.get("screener_date", ""),
+        "screener_stale": bool(scr_meta.get("screener_stale")),
+        "paper_updated_at": (paper_data or {}).get("updated_at", ""),
+        "futures_count": len(got_fut),
+        "futures_expected": len(expected_fut),
+        "missing_futures": missing_fut,
+        "macro_calendar_days_left": cal_days_left,
+        "warnings": health_warnings,
+    }
 
     prev_reports[trade_date] = {
         "trade_date": trade_date,
@@ -2060,9 +2668,10 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.0",
+        "version": "5.1",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
+        "data_health": data_health,
         "reports_by_date": reports_by_date,
         "breadth_history": breadth_history_20d,
         "mini_candles": mini_candles,
@@ -2084,7 +2693,7 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V5.0 built! summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(f"SUCCESS: V5.1 built! health={health_status}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
 
 
 if __name__ == "__main__":

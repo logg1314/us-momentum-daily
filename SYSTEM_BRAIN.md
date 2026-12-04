@@ -24,9 +24,9 @@
 flowchart LR
     A["週一至五 21:30 HKT<br/>盤前情報速報 PDF"] --> B["美股正規交易時段<br/>09:30–16:00 ET<br/>Worker 20s LIVE + Pace RVOL"]
     B --> C["週二至六 06:15 HKT<br/>16 圖動能實戰報告 V2.2<br/>+ 雙語播音稿 + Gmail 草稿"]
-    B --> D["週二至六 06:30 HKT<br/>qm-screener-auto<br/>Precheck -> v2.3.1 -> Paper Lab v3.3"]
+    B --> D["週二至六 06:00 HKT<br/>qm-screener-auto<br/>Precheck -> v2.3.1 -> Paper Lab v3.3"]
     B --> E["週二至六 06:30 HKT<br/>美股收市深度覆盤 PDF"]
-    D -- "repository_dispatch<br/>(screener_completed)<br/>或 06:55 HKT 後備排程" --> F["us-momentum-daily<br/>update_report.py V5.0<br/>更新 GitHub Pages 四分頁"]
+    D -- "repository_dispatch<br/>(screener_completed)<br/>或 06:55 HKT 後備排程" --> F["us-momentum-daily<br/>update_report.py V5.1<br/>更新 GitHub Pages 四分頁"]
     D --> G["每日 / 週六<br/>QM_Daily_Report PDF<br/>& QM_Weekly_Journal PDF"]
     F --> H["週六 08:00 HKT<br/>週度預測覆盤 + CFTC COT v2<br/>5頁 PDF + 3Y 公式 Excel"]
 ```
@@ -35,9 +35,9 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **週一至五 21:30** | 定時任務 | 美股開市前情報速報 | `US_Market_PreMarket_YYYYMMDD.pdf` ＋ 雙語 `.txt` → Drive `02_盤前盤後速報_Pre_Post_Market` (`15wxAdFxXeiBFXqCTwGa8CecY1KxMkGtX`) |
 | **週二至六 06:15** | 定時任務（方案 A 假期防呆） | 美股短線動能 16 圖實戰報告 (`V2.2`) | 11 頁 PDF（17 圖）＋ UTF-8 BOM 粵／英播音稿 → Drive `US_Stock_Momentum_Reports_Shared` (`1A1h0CjKy2S8O1_wc_kWwD0DYmwVdhEDW`) ＋ 2 封 Gmail 分眾草稿 |
-| **週二至六 06:30** | `cron: '30 22 * * 1-5'` (UTC) | `logg1314/qm-screener-auto` (`daily_qm_screener.yml`) | 1. `precheck`（假期／未收市鎖／去重閘門）<br>2. `qm_momentum_screener_v2.3.1.py` → `latest/screener.json`, `ohlcv.json` ＋ 12 頁 Excel 上傳 `Trading_總庫/trading idea`<br>3. `paper_lab_engine.py --phase postrun` → 結算 `data/ledger/*` ＋ 17 頁 `QM_Screener_LATEST.xlsx`、`AI_Context_LATEST.json` 等同步至 `Paper_Trading_Lab` (`1Egobzzaq4MoVSGPBOkiVaKWiiuxEjcIT`) 與 Command Sheet ＋ Telegram 通知<br>4. Git Push 後發送 `screener_completed` 事件 |
+| **週二至六 06:00** | `cron: '0 22 * * 1-5'` (UTC) | `logg1314/qm-screener-auto` (`daily_qm_screener.yml`) | 1. `precheck`（假期／未收市鎖／去重閘門）<br>2. `qm_momentum_screener_v2.3.1.py` → `latest/screener.json`, `ohlcv.json` ＋ 12 頁 Excel 上傳 `Trading_總庫/trading idea`<br>3. `paper_lab_engine.py --phase postrun` → 結算 `data/ledger/*` ＋ 輸出 `action_list` / `portfolio_heat` / `exposure_dial` / `setup_scorecard_v2` 至 `AI_Context_LATEST.json` 並同步至 `Paper_Trading_Lab` (`1Egobzzaq4MoVSGPBOkiVaKWiiuxEjcIT`) 與 Command Sheet ＋ Telegram 通知<br>4. Git Push 後發送 `screener_completed` 事件 |
 | **週二至六 06:30** | 定時任務 | 美股收市深度覆盤 | `US_Market_PostClose_YYYYMMDD.pdf` ＋ 雙語 `.txt` → Drive `15wxAdFxXeiBFXqCTwGa8CecY1KxMkGtX` |
-| **事件觸發 / 06:55 後備** | `repository_dispatch: [screener_completed]`<br>後備 `cron: '55 22 * * 1-5'` | `logg1314/us-momentum-daily` (`daily_update.yml`) | 執行 `update_report.py` 寫入 `data/summary.json`, `futures.json`, `screener.json`, `paper_trade.json`, `ticker_meta.json`, `candles/*.json` → 自動部署 GitHub Pages V5.0 |
+| **事件觸發 / 06:55 後備** | `repository_dispatch: [screener_completed]`<br>後備 `cron: '55 22 * * 1-5'` | `logg1314/us-momentum-daily` (`daily_update.yml`) | 執行 `update_report.py`（內建 Screener 新鮮度守衛重試）寫入 `data/summary.json`, `futures.json`, `screener.json`, `paper_trade.json`, `ticker_meta.json`, `candles/*.json` → 自動部署 GitHub Pages V5.1（Tab 04 另即時直讀 Sheet `Pending_Orders`） |
 | **每日 / 每週六** | Paper Trading Copilot 審核排程 | AI Paper Lab 每日及週度戰報 | 獨立審圖落單寫入 `QM_Paper_Command_Center`，產出 `QM_Daily_Report_YYYYMMDD.pdf` 及 `QM_Weekly_Journal_YYYYMMDD.pdf` → Drive `Trading_總庫` (`1EQ_OBoq1KhHpjQpi68-_kpRZbGG9MTDG`) |
 | **每週六 08:00** | 每週六定時任務 | 週度預測覆盤暨 CFTC COT v2 | 5 頁高清覆盤暨 COT v2 PDF ＋ 3 年動態公式 `.xlsx` → Drive `1A1h0CjKy2S8O1_wc_kWwD0DYmwVdhEDW` |
 
@@ -56,7 +56,7 @@ flowchart LR
 | **`FINNHUB_API_KEY`** | Finnhub 免費財報日曆（21D）＋ 平行 Nasdaq 後備（16D） | 本機 `finnhub_key.local` / `.env`、`qm-screener-auto` Secrets | 12 小時快取 `massive_earnings_cache.json`；抓取失敗必須誠實標示 `EarningsCal_Unverified` |
 | **`GEMINI_API_KEY`** | Google Gemini API (`gemini-2.5-flash`) | `us-momentum-daily` Secrets | 生成貼地香港廣東話大市一句總定調 (`ai_brief`)、個股異動新聞摘要及 32 字內業務簡介（緩存於 `data/ticker_meta.json`） |
 | **`SCREENER_REPO_TOKEN`** | GitHub Fine-grained PAT（僅授權 `qm-screener-auto` `Contents: Read-only`） | `us-momentum-daily` Secrets | 跨 Repo 讀取私有庫 `latest/screener.json`、`latest/ohlcv.json` 及 `data/ledger/*`（`trade_ledger.csv`、`daily_snapshots.csv`、`control_pass.csv`、`holdings_ohlcv_latest.json`、`ai_context_latest.json`） |
-| **`WAR_ROOM_DISPATCH_TOKEN`** | GitHub PAT（授權 `us-momentum-daily` `Contents: Write`） | `qm-screener-auto` Secrets（選配） | Screener + Paper Lab 推送完成後即時發送 `screener_completed` 觸發戰情室更新（未設定時自動退回 `06:55 HKT` 排程） |
+| **`WAR_ROOM_DISPATCH_TOKEN`** | GitHub PAT（授權 `us-momentum-daily` `Contents: Write`） | `qm-screener-auto` Secrets（選配） | Screener + Paper Lab 推送完成後即時發送 `screener_completed` 觸發戰情室更新（未設定時自動退回 `06:55 HKT` 排程＋新鮮度守衛） |
 | **`GDRIVE_WEBHOOK_URL` / `TOKEN`** | Google Apps Script (`QM_Screener_Drive_Uploader`) | `qm-screener-auto` Secrets | 自動上傳 12 頁原始選股 Excel 至 `Trading_總庫 > trading idea` |
 | **`PAPER_BRIDGE_URL` / `TOKEN`** | Google Apps Script (`QM_Paper_Lab_Bridge`, ID: `1v6yY1sYU3JEo8A5ifsSuW7nz32EsDBBK4ZdKYRLsquFZl6v2ftzPcXo5`) | `qm-screener-auto` & `us-momentum-daily` Secrets | 雙向同步 `QM_Paper_Command_Center` 試算表與上傳 `Paper_Trading_Lab` 雲端記憶包 |
 | **`DRIVE_BRIDGE_URL`** | Google Apps Script PDF 列表橋接 | `us-momentum-daily` Secrets | 供戰情室網站同步讀取 Google Drive 最新戰報 PDF 清單 |
@@ -87,10 +87,11 @@ flowchart LR
 | 指標類別 | 強制價格口徑 | 數學公式與實作細節 | 適用場景 |
 | :--- | :--- | :--- | :--- |
 | **報價 / 均線 / 波幅 / 點位** | **僅拆股調整收市價**<br>(`Close`, `auto_adjust=False`) | `1D% = (Close[-1] / Close[-2] - 1) * 100`<br>`EMA(N)`：`ewm(span=N, adjust=False)`<br>`Wilder RSI(14)`：`au = (au * 13 + up[i]) / 14`<br>`ADR20%`：`mean((High / Low - 1) * 100, window=20)` | K 線圖、封面報價、均線結構、Pivot 觸發價、止損位與目標價 |
-| **相對強弱超額回報 (`REL`)** | **含派息復權收市價**<br>(`Adj Close`) | `R_N = (Adj[-1] / Adj[-(N+1)] - 1) * 100`<br>`REL_N = R_Asset_N - R_SPY_N`（**嚴格算術差**，非幾何比值）<br>`ΔREL = REL20 - REL60`（短期動能加減速） | 戰情室板塊輪動、16 圖報告 Part 3 / Part 6 / Part 9–10 之 `REL5% / REL20% / REL60%` |
-| **相對強弱線 (`RS Line`)** | **衍生自 `Adj Close`** | `RS_Line = Adj_Asset / Adj_SPY`<br>`🔥RS破20日高`：當日 `RS_Line >= max(前19日) * 0.9999`<br>`RS 60D NH` 藍點：`RS_Line >= rolling_max(60)` | 板塊突圍、個股未破頂先破 RS 新高 (`RS_Lead_High`)（註：富途網格移植須用 Massive Dividends API 作前復權） |
+| **相對強弱超額回報 (`REL`)** | **含派息復權收市價**<br>(`Adj Close` / Massive `/v3/reference/dividends` CRSP 因子) | **按日期對齊、無中途捨入**：`R_N = (Adj[-1] / Adj[-(N+1)] - 1) * 100`；`REL_N = R_Asset_N - R_SPY_N`（嚴格算術差）<br>衍生：`ΔREL = REL20 - REL60`、`REL20_RSP`（對等權標普）、`α20 = R20 - β120·R_SPY20`（扣 Beta 超額）、`REL20_Z`（20D 主動回報標準分） | 戰情室板塊輪動（`sec_strong` 要求 `REL20 > 0 且 α20 > 0`）、16 圖報告 `REL5% / REL20% / REL60%`（註：與 Screener 21/63D `RS_vs_SPY_1M/3M` 屬不同窗口，嚴禁混用） |
+| **相對強弱線 (`RS Line`) & JdK RRG** | **衍生自 `Adj Close`** | `RS_Line = Adj_Asset / Adj_SPY`<br>`🔥RS破20日高`：`RS_Line[-1] >= max(前19日) * 0.9999`<br>**JdK 週線 RRG**：`RS-Ratio`（50D 標準化）× `RS-Momentum`（10D 動能），每點間隔 1 週 × 5 週 | 板塊輪動象限切換、`⚡早期轉強雷達`、個股領先破頂 (`RS_Lead_High`) |
 | **排名分 vs 超額回報區分** | 橫截面百分位 vs 百分比 | **`20R / 60R`**：全場橫截面 `0–100` 百分位排名分<br>**`REL20% / REL60%`**：對比 `SPY` 超額回報百分比 | 16 圖報告第 1 頁須明確標註區分，嚴禁混為一談 |
 | **相對成交量 (`RVOL` & `Pace RVOL`)** | 原始成交量 / 成交額 | 收市 `RVOL = Vol[-1] / mean(Vol[-21:-1])`<br>盤中（`09:30–16:00 ET` 共 390 分鐘）：`推算全日量 = 當前量 / (已開市分鐘 / 390)`，`Pace RVOL = 推算全日量 / 20D均量` | 盤中突破真偽驗證、子行業與領頭股放量確認 |
+| **V5.2 決策情報 & 期貨工具** | 結算帳本 + 規格表 | **Action List**（止損 / 2R / EMA10 / 5D <0.5R 時間止損 / 業績與宏觀閘門）、**Portfolio Heat**（2.0% 上限＋含掛單預計熱度＋60D 相關性 >0.70）、**Exposure Dial**（0/25/50/100% Advisory＋資金曲線剎車）、**期貨工具**（DXY 改 `DX-Y.NYB`、合約點值＋Micro 計張數、轉倉倒數、跨資產動能綜合分） | Tab 02 期貨、Tab 04 Paper Lab 每日實戰決策與 `AI_Context_LATEST.json` |
 
 ### 2. 核心決策層級：寬度優先（Breadth-First > 指數 Stage 2）
 
