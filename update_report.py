@@ -2607,6 +2607,46 @@ def main():
         with open(PAPER_FILE, "w", encoding="utf-8") as f:
             json.dump(paper_data, f, ensure_ascii=False, separators=(",", ":"))
 
+    # Export sectioned TradingView watchlist (data/tv_watchlist.txt) for 1-click Import
+    tv_secs = []
+    def _tv_sec(title, syms):
+        uniq = []
+        for s in syms:
+            tk = str(s or "").strip().upper()
+            if tk and tk not in uniq:
+                uniq.append(tk)
+        if uniq:
+            tv_secs.append(f"###{title}\n" + ",".join(uniq))
+
+    if paper_data:
+        _tv_sec("Open Positions", [t.get("ticker") for t in (paper_data.get("trades") or []) if t.get("status") == "OPEN"])
+        _tv_sec("Pending Orders", [p.get("ticker") for p in (paper_data.get("pending_orders") or [])])
+    if screener_data:
+        cands = screener_data.get("candidates") or screener_data.get("Candidates") or []
+        t_w, t_l, t_q, t_d, t_o = [], [], [], [], []
+        for r in cands:
+            tk = str(r.get("Ticker") or "").upper()
+            if not tk:
+                continue
+            tr = str(r.get("Primary_Track") or r.get("Setup") or "").upper()
+            if "WEINSTEIN" in tr or r.get("Weinstein_Early_S2") is True:
+                t_w.append(tk)
+            elif "LAUNCHPAD" in tr or r.get("QM_Launchpad") is True:
+                t_l.append(tk)
+            elif "QUIET" in tr or r.get("Stockbee_Quiet_EP") is True:
+                t_q.append(tk)
+            elif "DELAYED" in tr or r.get("Is_Post_EP") is True:
+                t_d.append(tk)
+            else:
+                t_o.append(tk)
+        _tv_sec("Weinstein Early S2", t_w)
+        _tv_sec("QM Launchpad", t_l)
+        _tv_sec("Stockbee Quiet EP", t_q)
+        _tv_sec("Delayed EP", t_d)
+        _tv_sec("Other Candidates", t_o)
+    with open(os.path.join(DATA_DIR, "tv_watchlist.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(tv_secs) + "\n")
+
     scan_hist = [x for x in (existing.get("scanner_history") or []) if x.get("date") != trade_date]
     for w in watchlist_out:
         if w["bucket"] in ("EP", "RS_LEADER"):

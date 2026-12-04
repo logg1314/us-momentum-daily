@@ -1132,6 +1132,7 @@
             <p id="pt-meta" class="text-xs text-slate-400 mt-0.5">實時浮動淨值、Active Book、MAE/MFE 止損食糊診斷、PASS 對照組及大市環境歸因</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-pt-export-tv" class="px-2.5 py-1.5 rounded-[3px] bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-200 text-xs font-extrabold">匯出 TV 分組 (.txt)</button>
             <button type="button" id="btn-pt-copy-ledger" class="px-2.5 py-1.5 rounded-[3px] bg-amber-500/20 hover:bg-amber-500/30 border border-[#C9A24D]/60 text-amber-200 text-xs font-extrabold">複製最新持倉摘要</button>
           </div>
         </div>
@@ -4604,11 +4605,50 @@ function bindEventsOnce() {
     var s = getFilteredScreenerList().map(function(r) { return r.Ticker; });
     copyTextSafe(s.join(","), "[OK] 已複製 " + s.length + " 隻 QM 候選股：" + s.join(","));
   });
-  document.getElementById("btn-scr-export-tv").addEventListener("click", function() {
-    var s = getFilteredScreenerList().map(function(r) { return r.Ticker; });
-    if (!s.length) return;
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([s.join("\n")], { type: "text/plain" })); a.download = "QM_Screener_" + (SCREENER_DATA.last_us_bar_date || "list") + ".txt"; a.click();
-  });
+  function downloadSectionedTvWatchlist() {
+    var secs = [];
+    function pushSec(title, syms) {
+      var uniq = [];
+      (syms || []).forEach(function(s) {
+        var tk = String(s || "").trim().toUpperCase();
+        if (tk && uniq.indexOf(tk) === -1) uniq.push(tk);
+      });
+      if (uniq.length) secs.push("###" + title + "\n" + uniq.join(","));
+    }
+    var pt = PAPER_DATA || null;
+    if (pt) {
+      pushSec("Open Positions", (pt.trades || []).filter(function(t) { return t.status === "OPEN"; }).map(function(t) { return t.ticker; }));
+      pushSec("Pending Orders", (pt.pending_orders || []).map(function(p) { return p.ticker; }));
+    }
+    var list = getFilteredScreenerList();
+    if (list.length) {
+      var w = [], l = [], q = [], d = [], o = [];
+      list.forEach(function(r) {
+        var tk = String(r.Ticker || "").toUpperCase();
+        var tr = String(r.Primary_Track || r.Setup || "").toUpperCase();
+        if (tr.indexOf("WEINSTEIN") !== -1 || r.Weinstein_Early_S2 === true) w.push(tk);
+        else if (tr.indexOf("LAUNCHPAD") !== -1 || r.QM_Launchpad === true) l.push(tk);
+        else if (tr.indexOf("QUIET") !== -1 || r.Stockbee_Quiet_EP === true) q.push(tk);
+        else if (tr.indexOf("DELAYED") !== -1 || r.Is_Post_EP === true) d.push(tk);
+        else o.push(tk);
+      });
+      pushSec("Weinstein Early S2", w);
+      pushSec("QM Launchpad", l);
+      pushSec("Stockbee Quiet EP", q);
+      pushSec("Delayed EP", d);
+      pushSec("Other Candidates", o);
+    }
+    if (!secs.length) { showToast("目前無可匯出代號"); return; }
+    var dt = (SCREENER_DATA && SCREENER_DATA.last_us_bar_date) || (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "LATEST";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([secs.join("\n") + "\n"], { type: "text/plain;charset=utf-8" }));
+    a.download = "QM_TV_" + dt + ".txt";
+    a.click();
+    showToast("[OK] 已下載 TradingView 分組清單 QM_TV_" + dt + ".txt");
+  }
+  document.getElementById("btn-scr-export-tv").addEventListener("click", downloadSectionedTvWatchlist);
+  var ptExportTvBtn = document.getElementById("btn-pt-export-tv");
+  if (ptExportTvBtn) ptExportTvBtn.addEventListener("click", downloadSectionedTvWatchlist);
 
   // Calc mode & inputs
   document.getElementById("calcmode-stock").addEventListener("click", function() { switchCalcMode("STOCK"); });
