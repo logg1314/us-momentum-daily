@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V5.5b · 08 TRADING 小隊動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V5.5c · 08 TRADING 小隊動能戰情終端</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -140,26 +140,51 @@
     .hud-scroll::-webkit-scrollbar-thumb { background: #243B2E; border-radius: 2px; }
     .hud-scroll::-webkit-scrollbar-thumb:hover { background: #C9A24D; }
 
-    /* Dual-Cockpit Desktop Split Mode (>=1280px) */
+    /* Dual-Cockpit Desktop Split Mode & V5.5c Slim Desktop Chrome (>=1280px) */
     @media (min-width: 1280px) {
+      #shared-chart-section {
+        padding: 10px 14px;
+      }
+      #candle-stat-tiles {
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      #candle-stat-tiles > div {
+        padding: 5px 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #candle-stat-tiles .tile-sub-txt {
+        display: none;
+      }
+      #candle-stat-tiles .stencil-num {
+        font-size: 15px !important;
+        margin-top: 0 !important;
+        line-height: 1.1;
+      }
+      .desk-drawer-closed {
+        display: none !important;
+      }
       #main-content.cockpit-split {
         max-width: 1640px;
         display: grid;
-        grid-template-columns: 68% 32%;
+        grid-template-columns: 64% 36%;
         gap: 14px;
         align-items: start;
       }
       #main-content.cockpit-split #shared-chart-section {
         position: sticky;
-        top: 116px;
-        max-height: calc(100vh - 126px);
+        top: 106px;
+        max-height: calc(100vh - 114px);
         overflow-y: auto;
         overscroll-behavior: contain;
         grid-column: 1;
         margin-bottom: 0;
       }
       #main-content.cockpit-split #chart-stage {
-        height: clamp(270px, 48vh, 420px) !important;
+        height: clamp(320px, 54vh, 480px) !important;
       }
       #main-content.cockpit-split #view-screener,
       #main-content.cockpit-split #view-paper {
@@ -860,7 +885,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V5.5b</span>
+              <span class="hud-gold-text font-bold text-xs">V5.5c</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TRADING 小隊</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
@@ -942,20 +967,54 @@
     <div class="hazard-divider"></div>
   </header>
 
-  <div id="load-alert-bar" class="hidden max-w-6xl mx-auto px-2 sm:px-4 pt-3">
+  <div id="load-alert-bar" class="hidden max-w-[1480px] mx-auto px-2 sm:px-4 pt-3">
     <div class="rounded-[3px] bg-amber-950/60 border border-[#C9A24D]/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
       <span id="load-alert-msg">尚未讀取到 data/summary.json，目前顯示內置預覽。</span>
       <button type="button" id="btn-retry-load" class="px-2.5 py-1 rounded-lg bg-amber-500/30 text-amber-100 font-bold">重試</button>
     </div>
   </div>
 
-  <div id="skeleton-loader" class="max-w-6xl mx-auto px-2 sm:px-4 py-6 space-y-4">
+  <div id="skeleton-loader" class="max-w-[1480px] mx-auto px-2 sm:px-4 py-6 space-y-4">
     <div class="h-28 rounded-[3px] skeleton"></div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><div class="h-24 rounded-[3px] skeleton"></div><div class="h-24 rounded-[3px] skeleton"></div><div class="h-24 rounded-[3px] skeleton"></div><div class="h-24 rounded-[3px] skeleton"></div></div>
     <div class="h-64 rounded-[3px] skeleton"></div>
   </div>
 
-  <main id="main-content" class="hidden max-w-6xl mx-auto px-1.5 sm:px-4 py-4 space-y-4">
+  <main id="main-content" class="hidden max-w-[1480px] mx-auto px-1.5 sm:px-4 py-3 space-y-3.5">
+
+    <!-- ⭐ V5.5c 每日 30 秒白話結論卡（Tab 01 專屬：桌面同手機一開頁都先見到今日戰局） -->
+    <section id="verdict-30s-card" class="hud-card hud-corners p-3.5 sm:p-4 space-y-2 border-[#C9A24D]/60">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-[2px] bg-[#C9A24D]/20 border border-[#C9A24D] text-[#E5C158] text-xs font-extrabold font-mono-hud">30 秒結論</span>
+          <span id="v30-date" class="text-xs sm:text-sm font-bold text-slate-300 font-mono-hud">--</span>
+        </div>
+        <span id="v30-status-pill" class="px-3 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs sm:text-sm font-extrabold text-slate-200">讀取緊大市狀態...</span>
+      </div>
+      <div class="space-y-1.5 text-sm sm:text-[15px] leading-relaxed">
+        <div class="flex items-start gap-2">
+          <span class="shrink-0 font-extrabold text-[#E5C158]">① 大市：</span>
+          <span id="v30-market-line" class="text-slate-100">計算緊大市寬度同資金流向...</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="shrink-0 font-extrabold text-[#E5C158]">② 錢去咗：</span>
+          <span id="v30-money-line" class="text-slate-100">分析緊最強行業...</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="shrink-0 font-extrabold text-[#E5C158]">③ 今日要做：</span>
+          <span id="v30-action-line" class="text-slate-100">檢查緊選股同模擬倉訊號...</span>
+        </div>
+      </div>
+      <!-- 快捷跳轉膠囊 -->
+      <div id="equities-jump-bar" class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#1e3126]">
+        <a href="#sec-market-health" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">① 大市體檢</a>
+        <a href="#sec-sectors" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">② 板塊輪動</a>
+        <button type="button" id="btn-jump-rrg" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-xs font-bold text-[#E5C158]">🧭 四象輪動圖</button>
+        <a href="#v53-industry-section" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">③ 行業動力</a>
+        <a href="#sec-leaders" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">④ 強股雷達</a>
+        <button type="button" id="btn-v30-open-chart" class="xl:hidden ml-auto px-3 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold">📈 開 K 線圖</button>
+      </div>
+    </section>
 
     <!-- ==================== SHARED / FLOATING INTERACTIVE 5Y CANDLESTICK INSPECTOR ==================== -->
     <section id="shared-chart-section" class="hud-card hud-corners hud-scroll p-3 sm:p-4 mobile-sheet-closed">
@@ -969,74 +1028,76 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <div class="w-full sm:w-auto">
+        <div class="w-full xl:w-auto min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
             <span id="candle-title" class="text-base sm:text-lg font-extrabold text-white font-mono-hud">SPY · 5Y CHART</span>
             <span id="candle-mode-badge" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[11px] font-bold font-mono-hud text-emerald-300">NATIVE</span>
             <span id="candle-sector-badge" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-semibold text-[#E5C158]">--</span>
             <span id="candle-rel-badges" class="flex flex-wrap items-center gap-1 text-xs font-bold font-mono-hud"></span>
           </div>
-          <p id="candle-stats" class="text-xs text-slate-400 mt-1">支援全美股 / ETF / 期貨 5Y 圖表 · 單指上下碌頁 · 左右拉時間</p>
+          <p id="candle-stats" class="xl:hidden text-xs text-slate-400 mt-1">支援全美股 / ETF / 期貨 5Y 圖表 · 單指上下碌頁 · 左右拉時間</p>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <div class="flex items-center gap-1">
-            <input id="any-ticker-input" type="text" placeholder="[/] 代號 (如 NVDA, GC)" class="hud-input w-40 sm:w-56 min-w-0 px-2.5 py-1.5 text-xs uppercase font-bold font-mono-hud" />
-            <button type="button" id="any-ticker-go" class="chamfer-btn hud-btn-gold px-3 py-1.5 text-xs font-extrabold font-mono-hud">查圖</button>
+            <input id="any-ticker-input" type="text" placeholder="[/] 代號 (如 NVDA, GC)" class="hud-input w-36 sm:w-44 min-w-0 px-2 py-1 text-xs uppercase font-bold font-mono-hud" />
+            <button type="button" id="any-ticker-go" class="chamfer-btn hud-btn-gold px-2.5 py-1 text-xs font-extrabold font-mono-hud">查圖</button>
           </div>
           <div class="flex bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-xs font-bold font-mono-hud">
-            <button type="button" data-tf="5m" class="tf-btn px-2 py-1 text-slate-400 hover:text-white">5m</button>
-            <button type="button" data-tf="15m" class="tf-btn px-2 py-1 text-slate-400 hover:text-white">15m</button>
-            <button type="button" data-tf="1H" class="tf-btn px-2 py-1 text-slate-400 hover:text-white">1H</button>
-            <button type="button" data-tf="1D" class="tf-btn px-2 py-1 bg-[#1b2e23] text-[#E5C158]">1D</button>
-            <button type="button" data-tf="1W" class="tf-btn px-2 py-1 text-slate-400 hover:text-white">1W</button>
+            <button type="button" data-tf="5m" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">5m</button>
+            <button type="button" data-tf="15m" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">15m</button>
+            <button type="button" data-tf="1H" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">1H</button>
+            <button type="button" data-tf="1D" class="tf-btn px-2 py-0.5 bg-[#1b2e23] text-[#E5C158]">1D</button>
+            <button type="button" data-tf="1W" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">1W</button>
           </div>
-          <button type="button" id="btn-chart-touch-lock" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]" title="鎖定上下滑動以免誤拉圖表；解鎖可上下自由拉價軸">🔒 護頁滾動</button>
-          <button type="button" id="btn-wall-toggle" class="pro-only px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud inline-flex items-center gap-1" title="切換 2×2 四格戰術牆">
+          <button type="button" id="btn-chart-touch-lock" class="xl:hidden px-2.5 py-1 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]" title="鎖定上下滑動以免誤拉圖表；解鎖可上下自由拉價軸">🔒 護頁滾動</button>
+          <button type="button" id="btn-toggle-ruler" class="hidden xl:inline-flex pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-300" title="展開/收合注碼與止損尺">📏 止損尺</button>
+          <button type="button" id="btn-toggle-drawbar" class="hidden xl:inline-flex px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-300" title="展開/收合畫線工具 (AVWAP / Fib / 趨勢線)">✏️ 畫線</button>
+          <button type="button" id="btn-wall-toggle" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud inline-flex items-center gap-1" title="切換 2×2 四格戰術牆">
             <span>2×2 牆</span>
           </button>
-          <button type="button" id="btn-measure-tool" class="pro-only px-2 py-1.5 hud-btn text-xs font-bold font-mono-hud" title="測距尺">測距</button>
-          <button type="button" id="btn-chart-snap" class="pro-only px-2 py-1.5 hud-btn text-xs font-bold font-mono-hud" title="匯出截圖">截圖</button>
-          <button type="button" id="btn-fullscreen" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud">全螢幕</button>
-          <a id="candle-tv-btn" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 hud-btn text-xs font-extrabold font-mono-hud text-sky-300">TV ↗</a>
-          <button type="button" data-collapse="chart-collapsible-body" class="hidden xl:inline-flex collapse-btn px-2 py-1.5 hud-btn text-xs font-bold font-mono-hud">▲</button>
+          <button type="button" id="btn-measure-tool" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud" title="測距尺">測距</button>
+          <button type="button" id="btn-chart-snap" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud" title="匯出截圖">截圖</button>
+          <button type="button" id="btn-fullscreen" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud">全螢幕</button>
+          <a id="candle-tv-btn" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-1 hud-btn text-xs font-extrabold font-mono-hud text-sky-300">TV ↗</a>
+          <button type="button" data-collapse="chart-collapsible-body" class="hidden xl:inline-flex collapse-btn px-2 py-1 hud-btn text-xs font-bold font-mono-hud" title="收合/展開圖表">▲</button>
         </div>
       </div>
 
-      <!-- V5.4 4-Tile Big Stat Strip (ADR% + Market Cap + REL20 + Dollar Vol) -->
+      <!-- V5.5c Stat Strip (Mobile: 2x2 Big Tiles / Desktop >=1280px: Ultra-Slim 1-Row HUD Bar) -->
       <div id="candle-stat-tiles" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
         <div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]">
           <div class="text-[11px] text-slate-400 flex items-center justify-between">
             <span>平均日波幅 (ADR) <button type="button" class="tip-btn" data-tip="隻股平時一日平均郁幾多 %。3–5% 適中；>10% 代表波幅好大，落注要細啲。">?</button></span>
           </div>
           <div id="tile-adr-val" class="stencil-num text-lg sm:text-xl text-[#E5C158] mt-0.5">--</div>
-          <div id="tile-adr-sub" class="text-[11px] text-slate-400">20日平均波幅</div>
+          <div id="tile-adr-sub" class="tile-sub-txt text-[11px] text-slate-400">20日平均波幅</div>
         </div>
         <div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]">
           <div class="text-[11px] text-slate-400 flex items-center justify-between">
             <span>市值 (Mkt Cap) <button type="button" class="tip-btn" data-tip="成間公司值幾多錢。微型股 (<$300M) 波幅極大；大型股 (>$10B) 較穩陣。">?</button></span>
           </div>
           <div id="tile-mcap-val" class="stencil-num text-lg sm:text-xl text-white mt-0.5">--</div>
-          <div id="tile-mcap-sub" class="text-[11px] text-slate-400">規模分類</div>
+          <div id="tile-mcap-sub" class="tile-sub-txt text-[11px] text-slate-400">規模分類</div>
         </div>
         <div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]">
           <div class="text-[11px] text-slate-400 flex items-center justify-between">
             <span>20日跑贏大市 <button type="button" class="tip-btn" data-tip="近 20 個交易日表現減去大市 SPY。正數綠色 = 跑贏大市，越正越強。">?</button></span>
           </div>
           <div id="tile-rel20-val" class="stencil-num text-lg sm:text-xl text-slate-200 mt-0.5">--</div>
-          <div id="tile-rel20-sub" class="text-[11px] text-slate-400">REL20 vs SPY</div>
+          <div id="tile-rel20-sub" class="tile-sub-txt text-[11px] text-slate-400">REL20 vs SPY</div>
         </div>
         <div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]">
           <div class="text-[11px] text-slate-400 flex items-center justify-between">
             <span>今日成交額 <button type="button" class="tip-btn" data-tip="今日總共買賣咗幾多美金。成交額越大，進出越容易、越難俾人夾。">?</button></span>
           </div>
           <div id="tile-dvol-val" class="stencil-num text-lg sm:text-xl text-slate-200 mt-0.5">--</div>
-          <div id="tile-dvol-sub" class="text-[11px] text-slate-400">流動性參考</div>
+          <div id="tile-dvol-sub" class="tile-sub-txt text-[11px] text-slate-400">流動性參考</div>
         </div>
       </div>
 
       <div id="chart-collapsible-body">
-        <!-- Interactive Position Size & ADR% Stop Ruler -->
-        <div id="chart-pos-ruler" class="pro-only mb-2 px-2.5 py-1.5 rounded-[2px] bg-[#070C09] border border-[#243B2E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-hud">
+        <!-- Interactive Position Size & ADR% Stop Ruler (Desktop default collapsed; click 📏 止損尺 to expand) -->
+        <div id="chart-pos-ruler" class="pro-only desk-drawer-closed mb-2 px-2.5 py-1.5 rounded-[2px] bg-[#070C09] border border-[#243B2E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-hud">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-[#E5C158] font-extrabold tracking-wide">注碼 &amp; 止損尺</span>
             <label class="flex items-center gap-1 text-slate-400">風險 $<input id="ruler-risk" type="number" step="10" value="180" class="hud-input w-20 px-1.5 py-0.5 text-xs font-bold text-white" /></label>
@@ -1051,8 +1112,8 @@
           </div>
         </div>
         <!-- Indicator Toolbar with 3px Matching-Color LED Bars + Drawing Tools -->
-        <div id="indicator-toolbar" class="flex flex-wrap items-center justify-between gap-2 mb-2 px-0.5">
-          <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+        <div id="indicator-toolbar" class="flex flex-wrap items-center justify-between gap-1.5 mb-2 px-0.5">
+          <div class="flex flex-wrap items-center gap-1 text-xs font-bold">
             <button type="button" data-ind="ema10" style="--led-color:#ffffff" class="ind-toggle ind-btn-on">10E</button>
             <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on">21E</button>
             <button type="button" data-ind="ema50" style="--led-color:#fbbf24" class="ind-toggle ind-btn-on">50E</button>
@@ -1065,8 +1126,8 @@
             <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <!-- Manual Drawing Tools + Custom Color (Available in Simple & Pro Modes) -->
-            <div class="flex flex-wrap items-center gap-1 bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
+            <!-- Manual Drawing Tools + Custom Color (Desktop default collapsed; click ✏️ 畫線 to expand) -->
+            <div id="chart-draw-tools-wrap" class="desk-drawer-closed flex flex-wrap items-center gap-1 bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
               <button type="button" id="btn-draw-hline" class="px-2 py-0.5 rounded-[2px] text-slate-300 hover:text-white border border-transparent">— 水平</button>
               <button type="button" id="btn-draw-tline" class="px-2 py-0.5 rounded-[2px] text-slate-300 hover:text-white border border-transparent">/ 趨勢</button>
               <button type="button" id="btn-draw-avwap" class="px-2 py-0.5 rounded-[2px] text-fuchsia-300 hover:text-white border border-transparent" title="點圖上任何一日 K 線起計 Anchored VWAP，或一鍵揀爆升日">⚓ 錨定VWAP</button>
@@ -1110,7 +1171,7 @@
           </div>
         </div>
 
-        <div id="chart-stage" class="w-full h-[320px] sm:h-[400px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
+        <div id="chart-stage" class="w-full h-[320px] sm:h-[400px] xl:h-[440px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
           <div id="chart-ohlc-legend" class="pointer-events-none absolute top-1.5 left-2 z-10 px-2 py-1 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E]/80 text-[11px] font-mono-hud text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[92%]">--</div>
           <div id="tv-measure-badge" class="hidden pointer-events-none absolute top-10 left-2 z-20 px-2.5 py-1 rounded-[2px] bg-[#070C09]/95 border border-[#C9A24D] text-xs font-mono-hud text-slate-100 shadow-lg"></div>
           <div id="chart-loading-mask" class="hidden absolute inset-0 z-20 bg-[#070C09]/85 flex items-center justify-center text-xs font-bold font-mono-hud text-[#E5C158]">載入 K 線數據中...</div>
@@ -1155,40 +1216,6 @@
     <!-- MAIN TAB 1: 美股動能總部 (US EQUITIES)                                                   -->
     <!-- ======================================================================================== -->
     <div id="view-equities" class="space-y-4">
-      <!-- ⭐ V5.4 每日 30 秒白話結論卡 -->
-      <section id="verdict-30s-card" class="hud-card hud-corners p-3.5 sm:p-5 space-y-2.5 border-[#C9A24D]/60">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-[2px] bg-[#C9A24D]/20 border border-[#C9A24D] text-[#E5C158] text-xs font-extrabold font-mono-hud">30 秒結論</span>
-            <span id="v30-date" class="text-xs sm:text-sm font-bold text-slate-300 font-mono-hud">--</span>
-          </div>
-          <span id="v30-status-pill" class="px-3 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs sm:text-sm font-extrabold text-slate-200">讀取緊大市狀態...</span>
-        </div>
-        <div class="space-y-2 text-sm sm:text-[15px] leading-relaxed">
-          <div class="flex items-start gap-2">
-            <span class="shrink-0 font-extrabold text-[#E5C158]">① 大市：</span>
-            <span id="v30-market-line" class="text-slate-100">計算緊大市寬度同資金流向...</span>
-          </div>
-          <div class="flex items-start gap-2">
-            <span class="shrink-0 font-extrabold text-[#E5C158]">② 錢去咗：</span>
-            <span id="v30-money-line" class="text-slate-100">分析緊最強行業...</span>
-          </div>
-          <div class="flex items-start gap-2">
-            <span class="shrink-0 font-extrabold text-[#E5C158]">③ 今日要做：</span>
-            <span id="v30-action-line" class="text-slate-100">檢查緊選股同模擬倉訊號...</span>
-          </div>
-        </div>
-        <!-- 快捷跳轉膠囊 -->
-        <div id="equities-jump-bar" class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#1e3126]">
-          <a href="#sec-market-health" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">① 大市體檢</a>
-          <a href="#sec-sectors" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">② 板塊輪動</a>
-          <button type="button" id="btn-jump-rrg" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-xs font-bold text-[#E5C158]">🧭 四象輪動圖</button>
-          <a href="#v53-industry-section" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">③ 行業動力</a>
-          <a href="#sec-leaders" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">④ 強股雷達</a>
-          <button type="button" id="btn-v30-open-chart" class="xl:hidden ml-auto px-3 py-1.5 rounded-[3px] hud-btn-gold text-xs font-extrabold">📈 開 K 線圖</button>
-        </div>
-      </section>
-
       <div class="hazard-divider"></div>
 
       <section id="sec-market-health" class="hud-card hud-corners p-3.5 sm:p-5 scroll-mt-24">
@@ -2080,8 +2107,8 @@ function setChartTouchLock(locked) {
   if (btn) {
     btn.textContent = CHART_TOUCH_LOCKED ? "🔒 護頁滾動" : "🔓 自由拉圖";
     btn.className = CHART_TOUCH_LOCKED
-      ? "px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]"
-      : "px-2.5 py-1.5 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-xs font-extrabold font-mono-hud";
+      ? "xl:hidden px-2.5 py-1 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]"
+      : "xl:hidden px-2.5 py-1 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-xs font-extrabold font-mono-hud";
   }
 }
 
@@ -6263,6 +6290,8 @@ function switchMainTab(tab) {
     b.classList.toggle("mnav-active", b.getAttribute("data-maintab") === tab);
   });
   if (typeof closeMobileChartSheet === "function") closeMobileChartSheet();
+  var v30Card = document.getElementById("verdict-30s-card");
+  if (v30Card) v30Card.classList.toggle("hidden", tab !== "equities");
   document.getElementById("view-equities").classList.toggle("hidden", tab !== "equities");
   document.getElementById("view-futures").classList.toggle("hidden", tab !== "futures");
   document.getElementById("view-screener").classList.toggle("hidden", tab !== "screener");
@@ -7055,6 +7084,28 @@ function initV54Ui() {
   if (pdfModal) {
     pdfModal.addEventListener("click", function(ev) {
       if (ev.target === pdfModal) pdfModal.classList.add("hidden");
+    });
+  }
+
+  // 9. V5.5c Desktop Collapsible Drawers for Position Ruler & Drawing Toolbar
+  var rulerToggleBtn = document.getElementById("btn-toggle-ruler");
+  var rulerPanel = document.getElementById("chart-pos-ruler");
+  if (rulerToggleBtn && rulerPanel) {
+    rulerToggleBtn.addEventListener("click", function() {
+      var nowClosed = rulerPanel.classList.toggle("desk-drawer-closed");
+      rulerToggleBtn.classList.toggle("hud-btn-gold", !nowClosed);
+      rulerToggleBtn.classList.toggle("text-slate-300", nowClosed);
+      setTimeout(resizeCharts, 60);
+    });
+  }
+  var drawToggleBtn = document.getElementById("btn-toggle-drawbar");
+  var drawPanel = document.getElementById("chart-draw-tools-wrap");
+  if (drawToggleBtn && drawPanel) {
+    drawToggleBtn.addEventListener("click", function() {
+      var nowClosed = drawPanel.classList.toggle("desk-drawer-closed");
+      drawToggleBtn.classList.toggle("hud-btn-gold", !nowClosed);
+      drawToggleBtn.classList.toggle("text-slate-300", nowClosed);
+      setTimeout(resizeCharts, 60);
     });
   }
 }
