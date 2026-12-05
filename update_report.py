@@ -276,10 +276,11 @@ def calc_ema_list(closes, period):
     return out
 
 
-def build_mini_candle_payload(daily_bars, tail=48, decimals=2):
+def build_mini_candle_payload(daily_bars, tail=120, decimals=2):
     if not daily_bars:
         return []
     closes = [float(b.get("c", b.get("close", 0))) for b in daily_bars]
+    ema10 = calc_ema_list(closes, 10)
     ema21 = calc_ema_list(closes, 21)
     ema50 = calc_ema_list(closes, 50)
     start_idx = max(0, len(daily_bars) - tail)
@@ -293,6 +294,7 @@ def build_mini_candle_payload(daily_bars, tail=48, decimals=2):
             round(float(b.get("c", b.get("close", 0))), decimals),
             round(ema21[i], decimals),
             round(ema50[i], decimals),
+            round(ema10[i], decimals),
         ])
     return out
 
@@ -360,6 +362,11 @@ def calc_metrics(bars, decimals=2):
 
     high20 = max(b["h"] for b in bars[-20:])
     dist_high20 = round(((high20 - c) / high20) * 100.0, 1) if high20 > 0 else 0.0
+    high252 = max(b["h"] for b in bars[-252:])
+    dist_52w_high = round(((high252 - c) / high252) * 100.0, 1) if high252 > 0 else 0.0
+    adr_vals = [((b["h"] - b["l"]) / b["l"]) * 100.0 for b in bars[-20:] if b["l"] > 0]
+    adr_pct = round(sum(adr_vals) / max(1, len(adr_vals)), 2) if adr_vals else atr_pct
+    ext_ema10_adr = round((((c - ema10) / ema10) * 100.0) / max(0.5, adr_pct), 2) if ema10 > 0 else 0.0
     last_rng = bars[-1]["h"] - bars[-1]["l"]
     dcr = round(((c - bars[-1]["l"]) / last_rng) * 100.0, 0) if last_rng > 0 else 50.0
 
@@ -367,11 +374,12 @@ def calc_metrics(bars, decimals=2):
         "close": round(c, decimals), "chg1d": round(chg1d, 2),
         "chg20d": round(chg20d, 2), "chg60d": round(chg60d, 2),
         "rsi14": calc_rsi14(closes), "atr14": round(atr14, decimals),
-        "atr_pct": atr_pct, "atr_dist50": atr_dist50,
+        "atr_pct": atr_pct, "adr_pct": adr_pct, "atr_dist50": atr_dist50,
+        "ext_ema10_adr": ext_ema10_adr,
         "above_ema10": c >= ema10, "above_ema21": c >= ema21, "above_ma50": c >= ma50,
         "stop": stop, "vol_ratio": vol_ratio,
         "dollar_vol_m": dollar_vol_m, "tightness": tightness,
-        "dist_high20": dist_high20, "dcr": dcr,
+        "dist_high20": dist_high20, "dist_52w_high": dist_52w_high, "dcr": dcr,
     }
 
 
@@ -2490,7 +2498,7 @@ def main():
         if not b:
             continue
         save_ticker_candle_file(sym, format_daily_candles(b), get_hourly_bars(sym))
-        mini_candles[sym] = build_mini_candle_payload(b, tail=48)
+        mini_candles[sym] = build_mini_candle_payload(b, tail=120)
         m = calc_metrics(b)
         sym_divs = get_dividends(sym)
         rm = calc_rel_metrics(b, spy_bars, rsp_bars=rsp_bars, divs=sym_divs, spy_divs=spy_divs, rsp_divs=rsp_divs, vol_ratio=m["vol_ratio"])
@@ -2533,16 +2541,24 @@ def main():
 
     watchlist_out = []
     universe_tickers = sorted(list({x["ticker"] for x in indices_out} | {x["ticker"] for x in sectors_out}))
+    spy_close_by_d = {_bar_date_str(sb): float(sb["c"]) for sb in spy_bars if sb.get("c", 0) > 0}
 
     for sym, bucket, sec_name, etf_sym in wl_specs:
         b = get_daily_bars(sym)
         if len(b) < 20:
             continue
         save_ticker_candle_file(sym, format_daily_candles(b), get_hourly_bars(sym))
-        mini_candles[sym] = build_mini_candle_payload(b, tail=48)
+        mini_candles[sym] = build_mini_candle_payload(b, tail=120)
         if sym not in universe_tickers:
             universe_tickers.append(sym)
         m = calc_metrics(b)
+        rs_ratios = []
+        for bar_item in b[-65:]:
+            bd = _bar_date_str(bar_item)
+            sc = spy_close_by_d.get(bd)
+            if sc and sc > 0:
+                rs_ratios.append(float(bar_item["c"]) / sc)
+        rs_60d_high = bool(len(rs_ratios) >= 20 and rs_ratios[-1] >= max(rs_ratios[-60:]) * 0.998)
         etf_20 = sec_chg20_map.get(etf_sym, spy_m["chg20d"])
         alpha20 = round(m["chg20d"] - etf_20, 2)
         sec_strong = (sec_rel20_map.get(etf_sym, 0.0) > 0) and (sec_alpha20_map.get(etf_sym, 0.0) > 0)
@@ -2555,10 +2571,12 @@ def main():
             "close": m["close"], "chg1d": m["chg1d"], "chg20d": m["chg20d"],
             "vol_ratio": m["vol_ratio"], "dollar_vol_m": m["dollar_vol_m"],
             "tightness": m["tightness"], "dist_high20": m["dist_high20"],
-            "rsi14": m["rsi14"], "atr14": m["atr14"], "atr_pct": m["atr_pct"],
-            "atr_dist50": m["atr_dist50"], "above_ema10": m["above_ema10"],
-            "above_ema21": m["above_ema21"], "above_ma50": m["above_ma50"],
-            "dcr": m["dcr"], "stop": m["stop"], "news": news_line,
+            "dist_52w_high": m["dist_52w_high"], "rsi14": m["rsi14"],
+            "atr14": m["atr14"], "atr_pct": m["atr_pct"], "adr_pct": m["adr_pct"],
+            "atr_dist50": m["atr_dist50"], "ext_ema10_adr": m["ext_ema10_adr"],
+            "above_ema10": m["above_ema10"], "above_ema21": m["above_ema21"],
+            "above_ma50": m["above_ma50"], "dcr": m["dcr"], "rs_60d_high": rs_60d_high,
+            "stop": m["stop"], "news": news_line,
         })
 
     # Tab 2: Futures + CFTC COT + 10Y Seasonality + Contract Specs & Roll
@@ -2812,7 +2830,7 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.5",
+        "version": "5.5b",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
