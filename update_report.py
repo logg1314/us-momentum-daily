@@ -2382,7 +2382,7 @@ def fetch_and_update_ticker_meta(tickers, existing_meta):
         cur = meta.get(tk) or {}
         if cur.get("desc_zh") and cur.get("mcap_usd") is not None:
             continue
-        if new_cnt >= 35:
+        if new_cnt >= 80:
             break
         try:
             url = f"{BASE_URL}/v3/reference/tickers/{tk}?apiKey={API_KEY}"
@@ -2806,7 +2806,7 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.3",
+        "version": "5.4",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
@@ -2827,6 +2827,16 @@ def main():
             t = str(r.get("Ticker") or "").upper()
             if t and t not in meta_targets:
                 meta_targets.append(t)
+    if paper_data:
+        for r in (paper_data.get("active_positions") or []) + (paper_data.get("pending_orders") or []):
+            t = str(r.get("ticker") or r.get("Ticker") or "").upper()
+            if t and t not in meta_targets:
+                meta_targets.append(t)
+    for th in (themes_emergent_out or []):
+        for t in (th.get("top_tickers") or []):
+            tu = str(t or "").upper()
+            if tu and tu not in meta_targets:
+                meta_targets.append(tu)
     ticker_meta = fetch_and_update_ticker_meta(meta_targets, existing_meta)
     with open(TICKER_META_FILE, "w", encoding="utf-8") as f:
         json.dump(ticker_meta, f, ensure_ascii=False, separators=(",", ":"))
@@ -2834,7 +2844,7 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V5.3 built! health={health_status}, breadth={breadth_source}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(f"SUCCESS: V5.4 built! health={health_status}, breadth={breadth_source}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
 
 
 if __name__ == "__main__":
