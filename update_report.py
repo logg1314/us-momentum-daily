@@ -339,6 +339,7 @@ def calc_metrics(bars, decimals=2):
     chg20d = ((c - c20) / c20) * 100.0 if c20 else 0.0
     chg60d = ((c - c60) / c60) * 100.0 if c60 else 0.0
 
+    ema10 = calc_ema_list(closes, 10)[-1]
     ema21 = calc_ema_list(closes, 21)[-1]
     ma50 = sum(closes[-50:]) / min(len(closes), 50)
     atr14 = calc_atr14_series(bars)[-1]
@@ -359,16 +360,18 @@ def calc_metrics(bars, decimals=2):
 
     high20 = max(b["h"] for b in bars[-20:])
     dist_high20 = round(((high20 - c) / high20) * 100.0, 1) if high20 > 0 else 0.0
+    last_rng = bars[-1]["h"] - bars[-1]["l"]
+    dcr = round(((c - bars[-1]["l"]) / last_rng) * 100.0, 0) if last_rng > 0 else 50.0
 
     return {
         "close": round(c, decimals), "chg1d": round(chg1d, 2),
         "chg20d": round(chg20d, 2), "chg60d": round(chg60d, 2),
         "rsi14": calc_rsi14(closes), "atr14": round(atr14, decimals),
         "atr_pct": atr_pct, "atr_dist50": atr_dist50,
-        "above_ema21": c >= ema21, "above_ma50": c >= ma50,
+        "above_ema10": c >= ema10, "above_ema21": c >= ema21, "above_ma50": c >= ma50,
         "stop": stop, "vol_ratio": vol_ratio,
         "dollar_vol_m": dollar_vol_m, "tightness": tightness,
-        "dist_high20": dist_high20,
+        "dist_high20": dist_high20, "dcr": dcr,
     }
 
 
@@ -739,10 +742,10 @@ def fetch_grouped_market_scan(spy_bars, index_bars_map):
             if pct10 >= 0.12 and pct1d > -0.03:
                 rs_raw.append((pct10, sym))
 
-    ep_profiles = filter_common_stocks(sorted(ep_raw, reverse=True)[:35], limit=5)
+    ep_profiles = filter_common_stocks(sorted(ep_raw, reverse=True)[:50], limit=10)
     ep_syms = {p["ticker"] for p in ep_profiles}
-    rs_filtered_raw = [(sc, s) for sc, s in sorted(rs_raw, reverse=True)[:45] if s not in ep_syms]
-    rs_profiles = filter_common_stocks(rs_filtered_raw, limit=6)
+    rs_filtered_raw = [(sc, s) for sc, s in sorted(rs_raw, reverse=True)[:65] if s not in ep_syms]
+    rs_profiles = filter_common_stocks(rs_filtered_raw, limit=12)
 
     breadth_today = {
         "up4": latest_h["up4"], "dn4": latest_h["dn4"], "adv_pct": latest_raw["adv_pct"],
@@ -2552,7 +2555,10 @@ def main():
             "close": m["close"], "chg1d": m["chg1d"], "chg20d": m["chg20d"],
             "vol_ratio": m["vol_ratio"], "dollar_vol_m": m["dollar_vol_m"],
             "tightness": m["tightness"], "dist_high20": m["dist_high20"],
-            "rsi14": m["rsi14"], "atr14": m["atr14"], "stop": m["stop"], "news": news_line,
+            "rsi14": m["rsi14"], "atr14": m["atr14"], "atr_pct": m["atr_pct"],
+            "atr_dist50": m["atr_dist50"], "above_ema10": m["above_ema10"],
+            "above_ema21": m["above_ema21"], "above_ma50": m["above_ma50"],
+            "dcr": m["dcr"], "stop": m["stop"], "news": news_line,
         })
 
     # Tab 2: Futures + CFTC COT + 10Y Seasonality + Contract Specs & Roll
@@ -2806,7 +2812,7 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.4",
+        "version": "5.5",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
@@ -2844,7 +2850,7 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V5.4 built! health={health_status}, breadth={breadth_source}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(f"SUCCESS: V5.5 built! health={health_status}, breadth={breadth_source}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
 
 
 if __name__ == "__main__":

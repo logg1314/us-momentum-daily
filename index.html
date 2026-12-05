@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V5.4 · 08 TRADING 小隊動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V5.5 · 08 TRADING 小隊動能戰情終端</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -966,18 +966,21 @@
             <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on">21E</button>
             <button type="button" data-ind="ema50" style="--led-color:#fbbf24" class="ind-toggle ind-btn-on">50E</button>
             <button type="button" data-ind="ma200" style="--led-color:#ef4444" class="ind-toggle ind-btn-on">200M</button>
-            <button type="button" data-ind="avwap" style="--led-color:#e879f9" class="pro-only ind-toggle ind-btn-off">YTD VWAP</button>
-            <button type="button" data-ind="rsline" style="--led-color:#22d3ee" class="pro-only ind-toggle ind-btn-off">RS Line</button>
+            <button type="button" data-ind="rsi" style="--led-color:#c084fc" class="ind-toggle ind-btn-off">RSI</button>
+            <button type="button" data-ind="macd" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">MACD</button>
+            <button type="button" data-ind="avwap" style="--led-color:#e879f9" class="ind-toggle ind-btn-off">YTD VWAP</button>
+            <button type="button" data-ind="rsline" style="--led-color:#22d3ee" class="ind-toggle ind-btn-off">RS 強弱線</button>
+            <button type="button" data-ind="bb" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">BB 通道</button>
             <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
-            <button type="button" data-ind="bb" style="--led-color:#38bdf8" class="pro-only ind-toggle ind-btn-off">BB</button>
-            <button type="button" data-ind="rsi" style="--led-color:#c084fc" class="pro-only ind-toggle ind-btn-off">RSI</button>
-            <button type="button" data-ind="macd" style="--led-color:#38bdf8" class="pro-only ind-toggle ind-btn-off">MACD</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <!-- Manual Drawing Tools + Custom Color (Pro mode) -->
-            <div class="pro-only flex items-center gap-1 bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
-              <button type="button" id="btn-draw-hline" class="px-2 py-0.5 rounded-[2px] text-slate-300 hover:text-white border border-transparent">— 水平線</button>
-              <button type="button" id="btn-draw-tline" class="px-2 py-0.5 rounded-[2px] text-slate-300 hover:text-white border border-transparent">/ 趨勢線</button>
+            <!-- Manual Drawing Tools + Custom Color (Available in Simple & Pro Modes) -->
+            <div class="flex flex-wrap items-center gap-1 bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
+              <button type="button" id="btn-draw-hline" class="px-2 py-0.5 rounded-[2px] text-slate-300 hover:text-white border border-transparent">— 水平</button>
+              <button type="button" id="btn-draw-tline" class="px-2 py-0.5 rounded-[2px] text-slate-300 hover:text-white border border-transparent">/ 趨勢</button>
+              <button type="button" id="btn-draw-avwap" class="px-2 py-0.5 rounded-[2px] text-fuchsia-300 hover:text-white border border-transparent" title="點圖上任何一日 K 線起計 Anchored VWAP，或一鍵揀爆升日">⚓ 錨定VWAP</button>
+              <button type="button" id="btn-draw-fibret" class="px-2 py-0.5 rounded-[2px] text-amber-300 hover:text-white border border-transparent" title="兩點劃黃金比率回調位 (38.2% / 50% / 61.8%)">Fib 回調</button>
+              <button type="button" id="btn-draw-fibext" class="px-2 py-0.5 rounded-[2px] text-emerald-300 hover:text-white border border-transparent" title="三點 (或兩點) 劃黃金比率延伸目標價 (1.0x / 1.618x)">Fib 延伸</button>
               <div class="flex items-center gap-1 px-1 border-l border-[#243B2E]">
                 <button type="button" data-dcol="#E5C158" class="dcol-preset w-3 h-3 rounded-full border border-white/70" style="background:#E5C158" title="金色"></button>
                 <button type="button" data-dcol="#FF2A5F" class="dcol-preset w-3 h-3 rounded-full border border-transparent" style="background:#FF2A5F" title="桃紅"></button>
@@ -986,6 +989,7 @@
                 <button type="button" data-dcol="#ffffff" class="dcol-preset w-3 h-3 rounded-full border border-transparent" style="background:#ffffff" title="純白"></button>
                 <input id="draw-color-picker" type="color" value="#E5C158" class="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer" title="自訂畫線顏色" />
               </div>
+              <button type="button" id="btn-draw-undo" class="px-1.5 py-0.5 rounded-[2px] text-slate-300 hover:text-white" title="復原上一條線">↶ 復原</button>
               <button type="button" id="btn-draw-clear" class="px-1.5 py-0.5 rounded-[2px] text-[#FF2A5F] hover:bg-[#FF2A5F]/15">清線</button>
             </div>
             <!-- TradingView-style Zoom / Log / Auto View Controls -->
@@ -1007,9 +1011,12 @@
           </div>
         </div>
 
-        <div id="draw-hint-bar" class="hidden mb-1.5 px-2.5 py-1 rounded-[2px] bg-[#1a0d12] border border-[#FF2A5F]/60 text-xs font-mono-hud text-[#ffd1dc] flex items-center justify-between">
+        <div id="draw-hint-bar" class="hidden mb-1.5 px-2.5 py-1.5 rounded-[2px] bg-[#1a0d12] border border-[#FF2A5F]/60 text-xs font-mono-hud text-[#ffd1dc] flex flex-wrap items-center justify-between gap-2">
           <span id="draw-hint-text">畫線模式啟用中</span>
-          <button type="button" id="btn-draw-cancel" class="text-xs underline text-white">ESC 取消</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="draw-quick-actions" class="flex flex-wrap items-center gap-1.5"></span>
+            <button type="button" id="btn-draw-cancel" class="px-2 py-0.5 rounded bg-black/40 border border-white/20 text-xs text-white font-bold">✕ 取消</button>
+          </div>
         </div>
 
         <div id="chart-stage" class="w-full h-[320px] sm:h-[400px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
@@ -1084,6 +1091,7 @@
         <div id="equities-jump-bar" class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#1e3126]">
           <a href="#sec-market-health" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">① 大市體檢</a>
           <a href="#sec-sectors" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">② 板塊輪動</a>
+          <button type="button" id="btn-jump-rrg" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-xs font-bold text-[#E5C158]">🧭 四象輪動圖</button>
           <a href="#v53-industry-section" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">③ 行業動力</a>
           <a href="#sec-leaders" class="px-3 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">④ 強股雷達</a>
           <button type="button" id="btn-v30-open-chart" class="xl:hidden ml-auto px-3 py-1.5 rounded-[3px] hud-btn-gold text-xs font-extrabold">📈 開 K 線圖</button>
@@ -1271,10 +1279,10 @@
               <h2 class="text-base sm:text-lg font-extrabold text-slate-100">② 錢流緊去邊個板塊？</h2>
               <p class="pro-only text-[11px] text-slate-400">板塊與主題 ETF 輪動（含 MAGS / VOO）</p>
             </div>
-            <div class="flex bg-[#080e0c] p-0.5 rounded-lg border border-[#22322b] text-xs font-bold">
+            <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-lg border border-[#22322b] text-xs font-bold">
               <button type="button" data-sview="cards" class="sview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300">卡片</button>
               <button type="button" data-sview="bars" class="sview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">排行</button>
-              <button type="button" data-sview="rrg" class="sview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">輪動圖 (RRG)</button>
+              <button type="button" data-sview="rrg" class="sview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">🧭 四象輪動圖 (RRG)</button>
               <button type="button" data-sview="heatmap" class="sview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">熱力圖</button>
             </div>
           </div>
@@ -1294,21 +1302,34 @@
         <div id="sector-panel-bars" class="hidden space-y-2"></div>
         <div id="sector-panel-rrg" class="hidden rounded-[3px] border border-[#22322b] bg-[#080e0c] p-3 sm:p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1 text-xs font-bold">
-              <span class="text-slate-400 mr-1">象限放大：</span>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+              <button type="button" id="btn-rrg-play" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold font-mono-hud">▶ 播放走勢動畫</button>
+              <span id="rrg-anim-badge" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[11px] font-mono-hud text-slate-300">定格：最新週</span>
+              <span class="text-slate-600 mx-0.5">|</span>
+              <span class="text-slate-400">象限：</span>
               <button type="button" data-q="ALL" class="rrg-q-btn px-2 py-1 rounded bg-amber-500/20 text-amber-300">全景</button>
               <button type="button" data-q="LEAD" class="rrg-q-btn px-2 py-1 rounded text-emerald-300">🟢 領漲</button>
               <button type="button" data-q="IMP" class="rrg-q-btn px-2 py-1 rounded text-sky-300">🔵 轉強中</button>
               <button type="button" data-q="WEAK" class="rrg-q-btn px-2 py-1 rounded text-amber-300">🟡 轉弱中</button>
               <button type="button" data-q="LAG" class="rrg-q-btn px-2 py-1 rounded text-rose-300">🔴 落後</button>
-              <span class="text-slate-600 mx-1">|</span>
+              <span class="text-slate-600 mx-0.5">|</span>
               <button type="button" data-rrgmode="JDK" class="rrg-mode-btn px-2 py-1 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-200">週線輪動 (JdK)</button>
               <button type="button" data-rrgmode="REL" class="rrg-mode-btn px-2 py-1 rounded text-slate-400">20日×60日</button>
             </div>
-            <label class="flex items-center gap-1.5 text-xs text-slate-300 font-semibold cursor-pointer"><input id="rrg-core11-only" type="checkbox" checked class="accent-amber-400" />只睇 11 大板塊 + VOO/MAGS</label>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300 font-semibold">
+              <label class="flex items-center gap-1.5 cursor-pointer" title="預設只顯示最近箭嘴以免線條重疊，剔選可睇晒全部軌跡"><input id="rrg-all-tails" type="checkbox" class="accent-amber-400" />顯示全部長尾</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="rrg-core11-only" type="checkbox" checked class="accent-amber-400" />只睇 11 大板塊 + VOO/MAGS</label>
+            </div>
           </div>
-          <div id="rrg-spotlight-bar" class="px-3 py-1.5 rounded-lg bg-[#0d1613] border border-[#1d2c25] text-xs text-slate-300">指去或點擊任何板塊睇佢近期動向（右上角 = 最強）。</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] font-bold">
+            <div class="px-2 py-1 rounded-[2px] bg-emerald-950/35 border border-emerald-700/40 text-emerald-300">🟢 領漲 (右上)：跑贏大市＋繼續加速</div>
+            <div class="px-2 py-1 rounded-[2px] bg-sky-950/35 border border-sky-700/40 text-sky-300">🔵 轉強中 (左上)：落後緊但資金偷步流入</div>
+            <div class="px-2 py-1 rounded-[2px] bg-amber-950/35 border border-amber-700/40 text-amber-300">🟡 轉弱中 (右下)：仲跑贏緊但動能退潮</div>
+            <div class="px-2 py-1 rounded-[2px] bg-rose-950/35 border border-rose-700/40 text-rose-300">🔴 落後 (左下)：跑輸大市＋資金流走</div>
+          </div>
+          <div id="rrg-spotlight-bar" class="px-3 py-1.5 rounded-lg bg-[#0d1613] border border-[#1d2c25] text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">撳住圖中點或下面任何板塊即刻著燈睇走勢，其他會變暗（右上角 = 最強）。</div>
           <div id="rrg-chart-box" class="w-full overflow-x-auto"></div>
+          <div id="rrg-sym-pills" class="flex flex-wrap gap-1.5 pt-1"></div>
         </div>
         <div id="sector-panel-heatmap" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2"></div>
       </section>
@@ -1326,7 +1347,7 @@
           <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-lg border border-[#22322b] text-xs font-bold">
             <button type="button" data-iview="level" class="iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300">強弱排行</button>
             <button type="button" data-iview="dir" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">近期轉強/轉弱</button>
-            <button type="button" data-iview="quad" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">四類總覽</button>
+            <button type="button" data-iview="quad" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">🧭 四象圖 + 解說</button>
           </div>
         </div>
 
@@ -1363,17 +1384,22 @@
           <div id="dropped-bar" class="hidden px-3 py-2 rounded-[3px] bg-rose-950/35 border border-rose-700/40 text-xs text-rose-200 flex flex-wrap items-center gap-2"></div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
-              <div class="flex bg-[#080e0c] p-0.5 rounded-[3px] border border-[#22322b] text-xs font-bold">
+              <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-[3px] border border-[#22322b] text-xs font-bold gap-0.5">
                 <button type="button" data-bucket="ALL" class="bucket-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">全部</button>
-                <button type="button" data-bucket="EP" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">EP</button>
-                <button type="button" data-bucket="RS_LEADER" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">Top RS</button>
-                <button type="button" data-bucket="CORE" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">核心</button>
+                <button type="button" data-bucket="PINNED" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">📌 已釘選</button>
+                <button type="button" data-bucket="QM_SA" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">🎯 QM 精選</button>
+                <button type="button" data-bucket="EP" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">💥 爆升 EP</button>
+                <button type="button" data-bucket="RS_LEADER" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">🚀 領漲 RS</button>
+                <button type="button" data-bucket="CORE" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">🏛️ 核心</button>
               </div>
               <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] bg-[#0c1411] border border-[#22322b] text-xs font-bold text-emerald-300 cursor-pointer"><input id="wl-strong-sec" type="checkbox" class="accent-emerald-400" />只睇強勢板塊</label>
             </div>
             <input id="wl-search" type="text" placeholder="搜尋代號 / 行業" class="hud-input w-full sm:w-44 min-w-0 rounded-[3px] px-3 py-1 text-sm" />
           </div>
           <div id="watchlist-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+          <div id="wl-more-wrap" class="hidden pt-1 text-center">
+            <button type="button" id="btn-wl-show-more" class="px-4 py-1.5 rounded-[3px] hud-btn-gold text-xs font-extrabold font-mono-hud">▼ 展開全部強股</button>
+          </div>
         </div>
       </section>
 
@@ -1388,10 +1414,10 @@
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input id="pdf-search" type="text" placeholder="搜尋日期或檔名" class="hud-input flex-1 sm:w-48 min-w-0 rounded-[3px] px-3 py-1 text-xs" />
             <label class="flex items-center gap-1.5 text-xs text-slate-300 font-semibold cursor-pointer"><input id="pdf-show-dups" type="checkbox" class="accent-amber-400" />顯示同日舊版</label>
-            <button type="button" data-collapse="mod5-body" class="collapse-btn px-2 py-1 rounded-lg bg-[#131f1b] border border-[#22322b] text-slate-300 text-xs font-bold">▲</button>
+            <button type="button" data-collapse="mod5-body" class="collapse-btn px-2 py-1 rounded-lg bg-[#131f1b] border border-[#22322b] text-slate-300 text-xs font-bold">▼</button>
           </div>
         </div>
-        <div id="mod5-body"><div id="pdf-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div></div>
+        <div id="mod5-body" class="hidden"><div id="pdf-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div></div>
       </section>
     </div>
 
@@ -1723,7 +1749,7 @@
     </section>
 
     <footer class="text-center text-xs text-slate-500 py-4">
-      TACTICAL WAR ROOM V5.4 · 08 TRADING 小隊 · 僅供個人覆盤參考
+      TACTICAL WAR ROOM V5.5 · 08 TRADING 小隊 · 僅供個人覆盤參考
     </footer>
   </main>
 
@@ -1958,6 +1984,27 @@ var ACTIVE_BUCKET = "ALL";
 var ACTIVE_RRG_QUAD = "ALL";
 var ACTIVE_RRG_MODE = "JDK";
 var ACTIVE_RRG_SPOT = null;
+var RRG_SPOT_LOCKED = false;
+var RRG_ANIM_RAF = null;
+var RRG_ANIM_PROG = null;
+var ACTIVE_IQUAD_SPOT = null;
+var IQUAD_ANIM_RAF = null;
+var IQUAD_ANIM_PROG = null;
+var IQUAD_SHOW_ALL = false;
+var WL_SHOW_ALL = false;
+function loadPinnedTickers() {
+  try { var arr = JSON.parse(localStorage.getItem("warroom_pinned_v55") || "[]"); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
+}
+function togglePinTicker(sym) {
+  sym = String(sym || "").trim().toUpperCase();
+  if (!sym) return false;
+  var pins = loadPinnedTickers();
+  var idx = pins.indexOf(sym);
+  if (idx !== -1) pins.splice(idx, 1);
+  else pins.unshift(sym);
+  try { localStorage.setItem("warroom_pinned_v55", JSON.stringify(pins)); } catch (e) {}
+  return idx === -1;
+}
 var ACTIVE_FGRP = "FAV";
 var ACTIVE_SCRTAB = "ALL";
 var ACTIVE_SCR_THEME = "ALL";
@@ -2432,13 +2479,17 @@ function initCharts() {
     var price = LW_CANDLE.coordinateToPrice(param.point.y);
     if (price == null || isNaN(price)) return;
     price = Number(price.toFixed(LAST_DEC));
+    var clickTime = param.time || (LAST_BARS.length ? LAST_BARS[LAST_BARS.length - 1].time : null);
     if (DRAW_MODE === "HLINE") {
       addManualHLine(ACTIVE_SYMBOL, price);
       setDrawMode(null);
       showToast("已畫水平線 @ " + price.toFixed(LAST_DEC));
-    } else if (DRAW_MODE === "TLINE") {
-      var clickTime = param.time || (LAST_BARS.length ? LAST_BARS[LAST_BARS.length - 1].time : null);
-      if (!clickTime) return;
+      return;
+    }
+    if (!clickTime) return;
+    var barObj = LAST_BARS.find(function(b) { return b.time === clickTime; });
+    var snappedPrice = snapBarPrice(barObj, price);
+    if (DRAW_MODE === "TLINE") {
       if (!DRAW_PT_A) {
         DRAW_PT_A = { time: clickTime, value: price };
         document.getElementById("draw-hint-text").textContent = "趨勢線起點 A 已鎖定 (" + clickTime + " @ " + price + ") — 請點擊終點 B";
@@ -2447,6 +2498,60 @@ function initCharts() {
         DRAW_PT_A = null;
         setDrawMode(null);
         showToast("已建立趨勢線並自動儲存");
+      }
+    } else if (DRAW_MODE === "AVWAP") {
+      var lbl = typeof clickTime === "string" ? clickTime.slice(5) : "錨定";
+      addManualAvwap(ACTIVE_SYMBOL, clickTime, lbl);
+      setDrawMode(null);
+      showToast("⚓ 已加入錨定 VWAP（起點 " + clickTime + "）");
+    } else if (DRAW_MODE === "FIB_RET") {
+      if (!DRAW_PT_A) {
+        DRAW_PT_A = { time: clickTime, value: snappedPrice };
+        document.getElementById("draw-hint-text").textContent = "Fib 回調起點 A 已鎖定 (" + clickTime + " @ $" + snappedPrice.toFixed(LAST_DEC) + ") — 請點波段終點 B";
+      } else {
+        var ptB = { time: clickTime, value: snappedPrice };
+        addManualFib(ACTIVE_SYMBOL, "RET", [DRAW_PT_A, ptB]);
+        var diffR = ptB.value - DRAW_PT_A.value;
+        var p382 = (ptB.value - diffR * 0.382).toFixed(LAST_DEC);
+        var p500 = (ptB.value - diffR * 0.5).toFixed(LAST_DEC);
+        var p618 = (ptB.value - diffR * 0.618).toFixed(LAST_DEC);
+        DRAW_PT_A = null;
+        setDrawMode(null);
+        showToast("已劃 Fib 回調｜38.2% $" + p382 + " · 50% $" + p500 + " · 61.8% $" + p618);
+      }
+    } else if (DRAW_MODE === "FIB_EXT") {
+      if (!DRAW_PT_A) {
+        DRAW_PT_A = { time: clickTime, value: snappedPrice };
+        document.getElementById("draw-hint-text").textContent = "Fib 延伸 1/3：起點 A 已鎖定 ($" + snappedPrice.toFixed(LAST_DEC) + ") — 請點波段頂/底 B";
+      } else if (!DRAW_PT_B) {
+        DRAW_PT_B = { time: clickTime, value: snappedPrice };
+        document.getElementById("draw-hint-text").textContent = "Fib 延伸 2/3：B 點已鎖定 ($" + snappedPrice.toFixed(LAST_DEC) + ") — 請點回調位 C（或按右邊直接兩點延伸）";
+        var qa = document.getElementById("draw-quick-actions");
+        if (qa) {
+          qa.innerHTML = '<button type="button" id="btn-fibext-2pt" class="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 text-xs font-extrabold">直接用 A→B 兩點延伸</button>';
+          var b2 = document.getElementById("btn-fibext-2pt");
+          if (b2) {
+            b2.onclick = function() {
+              if (!DRAW_PT_A || !DRAW_PT_B) return;
+              var pts2 = [DRAW_PT_A, DRAW_PT_B];
+              var w2 = DRAW_PT_B.value - DRAW_PT_A.value;
+              addManualFib(ACTIVE_SYMBOL, "EXT", pts2);
+              var t1618 = (DRAW_PT_A.value + w2 * 1.618).toFixed(LAST_DEC);
+              DRAW_PT_A = null; DRAW_PT_B = null;
+              setDrawMode(null);
+              showToast("已劃 2 點 Fib 延伸｜1.618x 目標 $" + t1618);
+            };
+          }
+        }
+      } else {
+        var ptC = { time: clickTime, value: snappedPrice };
+        addManualFib(ACTIVE_SYMBOL, "EXT", [DRAW_PT_A, DRAW_PT_B, ptC]);
+        var w3 = DRAW_PT_B.value - DRAW_PT_A.value;
+        var tgt10 = (ptC.value + w3 * 1.0).toFixed(LAST_DEC);
+        var tgt16 = (ptC.value + w3 * 1.618).toFixed(LAST_DEC);
+        DRAW_PT_A = null; DRAW_PT_B = null;
+        setDrawMode(null);
+        showToast("已劃 Fib 延伸｜1.0x $" + tgt10 + " · 1.618x $" + tgt16);
       }
     }
   });
@@ -2579,7 +2684,8 @@ function plotNativeBars(symbol, tf, bars, isReal) {
   markers.sort(function(a, b) { return String(a.time).localeCompare(String(b.time)); });
   try { LW_CANDLE.setMarkers(markers); } catch (e) {}
 
-  // Restore saved manual drawings (H-Lines & Trendlines) for this ticker
+  LAST_BARS = bars; LAST_DEC = dec; LAST_IS_FUT = isFut;
+  // Restore saved manual drawings (H-Lines, Trendlines, AVWAP & Fib) for this ticker
   renderManualDrawings(symbol);
 
   // Dollar Volume for Equities vs Contract Volume for Futures
@@ -2587,7 +2693,6 @@ function plotNativeBars(symbol, tf, bars, isReal) {
   LW_DVOL.applyOptions({ priceFormat: { type: "custom", formatter: volFmt } });
   LW_DVOL_MA.applyOptions({ priceFormat: { type: "custom", formatter: volFmt } });
 
-  LAST_BARS = bars; LAST_DEC = dec; LAST_IS_FUT = isFut;
   LAST_EMA10_MAP = {}; LAST_EMA21_MAP = {}; LAST_EMA50_MAP = {}; LAST_RSI_MAP = {}; LAST_MACD_MAP = {};
   var e10Arr = calcEma(bars, 10), e21Arr = calcEma(bars, 21), e50Arr = calcEma(bars, 50);
   for (var i = 0; i < bars.length; i++) {
@@ -3394,6 +3499,166 @@ function renderIndustryAndThemes() {
     return '<span class="text-slate-500">—</span>';
   };
 
+  function openIndustrySubDrawer(targetInd) {
+    var subs = (im.sub_industries || []).filter(function(s) { return s.industry === targetInd; });
+    drawer.classList.remove("hidden");
+    drawer.innerHTML = '<div class="flex items-center justify-between"><span class="text-sm font-extrabold text-[#E5C158]">📂 子行業細分：' + indZhPlain(targetInd) + '</span>'
+      + '<button type="button" id="close-sub-drawer" class="text-xs px-2 py-1 rounded bg-[#132019] text-slate-300 hover:text-white">✕ 關閉</button></div>'
+      + (subs.length ? '<table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5">子行業</th><th>強股密度</th><th class="pro-only">季Med</th><th>21日表現</th><th>衝刺</th><th>強股/總數</th></tr></thead><tbody>'
+        + subs.map(function(s) {
+          return '<tr class="border-b border-[#16221d]"><td class="py-1.5 font-sans text-slate-100">' + s.sub_industry + (s.small_sample ? ' <span class="text-[10px] text-amber-400">[細樣本]</span>' : '') + '</td>'
+            + '<td class="text-center font-bold text-white">' + s.lift_shrunk.toFixed(2) + 'x</td>'
+            + '<td class="pro-only text-center ' + pctClass(s.med63) + '">' + (s.med63 >= 0 ? "+" : "") + s.med63.toFixed(1) + '%</td>'
+            + '<td class="text-center ' + pctClass(s.med21) + '">' + (s.med21 >= 0 ? "+" : "") + s.med21.toFixed(1) + '%</td>'
+            + '<td class="text-center ' + pctClass(s.pace) + '">' + (s.pace >= 0 ? "+" : "") + s.pace.toFixed(1) + '%</td>'
+            + '<td class="text-center text-slate-300">' + s.mom_n + '/' + s.base + ' (' + s.penetration_pct.toFixed(1) + '%)</td></tr>';
+        }).join("") + '</tbody></table>' : '<p class="text-xs text-slate-400">此行業暫無足夠樣本嘅細分子行業。</p>');
+    var cb = document.getElementById("close-sub-drawer");
+    if (cb) cb.onclick = function() { drawer.classList.add("hidden"); };
+  }
+
+  function renderIndustryQuadSvg() {
+    var svgBox = document.getElementById("iquad-svg-box");
+    var spotBar = document.getElementById("iquad-spotlight-bar");
+    if (!svgBox) return;
+    var pool = IQUAD_SHOW_ALL ? rows.slice() : rows.filter(function(r) { return r.quadrant !== "NEUTRAL" || r.industry === ACTIVE_IQUAD_SPOT; });
+    if (pool.length < 10) {
+      var seenI = {}; pool.forEach(function(r) { seenI[r.industry] = true; });
+      rows.slice().sort(function(a, b) { return Math.abs(b.z || 0) - Math.abs(a.z || 0); }).forEach(function(r) {
+        if (pool.length < 18 && !seenI[r.industry]) { pool.push(r); seenI[r.industry] = true; }
+      });
+    }
+    var xCtr = 1.2, yCtr = 0.0;
+    var xMin = 0.0, xMax = 3.2, yMin = -1.2, yMax = 1.2;
+    pool.forEach(function(r) {
+      var lx0 = Number(r.lift_21d_ago != null ? r.lift_21d_ago : r.lift || 0), lx1 = Number(r.lift || 0);
+      var dy = Number(r.delta_lift || 0);
+      xMax = Math.max(xMax, lx0 + 0.35, lx1 + 0.35);
+      yMin = Math.min(yMin, dy - 0.35);
+      yMax = Math.max(yMax, dy + 0.35);
+    });
+    var ySpanHalf = Math.max(Math.abs(yMin), Math.abs(yMax), 1.0);
+    yMin = -ySpanHalf; yMax = ySpanHalf;
+    var w = 700, h = 350, pad = 36, pw = w - pad * 2, ph = h - pad * 2;
+    function rx(v) { return pad + ((v - xMin) / Math.max(0.1, xMax - xMin)) * pw; }
+    function ry(v) { return pad + ph - ((v - yMin) / Math.max(0.1, yMax - yMin)) * ph; }
+    var cx0 = Math.max(pad, Math.min(w - pad, rx(xCtr))), cy0 = Math.max(pad, Math.min(h - pad, ry(yCtr)));
+    var p = IQUAD_ANIM_PROG;
+    var nodes = pool.map(function(r) {
+      var x0 = Number(r.lift_21d_ago != null ? r.lift_21d_ago : r.lift || 0), y0 = 0;
+      var x1 = Number(r.lift || 0), y1 = Number(r.delta_lift || 0);
+      var hx = (p != null) ? (x0 + (x1 - x0) * p) : x1;
+      var hy = (p != null) ? (y0 + (y1 - y0) * p) : y1;
+      var px0 = rx(x0), py0 = ry(y0), px = rx(hx), py = ry(hy);
+      return { r: r, x0: x0, y0: y0, hx: hx, hy: hy, px0: px0, py0: py0, px: px, py: py, lx: px + 9, ly: py + 3 };
+    });
+    for (var it = 0; it < 20; it++) {
+      for (var a = 0; a < nodes.length; a++) {
+        for (var b = a + 1; b < nodes.length; b++) {
+          if (Math.abs(nodes[a].lx - nodes[b].lx) < 70 && Math.abs(nodes[a].ly - nodes[b].ly) < 14) {
+            var push = (nodes[a].ly - nodes[b].ly) >= 0 ? 4.2 : -4.2;
+            nodes[a].ly += push; nodes[b].ly -= push;
+          }
+        }
+        nodes[a].lx = Math.max(pad + 4, Math.min(w - pad - 76, nodes[a].lx));
+        nodes[a].ly = Math.max(pad + 14, Math.min(h - pad - 6, nodes[a].ly));
+      }
+    }
+    var defs = '<defs><clipPath id="iq-clip"><rect x="' + pad + '" y="' + pad + '" width="' + pw + '" height="' + ph + '"/></clipPath>'
+      + '<filter id="iq-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+      + '<marker id="iq-arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E5C158"/></marker></defs>';
+    var body = "";
+    nodes.sort(function(a, b) {
+      var sa = (a.r.industry === ACTIVE_IQUAD_SPOT) ? 1 : 0;
+      var sb = (b.r.industry === ACTIVE_IQUAD_SPOT) ? 1 : 0;
+      return sa - sb;
+    });
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i], r = nd.r;
+      var q = r.quadrant;
+      var col = (q === "LEADER") ? "#10b981" : ((q === "EARLY_TURN" || q === "EARLY_TURN_WATCH") ? "#E5C158" : (q === "FALSE_STRENGTH" ? "#fb7185" : (q === "DEFENSIVE_ONLY" ? "#94a3b8" : "#64748b")));
+      var isLit = ACTIVE_IQUAD_SPOT && ACTIVE_IQUAD_SPOT === r.industry;
+      var dimmed = ACTIVE_IQUAD_SPOT && !isLit;
+      var zhLbl = INDUSTRY_ZH_MAP[r.industry] || r.industry;
+      if (zhLbl.length > 9) zhLbl = zhLbl.slice(0, 8) + "…";
+      body += '<g class="iquad-node cursor-pointer" data-ind="' + encodeURIComponent(r.industry) + '" opacity="' + (dimmed ? "0.14" : "1") + '"' + (isLit ? ' filter="url(#iq-glow)"' : '') + '>';
+      var showArrow = isLit || (p != null);
+      if (showArrow && Math.hypot(nd.px - nd.px0, nd.py - nd.py0) > 4) {
+        body += '<circle cx="' + nd.px0.toFixed(1) + '" cy="' + nd.py0.toFixed(1) + '" r="2.8" fill="' + col + '" opacity="0.55" />';
+        body += '<line x1="' + nd.px0.toFixed(1) + '" y1="' + nd.py0.toFixed(1) + '" x2="' + nd.px.toFixed(1) + '" y2="' + nd.py.toFixed(1) + '" stroke="' + (isLit ? "#E5C158" : col) + '" stroke-width="' + (isLit ? "2.4" : "1.4") + '" stroke-dasharray="' + (isLit ? "none" : "3,2") + '" opacity="0.85" marker-end="url(#iq-arr)" />';
+      }
+      body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="' + (isLit ? "6.2" : "4.5") + '" fill="' + col + '" stroke="' + (isLit ? "#ffffff" : "#070b0a") + '" stroke-width="' + (isLit ? "1.8" : "1.2") + '" />';
+      if (!dimmed || isLit) {
+        body += '<text x="' + nd.lx.toFixed(1) + '" y="' + nd.ly.toFixed(1) + '" fill="' + (isLit ? "#E5C158" : "#e2e8f0") + '" font-size="' + (isLit ? "12" : "10.5") + '" font-weight="bold">' + zhLbl + '</text>';
+      }
+      body += '</g>';
+    }
+    svgBox.innerHTML = '<svg id="iquad-svg-el" viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[460px] select-none">' + defs
+      + '<rect x="' + cx0 + '" y="' + pad + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(16,185,129,0.06)" />'
+      + '<rect x="' + pad + '" y="' + pad + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(229,193,88,0.06)" />'
+      + '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(244,63,94,0.06)" />'
+      + '<rect x="' + pad + '" y="' + cy0 + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(100,116,139,0.06)" />'
+      + '<line x1="' + pad + '" y1="' + cy0 + '" x2="' + (w - pad) + '" y2="' + cy0 + '" stroke="#475569" stroke-dasharray="4,4" />'
+      + '<line x1="' + cx0 + '" y1="' + pad + '" x2="' + cx0 + '" y2="' + (h - pad) + '" stroke="#475569" stroke-dasharray="4,4" />'
+      + '<text x="' + (w - pad - 6) + '" y="' + (pad + 14) + '" text-anchor="end" fill="#10b981" font-size="10" font-weight="bold">🟢 主線領漲（強股多＋繼續轉強）</text>'
+      + '<text x="' + (pad + 6) + '" y="' + (pad + 14) + '" text-anchor="start" fill="#E5C158" font-size="10" font-weight="bold">🌱 轉強中（開始有資金偷步入場）</text>'
+      + '<text x="' + (w - pad - 6) + '" y="' + (h - pad - 6) + '" text-anchor="end" fill="#fb7185" font-size="10" font-weight="bold">⚠️ 假強勢/退潮（高密度但轉弱）</text>'
+      + '<text x="' + (pad + 6) + '" y="' + (h - pad - 6) + '" text-anchor="start" fill="#94a3b8" font-size="10" font-weight="bold">🛡️ 純抗跌/偏弱</text>'
+      + '<text x="' + (w / 2) + '" y="' + (h - 9) + '" text-anchor="middle" fill="#64748b" font-size="10">行業動力四象圖 (X: 強股密度 Lift · Y: 近 21 日轉強/轉弱 ΔLift)</text>'
+      + '<g clip-path="url(#iq-clip)">' + body + '</g></svg>';
+    if (spotBar) {
+      var spotRow = ACTIVE_IQUAD_SPOT ? rows.find(function(x) { return x.industry === ACTIVE_IQUAD_SPOT; }) : null;
+      if (spotRow) {
+        var lPrev = Number(spotRow.lift_21d_ago != null ? spotRow.lift_21d_ago : spotRow.lift || 0);
+        var lNow = Number(spotRow.lift || 0);
+        var dLift = Number(spotRow.delta_lift || 0);
+        spotBar.innerHTML = '<div class="flex flex-wrap items-center gap-2"><span>💡 已著燈：<b class="text-[#E5C158]">' + indZhPlain(spotRow.industry) + '</b></span>'
+          + '<span class="text-xs font-mono-hud text-slate-200">強股密度 ' + lPrev.toFixed(2) + 'x → <b>' + lNow.toFixed(2) + 'x</b> (<span class="' + pctClass(dLift) + '">' + (dLift >= 0 ? "+" : "") + dLift.toFixed(2) + '</span>)</span></div>'
+          + '<button type="button" id="btn-iquad-clear" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-xs font-bold text-slate-200 hover:text-white">✕ 恢復全景</button>';
+        var cb = document.getElementById("btn-iquad-clear");
+        if (cb) cb.onclick = function() { ACTIVE_IQUAD_SPOT = null; renderIndustryQuadSvg(); };
+      } else {
+        spotBar.innerHTML = '<span>撳任何行業圓點或下方分類卡即可「著燈」睇 21 日移動軌跡（其他會變暗）＋展開子行業。</span>';
+      }
+    }
+    svgBox.querySelectorAll(".iquad-node").forEach(function(g) {
+      g.addEventListener("click", function(ev) {
+        ev.stopPropagation();
+        var indNm = decodeURIComponent(g.getAttribute("data-ind") || "");
+        ACTIVE_IQUAD_SPOT = (ACTIVE_IQUAD_SPOT === indNm) ? null : indNm;
+        renderIndustryQuadSvg();
+        if (ACTIVE_IQUAD_SPOT) openIndustrySubDrawer(ACTIVE_IQUAD_SPOT);
+      });
+    });
+    var svgEl = document.getElementById("iquad-svg-el");
+    if (svgEl) svgEl.addEventListener("click", function() { if (ACTIVE_IQUAD_SPOT) { ACTIVE_IQUAD_SPOT = null; renderIndustryQuadSvg(); } });
+  }
+
+  window.playIndustryQuadAnimation = function() {
+    if (IQUAD_ANIM_RAF) cancelAnimationFrame(IQUAD_ANIM_RAF);
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      IQUAD_ANIM_PROG = null; renderIndustryQuadSvg(); return;
+    }
+    var badge = document.getElementById("iquad-anim-badge");
+    var start = null, dur = 1900;
+    function step(ts) {
+      if (!start) start = ts;
+      var t = Math.min(1, (ts - start) / dur);
+      IQUAD_ANIM_PROG = 1 - Math.pow(1 - t, 3);
+      if (badge) badge.textContent = "🎬 21日輪動回放：" + Math.round(IQUAD_ANIM_PROG * 100) + "%";
+      renderIndustryQuadSvg();
+      if (t < 1) {
+        IQUAD_ANIM_RAF = requestAnimationFrame(step);
+      } else {
+        IQUAD_ANIM_PROG = null;
+        IQUAD_ANIM_RAF = null;
+        if (badge) badge.textContent = "✅ 已定格最新位置";
+        renderIndustryQuadSvg();
+      }
+    }
+    IQUAD_ANIM_RAF = requestAnimationFrame(step);
+  };
+
   if (ACTIVE_IVIEW === "quad") {
     var qs = im.quadrants || {};
     var qDefs = [
@@ -3402,7 +3667,19 @@ function renderIndustryAndThemes() {
       ["FALSE_STRENGTH", "⚠️ 假強勢 / 小心見頂（之前升得多但開始退潮）", "border-rose-700/50 text-rose-300"],
       ["DEFENSIVE_ONLY", "🛡️ 純抗跌（跌得少但冇升幅）", "border-slate-600/60 text-slate-300"],
     ];
-    box.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + qDefs.map(function(qd) {
+    box.innerHTML =
+      '<div id="ind-quad-panel" class="rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 mb-3 space-y-2">'
+      + '<div class="flex flex-wrap items-center justify-between gap-2">'
+      + '<div class="flex flex-wrap items-center gap-2">'
+      + '<button type="button" id="btn-iquad-play" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold font-mono-hud">▶ 播放 21 日輪動動畫</button>'
+      + '<span id="iquad-anim-badge" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[11px] font-mono-hud text-slate-300">定格：最新位置</span>'
+      + '</div>'
+      + '<label class="flex items-center gap-1.5 text-xs text-slate-300 font-semibold cursor-pointer"><input id="iquad-show-all" type="checkbox"' + (IQUAD_SHOW_ALL ? " checked" : "") + ' class="accent-amber-400" />顯示全部 44 個行業</label>'
+      + '</div>'
+      + '<div id="iquad-spotlight-bar" class="px-2.5 py-1.5 rounded bg-[#0d1613] border border-[#1d2c25] text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2"></div>'
+      + '<div id="iquad-svg-box" class="w-full overflow-x-auto"></div>'
+      + '</div>'
+      + '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + qDefs.map(function(qd) {
       var list = qs[qd[0]] || [];
       return '<div class="p-3 rounded-[3px] bg-[#0b1310] border ' + qd[2].split(" ")[0] + '">'
         + '<div class="text-xs sm:text-sm font-extrabold ' + qd[2].split(" ")[1] + ' mb-2">' + qd[1] + ' (' + list.length + ')</div>'
@@ -3410,6 +3687,11 @@ function renderIndustryAndThemes() {
           return '<button type="button" data-ind="' + encodeURIComponent(nm) + '" class="ind-drill-btn px-2.5 py-1 rounded bg-[#14201b] hover:bg-[#1e3129] text-xs font-bold text-slate-100">' + indZhPlain(nm) + '</button>';
         }).join("") : '<span class="text-xs text-slate-500">今日無符合行業</span>') + '</div></div>';
     }).join("") + '</div>';
+    var iqAll = document.getElementById("iquad-show-all");
+    if (iqAll) iqAll.addEventListener("change", function() { IQUAD_SHOW_ALL = !!iqAll.checked; renderIndustryQuadSvg(); });
+    var iqPlay = document.getElementById("btn-iquad-play");
+    if (iqPlay) iqPlay.addEventListener("click", function() { window.playIndustryQuadAnimation(); });
+    renderIndustryQuadSvg();
   } else if (ACTIVE_IVIEW === "dir") {
     function dirTbl(title, list, accent) {
       return '<div class="rounded-[3px] bg-[#080e0c] border border-[#22322b] p-3"><h4 class="text-sm font-extrabold ' + accent + ' mb-2">' + title + '</h4>'
@@ -3458,21 +3740,11 @@ function renderIndustryAndThemes() {
   box.querySelectorAll(".ind-drill-btn").forEach(function(el) {
     el.addEventListener("click", function() {
       var targetInd = decodeURIComponent(el.getAttribute("data-ind") || "");
-      var subs = (im.sub_industries || []).filter(function(s) { return s.industry === targetInd; });
-      drawer.classList.remove("hidden");
-      drawer.innerHTML = '<div class="flex items-center justify-between"><span class="text-sm font-extrabold text-[#E5C158]">📂 子行業細分：' + indZhPlain(targetInd) + '</span>'
-        + '<button type="button" id="close-sub-drawer" class="text-xs px-2 py-1 rounded bg-[#132019] text-slate-300 hover:text-white">✕ 關閉</button></div>'
-        + (subs.length ? '<table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5">子行業</th><th>強股密度</th><th class="pro-only">季Med</th><th>21日表現</th><th>衝刺</th><th>強股/總數</th></tr></thead><tbody>'
-          + subs.map(function(s) {
-            return '<tr class="border-b border-[#16221d]"><td class="py-1.5 font-sans text-slate-100">' + s.sub_industry + (s.small_sample ? ' <span class="text-[10px] text-amber-400">[細樣本]</span>' : '') + '</td>'
-              + '<td class="text-center font-bold text-white">' + s.lift_shrunk.toFixed(2) + 'x</td>'
-              + '<td class="pro-only text-center ' + pctClass(s.med63) + '">' + (s.med63 >= 0 ? "+" : "") + s.med63.toFixed(1) + '%</td>'
-              + '<td class="text-center ' + pctClass(s.med21) + '">' + (s.med21 >= 0 ? "+" : "") + s.med21.toFixed(1) + '%</td>'
-              + '<td class="text-center ' + pctClass(s.pace) + '">' + (s.pace >= 0 ? "+" : "") + s.pace.toFixed(1) + '%</td>'
-              + '<td class="text-center text-slate-300">' + s.mom_n + '/' + s.base + ' (' + s.penetration_pct.toFixed(1) + '%)</td></tr>';
-          }).join("") + '</tbody></table>' : '<p class="text-xs text-slate-400">此行業暫無足夠樣本嘅細分子行業。</p>');
-      var cb = document.getElementById("close-sub-drawer");
-      if (cb) cb.onclick = function() { drawer.classList.add("hidden"); };
+      if (ACTIVE_IVIEW === "quad") {
+        ACTIVE_IQUAD_SPOT = targetInd;
+        renderIndustryQuadSvg();
+      }
+      openIndustrySubDrawer(targetInd);
     });
   });
   renderVerdict30sCard();
@@ -3586,96 +3858,346 @@ function renderSectorViews() {
   bindCandleButtons();
 }
 
+function buildSmoothSvgPath(pts) {
+  if (!pts || pts.length < 2) return "";
+  if (pts.length === 2) return "M " + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1) + " L " + pts[1][0].toFixed(1) + " " + pts[1][1].toFixed(1);
+  var d = "M " + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+  var t = 0.22;
+  for (var i = 0; i < pts.length - 1; i++) {
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    var cp1x = p1[0] + (p2[0] - p0[0]) * t, cp1y = p1[1] + (p2[1] - p0[1]) * t;
+    var cp2x = p2[0] - (p3[0] - p1[0]) * t, cp2y = p2[1] - (p3[1] - p1[1]) * t;
+    d += " C " + cp1x.toFixed(1) + " " + cp1y.toFixed(1) + ", " + cp2x.toFixed(1) + " " + cp2y.toFixed(1) + ", " + p2[0].toFixed(1) + " " + p2[1].toFixed(1);
+  }
+  return d;
+}
+
+function playRrgAnimation() {
+  if (RRG_ANIM_RAF) cancelAnimationFrame(RRG_ANIM_RAF);
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    RRG_ANIM_PROG = null; renderRrgSvg(); return;
+  }
+  var badge = document.getElementById("rrg-anim-badge");
+  var start = null, dur = 2300;
+  function step(ts) {
+    if (!start) start = ts;
+    var raw = Math.min(1, (ts - start) / dur);
+    RRG_ANIM_PROG = 1 - Math.pow(1 - raw, 2.2);
+    if (badge) {
+      var sectors = CURRENT_REPORT.sectors || [];
+      var maxPts = 5;
+      for (var k = 0; k < sectors.length; k++) {
+        var tr0 = (ACTIVE_RRG_MODE === "JDK") ? sectors[k].jdk_trail : sectors[k].trail;
+        if (tr0 && tr0.length > maxPts) maxPts = tr0.length;
+      }
+      var curStep = Math.max(1, Math.min(maxPts, Math.round(RRG_ANIM_PROG * (maxPts - 1)) + 1));
+      badge.textContent = "🎬 走勢回放中：第 " + curStep + " / " + maxPts + " 點";
+    }
+    renderRrgSvg();
+    if (raw < 1) {
+      RRG_ANIM_RAF = requestAnimationFrame(step);
+    } else {
+      RRG_ANIM_PROG = null;
+      RRG_ANIM_RAF = null;
+      if (badge) badge.textContent = "✅ 已定格最新位置（撳代號著燈睇軌跡）";
+      renderRrgSvg();
+    }
+  }
+  RRG_ANIM_RAF = requestAnimationFrame(step);
+}
+
 function renderRrgSvg() {
-  var coreOnly = document.getElementById("rrg-core11-only").checked;
+  var coreEl = document.getElementById("rrg-core11-only");
+  var coreOnly = coreEl ? coreEl.checked : true;
+  var allTailsEl = document.getElementById("rrg-all-tails");
+  var allTails = allTailsEl ? allTailsEl.checked : false;
   var all = (CURRENT_REPORT.sectors || []).filter(function(s) { return !coreOnly || s.core11 !== false; });
   var useJdk = (ACTIVE_RRG_MODE === "JDK") && all.some(function(s) { return s.jdk_trail && s.jdk_trail.length > 1; });
   var center = useJdk ? 100 : 0;
   function getX(s) { return useJdk ? Number(s.rs_ratio || 100) : Number(s.rel60 || 0); }
   function getY(s) { return useJdk ? Number(s.rs_momentum || 100) : Number(s.rel20 || 0); }
-  function getTrail(s) { return useJdk ? (s.jdk_trail || []) : (s.trail || []); }
+  function getTrail(s) {
+    var t = useJdk ? (s.jdk_trail || []) : (s.trail || []);
+    return (t && t.length) ? t : [[getX(s), getY(s)]];
+  }
 
-  var maxR = useJdk ? 3.5 : 10;
-  for (var i = 0; i < all.length; i++) maxR = Math.max(maxR, Math.abs(getX(all[i]) - center) + (useJdk ? 0.8 : 2.5), Math.abs(getY(all[i]) - center) + (useJdk ? 0.8 : 2.5));
-  var xMin = center - maxR, xMax = center + maxR, yMin = center - maxR, yMax = center + maxR;
-  var qPad = useJdk ? 0.3 : 1;
-  if (ACTIVE_RRG_QUAD === "LEAD") { xMin = center - qPad; xMax = center + maxR; yMin = center - qPad; yMax = center + maxR; }
-  else if (ACTIVE_RRG_QUAD === "IMP") { xMin = center - maxR; xMax = center + qPad; yMin = center - qPad; yMax = center + maxR; }
-  else if (ACTIVE_RRG_QUAD === "WEAK") { xMin = center - qPad; xMax = center + maxR; yMin = center - maxR; yMax = center + qPad; }
-  else if (ACTIVE_RRG_QUAD === "LAG") { xMin = center - maxR; xMax = center + qPad; yMin = center - maxR; yMax = center + qPad; }
+  var maxRx = useJdk ? 2.5 : 8.0, maxRy = useJdk ? 2.5 : 8.0;
+  for (var i = 0; i < all.length; i++) {
+    var trPts = getTrail(all[i]).concat([[getX(all[i]), getY(all[i])]]);
+    for (var j = 0; j < trPts.length; j++) {
+      maxRx = Math.max(maxRx, Math.abs(Number(trPts[j][0]) - center));
+      maxRy = Math.max(maxRy, Math.abs(Number(trPts[j][1]) - center));
+    }
+  }
+  maxRx *= 1.12; maxRy *= 1.14;
+  var xMin = center - maxRx, xMax = center + maxRx, yMin = center - maxRy, yMax = center + maxRy;
+  var qPadX = maxRx * 0.1, qPadY = maxRy * 0.1;
+  if (ACTIVE_RRG_QUAD === "LEAD") { xMin = center - qPadX; xMax = center + maxRx; yMin = center - qPadY; yMax = center + maxRy; }
+  else if (ACTIVE_RRG_QUAD === "IMP") { xMin = center - maxRx; xMax = center + qPadX; yMin = center - qPadY; yMax = center + maxRy; }
+  else if (ACTIVE_RRG_QUAD === "WEAK") { xMin = center - qPadX; xMax = center + maxRx; yMin = center - maxRy; yMax = center + qPadY; }
+  else if (ACTIVE_RRG_QUAD === "LAG") { xMin = center - maxRx; xMax = center + qPadX; yMin = center - maxRy; yMax = center + qPadY; }
 
-  var w = 700, h = 360, pad = 40, pw = w - pad * 2, ph = h - pad * 2;
-  function rx(v) { return pad + ((v - xMin) / (xMax - xMin)) * pw; }
-  function ry(v) { return pad + ph - ((v - yMin) / (yMax - yMin)) * ph; }
-  var items = all.filter(function(s) { var xv = getX(s), yv = getY(s); return xv >= xMin - 0.5 && xv <= xMax + 0.5 && yv >= yMin - 0.5 && yv <= yMax + 0.5; });
-  var nodes = items.map(function(s) { var px = rx(getX(s)), py = ry(getY(s)); return { s: s, px: px, py: py, lx: px + 11, ly: py + 3 }; });
-  for (var iter = 0; iter < 18; iter++) {
+  var w = 700, h = 380, pad = 38, pw = w - pad * 2, ph = h - pad * 2;
+  function rx(v) { return pad + ((v - xMin) / Math.max(0.01, xMax - xMin)) * pw; }
+  function ry(v) { return pad + ph - ((v - yMin) / Math.max(0.01, yMax - yMin)) * ph; }
+
+  function sampleTrail(rawTr) {
+    if (RRG_ANIM_PROG == null || rawTr.length < 2) {
+      return { pts: rawTr, head: rawTr[rawTr.length - 1] };
+    }
+    var u = RRG_ANIM_PROG * (rawTr.length - 1);
+    var i0 = Math.floor(u), i1 = Math.min(rawTr.length - 1, i0 + 1), frac = u - i0;
+    var hx = rawTr[i0][0] + (rawTr[i1][0] - rawTr[i0][0]) * frac;
+    var hy = rawTr[i0][1] + (rawTr[i1][1] - rawTr[i0][1]) * frac;
+    var out = rawTr.slice(0, i0 + 1);
+    if (frac > 0.02 || i0 === 0) out.push([hx, hy]);
+    return { pts: out, head: [hx, hy] };
+  }
+
+  var items = all.filter(function(s) {
+    var xv = getX(s), yv = getY(s);
+    return (ACTIVE_RRG_QUAD === "ALL") || (xv >= xMin && xv <= xMax && yv >= yMin && yv <= yMax);
+  });
+  var nodes = items.map(function(s) {
+    var sm = sampleTrail(getTrail(s));
+    var px = rx(sm.head[0]), py = ry(sm.head[1]);
+    return { s: s, pts: sm.pts, hx: sm.head[0], hy: sm.head[1], px: px, py: py, lx: px + 11, ly: py + 4 };
+  });
+  for (var iter = 0; iter < 22; iter++) {
     for (var a = 0; a < nodes.length; a++) {
       for (var b = a + 1; b < nodes.length; b++) {
-        if (Math.abs(nodes[a].lx - nodes[b].lx) < 42 && Math.abs(nodes[a].ly - nodes[b].ly) < 15) {
+        if (Math.abs(nodes[a].lx - nodes[b].lx) < 44 && Math.abs(nodes[a].ly - nodes[b].ly) < 15) {
           var push = (nodes[a].ly - nodes[b].ly) >= 0 ? 4.5 : -4.5;
           nodes[a].ly += push; nodes[b].ly -= push;
         }
       }
-      nodes[a].lx = Math.max(pad + 4, Math.min(w - pad - 42, nodes[a].lx));
-      nodes[a].ly = Math.max(pad + 12, Math.min(h - pad - 4, nodes[a].ly));
+      nodes[a].lx = Math.max(pad + 4, Math.min(w - pad - 44, nodes[a].lx));
+      nodes[a].ly = Math.max(pad + 14, Math.min(h - pad - 6, nodes[a].ly));
     }
   }
+  nodes.sort(function(a, b) {
+    var sa = (a.s.ticker === ACTIVE_RRG_SPOT) ? 1 : 0;
+    var sb = (b.s.ticker === ACTIVE_RRG_SPOT) ? 1 : 0;
+    return sa - sb;
+  });
+
   var cx0 = Math.max(pad, Math.min(w - pad, rx(center))), cy0 = Math.max(pad, Math.min(h - pad, ry(center)));
-  var defs = '<defs><marker id="arr-g" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker><marker id="arr-b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker><marker id="arr-r" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e"/></marker></defs>';
+  var defs = '<defs>'
+    + '<clipPath id="rrg-plot-clip"><rect x="' + pad + '" y="' + pad + '" width="' + pw + '" height="' + ph + '" rx="2"/></clipPath>'
+    + '<filter id="rrg-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    + '<marker id="arr-g" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>'
+    + '<marker id="arr-b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker>'
+    + '<marker id="arr-a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>'
+    + '<marker id="arr-r" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e"/></marker>'
+    + '</defs>';
   var body = "";
   for (var i = 0; i < nodes.length; i++) {
     var nd = nodes[i], s = nd.s;
-    var xv = getX(s), yv = getY(s);
+    var xv = nd.hx, yv = nd.hy;
     var isLead = xv >= center && yv >= center, isImp = xv < center && yv >= center, isWeak = xv >= center && yv < center;
     var col = isLead ? "#10b981" : (isImp ? "#38bdf8" : (isWeak ? "#f59e0b" : "#f43f5e"));
     var mId = isLead ? "arr-g" : (isImp ? "arr-b" : (isWeak ? "arr-a" : "arr-r"));
-    var dimmed = ACTIVE_RRG_SPOT && ACTIVE_RRG_SPOT !== s.ticker;
-    var tr = getTrail(s);
-    body += '<g class="rrg-node cursor-pointer" data-sym="' + s.ticker + '" opacity="' + (dimmed ? "0.18" : "1") + '">';
-    if (tr && tr.length > 1) {
-      for (var t = 0; t < tr.length - 1; t++) {
-        var x1 = rx(tr[t][0]), y1 = ry(tr[t][1]), x2 = rx(tr[t + 1][0]), y2 = ry(tr[t + 1][1]);
-        var isLast = (t === tr.length - 2);
-        body += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (isLast ? "2.4" : "1.5") + '" opacity="' + (0.25 + (t + 1) / tr.length * 0.75).toFixed(2) + '"' + (isLast ? ' marker-end="url(#' + mId + ')"' : '') + ' />';
+    var isLit = ACTIVE_RRG_SPOT && ACTIVE_RRG_SPOT === s.ticker;
+    var dimmed = ACTIVE_RRG_SPOT && !isLit;
+    var rawPts = nd.pts;
+    var showPts = [];
+    if (isLit || allTails || RRG_ANIM_PROG != null) {
+      showPts = (RRG_ANIM_PROG != null && !isLit && !allTails && rawPts.length > 3) ? rawPts.slice(-3) : rawPts;
+    } else if (!dimmed && rawPts.length >= 2) {
+      showPts = rawPts.slice(-2);
+    }
+    var pixPts = showPts.map(function(pt) { return [rx(pt[0]), ry(pt[1])]; });
+    body += '<g class="rrg-node cursor-pointer" data-sym="' + s.ticker + '" opacity="' + (dimmed ? "0.13" : "1") + '"' + (isLit ? ' filter="url(#rrg-glow)"' : '') + '>';
+    if (pixPts.length >= 2) {
+      var pathD = buildSmoothSvgPath(pixPts);
+      body += '<path d="' + pathD + '" fill="none" stroke="' + col + '" stroke-width="' + (isLit ? "3.2" : (RRG_ANIM_PROG != null ? "2.1" : "1.8")) + '" stroke-linecap="round" opacity="' + (isLit ? "0.95" : "0.72") + '" marker-end="url(#' + mId + ')" />';
+      if (isLit || allTails) {
+        for (var t = 0; t < pixPts.length - 1; t++) {
+          body += '<circle cx="' + pixPts[t][0].toFixed(1) + '" cy="' + pixPts[t][1].toFixed(1) + '" r="' + (isLit ? "2.8" : "2.0") + '" fill="' + col + '" opacity="' + (0.35 + (t + 1) / pixPts.length * 0.55).toFixed(2) + '" />';
+        }
+        if (isLit && pixPts.length >= 2) {
+          body += '<text x="' + pixPts[0][0].toFixed(1) + '" y="' + (pixPts[0][1] - 5).toFixed(1) + '" text-anchor="middle" fill="' + col + '" font-size="9" font-weight="bold">起點</text>';
+        }
       }
     }
-    if (Math.hypot(nd.lx - nd.px, nd.ly - nd.py) > 16) body += '<line x1="' + nd.px.toFixed(1) + '" y1="' + nd.py.toFixed(1) + '" x2="' + (nd.lx - 2).toFixed(1) + '" y2="' + (nd.ly - 3).toFixed(1) + '" stroke="#475569" stroke-width="0.7" stroke-dasharray="2,2" />';
-    body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="4.5" fill="' + col + '" stroke="#070b0a" stroke-width="1.4" />';
-    body += '<text x="' + nd.lx.toFixed(1) + '" y="' + nd.ly.toFixed(1) + '" fill="#f1f5f9" font-size="11" font-weight="bold">' + s.ticker + '</text></g>';
+    if (!dimmed && Math.hypot(nd.lx - nd.px, nd.ly - nd.py) > 16) {
+      body += '<line x1="' + nd.px.toFixed(1) + '" y1="' + nd.py.toFixed(1) + '" x2="' + (nd.lx - 2).toFixed(1) + '" y2="' + (nd.ly - 3).toFixed(1) + '" stroke="#475569" stroke-width="0.7" stroke-dasharray="2,2" />';
+    }
+    body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="' + (isLit ? "6.2" : "4.5") + '" fill="' + col + '" stroke="' + (isLit ? "#ffffff" : "#070b0a") + '" stroke-width="' + (isLit ? "1.8" : "1.4") + '" />';
+    body += '<text x="' + nd.lx.toFixed(1) + '" y="' + nd.ly.toFixed(1) + '" fill="' + (isLit ? "#E5C158" : "#f1f5f9") + '" font-size="' + (isLit ? "12.5" : "11") + '" font-weight="bold">' + s.ticker + '</text></g>';
   }
-  var axisLbl = useJdk ? "JdK 週線 RRG (X: RS-Ratio · Y: RS-Momentum · 每點=1週)" : "REL60 × REL20 (含派息復權 · 每點=1日)";
-  document.getElementById("rrg-chart-box").innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[480px]">' + defs
+  var axisLbl = useJdk ? "JdK 週線輪動 (X: 相對強度 RS-Ratio · Y: 動能 RS-Momentum · 順時針旋轉)" : "REL60 × REL20 (含派息復權)";
+  document.getElementById("rrg-chart-box").innerHTML = '<svg id="rrg-svg-el" viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[460px] select-none">' + defs
     + '<rect x="' + cx0 + '" y="' + pad + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(16,185,129,0.06)" />'
     + '<rect x="' + pad + '" y="' + pad + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(56,189,248,0.06)" />'
     + '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(245,158,11,0.06)" />'
     + '<rect x="' + pad + '" y="' + cy0 + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(244,63,94,0.06)" />'
     + '<line x1="' + pad + '" y1="' + cy0 + '" x2="' + (w - pad) + '" y2="' + cy0 + '" stroke="#475569" stroke-dasharray="4,4" />'
     + '<line x1="' + cx0 + '" y1="' + pad + '" x2="' + cx0 + '" y2="' + (h - pad) + '" stroke="#475569" stroke-dasharray="4,4" />'
-    + '<text x="' + (w - pad - 6) + '" y="' + (pad + 14) + '" text-anchor="end" fill="#10b981" font-size="10" font-weight="bold">LEADING 領漲</text>'
-    + '<text x="' + (pad + 6) + '" y="' + (pad + 14) + '" text-anchor="start" fill="#38bdf8" font-size="10" font-weight="bold">IMPROVING 改善</text>'
-    + '<text x="' + (w - pad - 6) + '" y="' + (h - pad - 6) + '" text-anchor="end" fill="#f59e0b" font-size="10" font-weight="bold">WEAKENING 轉弱</text>'
-    + '<text x="' + (pad + 6) + '" y="' + (h - pad - 6) + '" text-anchor="start" fill="#f43f5e" font-size="10" font-weight="bold">LAGGING 落後</text>'
+    + '<text x="' + (w - pad - 6) + '" y="' + (pad + 14) + '" text-anchor="end" fill="#10b981" font-size="10" font-weight="bold">🟢 LEADING 領漲</text>'
+    + '<text x="' + (pad + 6) + '" y="' + (pad + 14) + '" text-anchor="start" fill="#38bdf8" font-size="10" font-weight="bold">🔵 IMPROVING 轉強中</text>'
+    + '<text x="' + (w - pad - 6) + '" y="' + (h - pad - 6) + '" text-anchor="end" fill="#f59e0b" font-size="10" font-weight="bold">🟡 WEAKENING 轉弱中</text>'
+    + '<text x="' + (pad + 6) + '" y="' + (h - pad - 6) + '" text-anchor="start" fill="#f43f5e" font-size="10" font-weight="bold">🔴 LAGGING 落後</text>'
     + '<text x="' + (w / 2) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#64748b" font-size="10">' + axisLbl + '</text>'
-    + body + '</svg>';
+    + '<g clip-path="url(#rrg-plot-clip)">' + body + '</g></svg>';
+
+  var spotBar = document.getElementById("rrg-spotlight-bar");
+  if (spotBar) {
+    var spotSec = ACTIVE_RRG_SPOT ? all.find(function(x) { return x.ticker === ACTIVE_RRG_SPOT; }) : null;
+    if (spotSec) {
+      var sx = getX(spotSec), sy = getY(spotSec);
+      var qLabel = (sx >= center && sy >= center) ? "🟢 領漲" : ((sx < center && sy >= center) ? "🔵 轉強中" : ((sx >= center && sy < center) ? "🟡 轉弱中" : "🔴 落後"));
+      spotBar.innerHTML =
+        '<div class="flex flex-wrap items-center gap-2">'
+        + '<span>💡 已著燈：<b class="text-[#E5C158] text-sm font-mono-hud">' + spotSec.ticker + '</b> <span class="text-white font-bold">' + (spotSec.name || "") + '</span></span>'
+        + '<span class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] font-bold">' + qLabel + '</span>'
+        + '<span class="font-mono-hud text-slate-300">REL20 <b class="' + pctClass(spotSec.rel20) + '">' + fmtPct(spotSec.rel20) + '</b> · REL5 <b class="' + pctClass(spotSec.rel5) + '">' + fmtPct(spotSec.rel5) + '</b></span>'
+        + '</div>'
+        + '<div class="flex flex-wrap items-center gap-1.5">'
+        + '<button type="button" id="btn-rrg-open-k" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold">📈 睇 ' + spotSec.ticker + ' K線圖</button>'
+        + '<button type="button" id="btn-rrg-clear-spot" class="px-2 py-1 rounded-[3px] bg-[#132019] border border-[#243B2E] text-xs font-bold text-slate-200 hover:text-white">✕ 恢復全景</button>'
+        + '</div>';
+      var openK = document.getElementById("btn-rrg-open-k");
+      if (openK) openK.onclick = function() { renderCandlestick(spotSec.ticker); openMobileChartSheet(spotSec.ticker); };
+      var clrS = document.getElementById("btn-rrg-clear-spot");
+      if (clrS) clrS.onclick = function() { ACTIVE_RRG_SPOT = null; RRG_SPOT_LOCKED = false; renderRrgSvg(); };
+    } else {
+      spotBar.innerHTML = '<span>撳住圖中點或下面任何板塊即刻著燈睇走勢，其他會變暗；剔「顯示全部長尾」可睇晒全部軌跡。</span>';
+    }
+  }
+
+  var pillsBox = document.getElementById("rrg-sym-pills");
+  if (pillsBox) {
+    pillsBox.innerHTML = items.map(function(s) {
+      var xv = getX(s), yv = getY(s);
+      var qDot = (xv >= center && yv >= center) ? "🟢" : ((xv < center && yv >= center) ? "🔵" : ((xv >= center && yv < center) ? "🟡" : "🔴"));
+      var activeCls = (ACTIVE_RRG_SPOT === s.ticker)
+        ? "border-[#E5C158] bg-[#C9A24D]/25 text-[#E5C158] ring-1 ring-[#E5C158]"
+        : "border-[#243B2E] bg-[#111b16] text-slate-200 hover:border-[#C9A24D]/60";
+      return '<button type="button" data-rrgsym="' + s.ticker + '" class="rrg-pill-btn px-2.5 py-1 rounded-[3px] border text-xs font-bold font-mono-hud transition ' + activeCls + '">' + qDot + ' ' + s.ticker + ' <span class="font-sans font-normal text-slate-400">' + (s.name || "") + '</span></button>';
+    }).join("");
+    pillsBox.querySelectorAll(".rrg-pill-btn").forEach(function(pb) {
+      pb.addEventListener("click", function() {
+        var sym = pb.getAttribute("data-rrgsym");
+        if (ACTIVE_RRG_SPOT === sym && RRG_SPOT_LOCKED) {
+          ACTIVE_RRG_SPOT = null; RRG_SPOT_LOCKED = false;
+        } else {
+          ACTIVE_RRG_SPOT = sym; RRG_SPOT_LOCKED = true;
+        }
+        renderRrgSvg();
+      });
+    });
+  }
+
+  var canHover = window.matchMedia && window.matchMedia("(hover: hover)").matches;
   document.querySelectorAll(".rrg-node").forEach(function(g) {
-    g.addEventListener("mouseenter", function() { var sym = g.getAttribute("data-sym"); if (ACTIVE_RRG_SPOT !== sym) { ACTIVE_RRG_SPOT = sym; renderRrgSvg(); } });
-    g.addEventListener("click", function() { var sym = g.getAttribute("data-sym"); renderCandlestick(sym); openMobileChartSheet(sym); });
+    if (canHover) {
+      g.addEventListener("mouseenter", function() {
+        if (RRG_SPOT_LOCKED) return;
+        var sym = g.getAttribute("data-sym");
+        if (ACTIVE_RRG_SPOT !== sym) { ACTIVE_RRG_SPOT = sym; renderRrgSvg(); }
+      });
+    }
+    g.addEventListener("click", function(ev) {
+      ev.stopPropagation();
+      var sym = g.getAttribute("data-sym");
+      if (ACTIVE_RRG_SPOT === sym && RRG_SPOT_LOCKED) {
+        ACTIVE_RRG_SPOT = null; RRG_SPOT_LOCKED = false;
+      } else {
+        ACTIVE_RRG_SPOT = sym; RRG_SPOT_LOCKED = true;
+      }
+      renderRrgSvg();
+    });
   });
+  var svgEl = document.getElementById("rrg-svg-el");
+  if (svgEl) {
+    svgEl.addEventListener("click", function() {
+      if (ACTIVE_RRG_SPOT || RRG_SPOT_LOCKED) { ACTIVE_RRG_SPOT = null; RRG_SPOT_LOCKED = false; renderRrgSvg(); }
+    });
+    if (canHover) {
+      svgEl.addEventListener("mouseleave", function() {
+        if (!RRG_SPOT_LOCKED && ACTIVE_RRG_SPOT) { ACTIVE_RRG_SPOT = null; renderRrgSvg(); }
+      });
+    }
+  }
+}
+
+function getMergedWatchlistPool() {
+  var base = (CURRENT_REPORT.watchlist || []).map(function(x) { return Object.assign({}, x); });
+  var bySym = {};
+  base.forEach(function(x) { bySym[String(x.ticker || "").toUpperCase()] = x; });
+  var scrArr = (SCREENER_DATA && (SCREENER_DATA.candidates || SCREENER_DATA.Candidates)) || [];
+  scrArr.forEach(function(c) {
+    var tk = String(c.Ticker || "").toUpperCase();
+    if (!tk) return;
+    var isSA = (c.Tier === "S" || c.Tier === "A");
+    if (bySym[tk]) {
+      bySym[tk].qm_tier = c.Tier || "";
+      bySym[tk].setup = c.Setup || "";
+      if (c.Industry_Quadrant) bySym[tk].ind_quad = c.Industry_Quadrant;
+      return;
+    }
+    if (!isSA) return;
+    var secZhStr = indZhPlain(c.Industry || c.Theme || c.Sector || "動能領漲");
+    var qmRow = {
+      ticker: tk,
+      bucket: "QM_SA",
+      qm_tier: c.Tier || "A",
+      setup: c.Setup || "",
+      group: "LEADER",
+      is_new: Number(c.Days_Since_Breakout || 99) <= 2 || Number(c.EP_Days_Ago || 99) <= 2,
+      sector: secZhStr,
+      etf: "SPY",
+      sec_strong: (c.Industry_Quadrant === "LEADER" || c.Industry_Quadrant === "EARLY_TURN" || c.Industry_Quadrant === "EARLY_TURN_WATCH"),
+      alpha20: Number(c.RS_vs_SPY_1M != null ? c.RS_vs_SPY_1M : (c.Ret_1M || 0)),
+      close: Number(c.Price || 0),
+      chg1d: Number(c.Day_Ret_Pct || 0),
+      chg20d: Number(c.Ret_1M || 0),
+      vol_ratio: Number(c.RelVol || 1),
+      dollar_vol_m: Number(c.DollarVol_M || 0),
+      tightness: Number(c.VCP_Ratio || 1),
+      dist_high20: Number(c.Dist_to_Pivot || 0),
+      rsi14: 60,
+      atr14: Number(c.ATR20 || 2),
+      atr_pct: Number(c.ADR_PCT || 0),
+      stop: Number(c.Swing_Low_5D || c.Hard_Stop_Price || (Number(c.Price || 0) * 0.94)).toFixed(2),
+      news: c.Catalyst_News || c.Chart_Description || ("QM Tier " + (c.Tier || "A") + " " + (c.Setup || "") + " · RS " + (c.RSRating || "--")),
+    };
+    bySym[tk] = qmRow;
+    base.push(qmRow);
+  });
+  return base;
 }
 
 function getFilteredWatchlist() {
   var q = (document.getElementById("wl-search").value || "").trim().toUpperCase();
   var strongOnly = document.getElementById("wl-strong-sec").checked;
-  return (CURRENT_REPORT.watchlist || []).filter(function(x) {
-    return (ACTIVE_BUCKET === "ALL" || x.bucket === ACTIVE_BUCKET) && (!strongOnly || x.sec_strong) && (!q || x.ticker.indexOf(q) !== -1 || (x.sector || "").toUpperCase().indexOf(q) !== -1);
+  var pins = loadPinnedTickers();
+  var list = getMergedWatchlistPool().filter(function(x) {
+    var tk = String(x.ticker || "").toUpperCase();
+    var isPinned = pins.indexOf(tk) !== -1;
+    var bucketOk = true;
+    if (ACTIVE_BUCKET === "PINNED") bucketOk = isPinned;
+    else if (ACTIVE_BUCKET === "QM_SA") bucketOk = (x.bucket === "QM_SA" || x.qm_tier === "S" || x.qm_tier === "A");
+    else if (ACTIVE_BUCKET !== "ALL") bucketOk = (x.bucket === ACTIVE_BUCKET);
+    return bucketOk && (!strongOnly || x.sec_strong) && (!q || tk.indexOf(q) !== -1 || (x.sector || "").toUpperCase().indexOf(q) !== -1 || (x.setup || "").toUpperCase().indexOf(q) !== -1);
   });
+  list.sort(function(a, b) {
+    var pa = pins.indexOf(String(a.ticker || "").toUpperCase()) !== -1 ? 1 : 0;
+    var pb = pins.indexOf(String(b.ticker || "").toUpperCase()) !== -1 ? 1 : 0;
+    if (pa !== pb) return pb - pa;
+    var tierRank = { S: 2, A: 1 };
+    var ta = tierRank[a.qm_tier] || 0, tb = tierRank[b.qm_tier] || 0;
+    if (ta !== tb && (a.bucket === "QM_SA" || b.bucket === "QM_SA")) return tb - ta;
+    return 0;
+  });
+  return list;
 }
 
 function hydrateScreenerMiniCandles(items) {
   if (!items || !items.length) return;
   var minis = (SCREENER_DATA && SCREENER_DATA.mini_candles) ? SCREENER_DATA.mini_candles : (SUMMARY.mini_candles || {});
-  for (var i = 0; i < Math.min(items.length, 24); i++) {
+  for (var i = 0; i < Math.min(items.length, 36); i++) {
     var tk = String(items[i].Ticker || items[i].ticker || "").toUpperCase();
     if (!tk || minis[tk] || CANDLE_CACHE[tk]) continue;
     (function(sym) {
@@ -3692,9 +4214,11 @@ function hydrateScreenerMiniCandles(items) {
             if (idx >= bars.length - 48) rows.push([bars[idx].open, bars[idx].high, bars[idx].low, bars[idx].close, +e10.toFixed(2), +e20.toFixed(2)]);
           }
           minis[sym] = rows;
-          var holder = document.getElementById("scr-mini-" + sym);
           var rowObj = items.find(function(x) { return String(x.Ticker || x.ticker || "").toUpperCase() === sym; }) || {};
+          var holder = document.getElementById("scr-mini-" + sym);
           if (holder) holder.innerHTML = buildMiniCandleSvg(rows, Number(rowObj.Pivot_Price || 0), Number(rowObj.Swing_Low_5D || 0));
+          var wlHolder = document.getElementById("wl-mini-" + sym);
+          if (wlHolder) wlHolder.innerHTML = buildMiniCandleSvg(rows, 0, 0);
         }).catch(function() {});
     })(tk);
   }
@@ -3702,20 +4226,45 @@ function hydrateScreenerMiniCandles(items) {
 
 function renderWatchlist() {
   var items = getFilteredWatchlist();
+  var q = (document.getElementById("wl-search").value || "").trim();
+  var pins = loadPinnedTickers();
   document.getElementById("wl-count-badge").textContent = items.length + " 隻";
-  document.getElementById("watchlist-grid").innerHTML = items.map(function(w) {
-    var bTxt = w.bucket === "EP" ? "EP" : (w.bucket === "RS_LEADER" ? "TOP RS" : "CORE");
-    return '<div class="p-3 rounded-[3px] border border-[#22322b] bg-[#0b1310] flex flex-col justify-between gap-2">'
-      + '<div class="flex items-start justify-between"><div><div class="flex items-center gap-1.5"><span class="text-base font-extrabold text-white">' + w.ticker + '</span><span class="text-xs font-bold text-slate-300">$' + Number(w.close).toFixed(2) + '</span>' + (w.is_new ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 text-[10px] font-extrabold">NEW 新入</span>' : '') + '</div><p class="text-[11px] text-amber-300/90">' + (w.sector || "") + ' vs ' + (w.etf || "SPY") + ' (' + fmtPct(w.alpha20) + ')</p></div>'
-      + '<span class="px-1.5 py-0.5 rounded bg-[#15221d] text-[10px] font-bold text-amber-300">' + bTxt + '</span></div>'
-      + '<button type="button" data-sym="' + w.ticker + '" class="compact-hide view-candle-btn block w-full">' + buildMiniCandleSvg((SUMMARY.mini_candles || {})[w.ticker], 0, 0) + '</button>'
-      + '<div class="flex flex-wrap gap-2 text-[11px] font-semibold"><span class="' + pctClass(w.chg1d) + '">1D ' + fmtPct(w.chg1d) + '</span><span class="' + pctClass(w.chg20d) + '">20D ' + fmtPct(w.chg20d) + '</span><span class="text-slate-300">額 $' + Number(w.dollar_vol_m || 0).toFixed(0) + 'M</span></div>'
-      + '<p class="compact-hide text-[11px] text-slate-300 bg-[#080e0c] p-2 rounded-lg border border-[#1a2822]">[NEWS] ' + (w.news || "") + '</p>'
+  var limitMode = (ACTIVE_BUCKET === "ALL" && !q && items.length > 12);
+  var visibleItems = (limitMode && !WL_SHOW_ALL) ? items.slice(0, 12) : items;
+  var moreWrap = document.getElementById("wl-more-wrap");
+  var moreBtn = document.getElementById("btn-wl-show-more");
+  if (moreWrap && moreBtn) {
+    moreWrap.classList.toggle("hidden", !limitMode);
+    if (limitMode) {
+      moreBtn.textContent = WL_SHOW_ALL ? "▲ 收起（只顯示前 12 隻）" : ("▼ 展開全部 " + items.length + " 隻強股");
+    }
+  }
+  var minisSum = SUMMARY.mini_candles || {};
+  var minisScr = (SCREENER_DATA && SCREENER_DATA.mini_candles) || {};
+  document.getElementById("watchlist-grid").innerHTML = visibleItems.map(function(w) {
+    var bTxt = w.bucket === "EP" ? "💥 EP" : (w.bucket === "RS_LEADER" ? "🚀 TOP RS" : (w.bucket === "QM_SA" ? ("🎯 QM " + (w.qm_tier || "A")) : "🏛️ CORE"));
+    var isPin = pins.indexOf(String(w.ticker || "").toUpperCase()) !== -1;
+    var miniRows = minisSum[w.ticker] || minisScr[w.ticker];
+    var cardBorder = isPin ? "border-[#C9A24D]/80 bg-[#101c16]" : "border-[#22322b] bg-[#0b1310]";
+    return '<div class="p-3 rounded-[3px] border ' + cardBorder + ' flex flex-col justify-between gap-2">'
+      + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5"><span class="text-base font-extrabold text-white font-mono-hud">' + w.ticker + '</span><span class="text-xs font-bold text-slate-300 font-mono-hud">$' + Number(w.close).toFixed(2) + '</span>' + (w.is_new ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 text-[10px] font-extrabold">NEW</span>' : '') + (w.qm_tier && w.bucket !== "QM_SA" ? ('<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">QM ' + w.qm_tier + '</span>') : '') + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + (w.sector || "") + ' · REL20 ' + fmtPct(w.alpha20) + '</p></div>'
+      + '<div class="flex items-center gap-1 shrink-0"><button type="button" data-pin="' + w.ticker + '" class="pin-wl-btn px-1.5 py-0.5 rounded text-[11px] font-bold border ' + (isPin ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400 hover:text-white") + '" title="釘選置頂 / Stick">' + (isPin ? "📌 已釘" : "📌") + '</button><span class="px-1.5 py-0.5 rounded bg-[#15221d] text-[10px] font-bold text-amber-300">' + bTxt + '</span></div></div>'
+      + '<button type="button" id="wl-mini-' + w.ticker + '" data-sym="' + w.ticker + '" class="compact-hide view-candle-btn block w-full">' + buildMiniCandleSvg(miniRows, 0, 0) + '</button>'
+      + '<div class="flex flex-wrap gap-2 text-[11px] font-semibold font-mono-hud"><span class="' + pctClass(w.chg1d) + '">1D ' + fmtPct(w.chg1d) + '</span><span class="' + pctClass(w.chg20d) + '">20D ' + fmtPct(w.chg20d) + '</span><span class="text-slate-300">額 $' + Number(w.dollar_vol_m || 0).toFixed(0) + 'M</span></div>'
+      + '<p class="compact-hide text-[11px] text-slate-300 bg-[#080e0c] p-2 rounded-lg border border-[#1a2822] line-clamp-2">' + (w.news || "") + '</p>'
       + '<div class="grid grid-cols-2 gap-1.5"><button type="button" data-sym="' + w.ticker + '" class="view-candle-btn py-1.5 rounded-lg bg-[#16241e] text-amber-300 text-xs font-bold">5Y 大圖</button>'
       + '<button type="button" data-ticker="' + w.ticker + '" data-entry="' + w.close + '" data-stop="' + w.stop + '" data-atr="' + (w.atr14 || 2) + '" class="send-calc-btn py-1.5 rounded-lg bg-amber-500/20 border border-[#243B2E] text-amber-200 text-xs font-semibold">帶入計算機</button></div></div>';
   }).join("") || '<p class="text-xs text-slate-500">無符合條件股票。</p>';
-  applyCardStagger("screener-cards-grid");
-  hydrateScreenerMiniCandles(items);
+  document.querySelectorAll(".pin-wl-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      var tk = btn.getAttribute("data-pin");
+      var added = togglePinTicker(tk);
+      showToast(added ? ("📌 已釘選 " + tk + " 置頂") : ("已取消釘選 " + tk));
+      renderWatchlist();
+    });
+  });
+  applyCardStagger("watchlist-grid");
+  hydrateScreenerMiniCandles(visibleItems);
   bindCandleButtons();
   bindSendCalcButtons();
 }
@@ -4534,14 +5083,46 @@ function renderPaperTab() {
 }
 
 
-// ==================== V4.5 TACTICAL HUD: MANUAL DRAWINGS, CONTROL MARKERS, COCKPIT & KEYBOARD NAV ====================
+// ==================== V4.5 / V5.5a TACTICAL HUD: MANUAL DRAWINGS, AVWAP, FIB, COCKPIT & KEYBOARD NAV ====================
 var DRAW_MODE = null;
 var DRAW_PT_A = null;
+var DRAW_PT_B = null;
 var DRAW_COLOR = "#E5C158";
 var LW_MANUAL_HLINES = [];
 var LW_MANUAL_TLINES = [];
 var COCKPIT_SPLIT_ON = true;
 var IS_LOG_SCALE = false;
+
+function snapBarPrice(bar, rawPrice) {
+  if (!bar) return Number(Number(rawPrice).toFixed(LAST_DEC));
+  var hi = Number(bar.high), lo = Number(bar.low);
+  if (!isNaN(hi) && !isNaN(lo) && hi > 0 && lo > 0) {
+    return Number((Number(rawPrice) >= (hi + lo) / 2 ? hi : lo).toFixed(LAST_DEC));
+  }
+  return Number(Number(rawPrice).toFixed(LAST_DEC));
+}
+
+function computeAvwapFromTime(bars, anchorTime) {
+  if (!bars || bars.length < 2 || anchorTime == null) return [];
+  var isStr = typeof bars[0].time === "string";
+  var i0 = -1;
+  for (var i = 0; i < bars.length; i++) {
+    var bt = bars[i].time;
+    if (isStr ? (String(bt) >= String(anchorTime)) : (Number(bt) >= Number(anchorTime))) {
+      i0 = i; break;
+    }
+  }
+  if (i0 < 0) return [];
+  var out = [], cumPV = 0, cumV = 0;
+  for (var j = i0; j < bars.length; j++) {
+    var b = bars[j];
+    var tp = (Number(b.high) + Number(b.low) + Number(b.close)) / 3;
+    var vv = Math.max(1, Number(b.volume) || 1);
+    cumPV += tp * vv; cumV += vv;
+    out.push({ time: b.time, value: Number((cumPV / cumV).toFixed(LAST_DEC)) });
+  }
+  return out;
+}
 
 function findControlGroupItems(sym) {
   var src = PAPER_DATA || FALLBACK_PAPER_DATA;
@@ -4581,31 +5162,172 @@ function renderManualDrawings(sym) {
       price: px, color: col, lineWidth: 1.5, lineStyle: 0, axisLabelVisible: true, title: "H-LINE"
     }));
   });
+  var hasBars = LAST_BARS && LAST_BARS.length >= 2;
+  var tType = hasBars ? typeof LAST_BARS[0].time : null;
+  function cmpTime(a, b) {
+    return tType === "string" ? String(a).localeCompare(String(b)) : (Number(a) - Number(b));
+  }
+  function findBarIdx(tm) {
+    if (!hasBars) return 0;
+    for (var i = 0; i < LAST_BARS.length; i++) {
+      if (LAST_BARS[i].time === tm || cmpTime(LAST_BARS[i].time, tm) >= 0) return i;
+    }
+    return LAST_BARS.length - 1;
+  }
+
   (d.tlines || []).forEach(function(item) {
     var pair = Array.isArray(item) ? item : (item && item.pts ? item.pts : null);
     var col = (!Array.isArray(item) && item && item.color) ? item.color : "#FF2A5F";
-    if (!pair || pair.length !== 2) return;
-    var pts = pair.slice().sort(function(a, b) { return String(a.time).localeCompare(String(b.time)); });
+    if (!hasBars || !pair || pair.length !== 2) return;
+    if (typeof pair[0].time !== tType || typeof pair[1].time !== tType) return;
+    var pts = pair.slice().sort(function(a, b) { return cmpTime(a.time, b.time); });
     if (pts[0].time === pts[1].time) return;
     var ser = LW_CHART.addLineSeries({ color: col, lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     try { ser.setData(pts); LW_MANUAL_TLINES.push(ser); } catch (e) { try { LW_CHART.removeSeries(ser); } catch(e2){} }
   });
+
+  (d.avwaps || []).forEach(function(item) {
+    if (!hasBars || !item || item.time == null || typeof item.time !== tType) return;
+    var arr = computeAvwapFromTime(LAST_BARS, item.time);
+    if (arr.length < 2) return;
+    var ser = LW_CHART.addLineSeries({
+      color: item.color || "#e879f9", lineWidth: 2, lineStyle: 0,
+      priceLineVisible: false, lastValueVisible: true,
+      title: "⚓" + (item.label || String(item.time).slice(5)), crosshairMarkerVisible: true
+    });
+    try { ser.setData(arr); LW_MANUAL_TLINES.push(ser); } catch (e) { try { LW_CHART.removeSeries(ser); } catch(e2){} }
+  });
+
+  (d.fibs || []).forEach(function(item) {
+    if (!hasBars || !item || !item.pts || item.pts.length < 2) return;
+    if (typeof item.pts[0].time !== tType || typeof item.pts[1].time !== tType) return;
+    var minIdx = Math.min.apply(null, item.pts.map(function(pt) { return findBarIdx(pt.time); }));
+    var startIdx = minIdx >= LAST_BARS.length - 1 ? Math.max(0, LAST_BARS.length - 12) : Math.max(0, minIdx);
+    var tStart = LAST_BARS[startIdx].time;
+    var tEnd = LAST_BARS[LAST_BARS.length - 1].time;
+    if (tStart === tEnd) return;
+
+    function drawLeg(p1, p2) {
+      if (!p1 || !p2 || typeof p1.time !== tType || typeof p2.time !== tType || p1.time === p2.time) return;
+      var leg = [p1, p2].slice().sort(function(a, b) { return cmpTime(a.time, b.time); });
+      var lser = LW_CHART.addLineSeries({ color: item.color || "#94a3b8", lineWidth: 1.2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      try { lser.setData(leg); LW_MANUAL_TLINES.push(lser); } catch (e) { try { LW_CHART.removeSeries(lser); } catch(e2){} }
+    }
+    drawLeg(item.pts[0], item.pts[1]);
+    if (item.pts.length >= 3) drawLeg(item.pts[1], item.pts[2]);
+
+    var ptA = item.pts[0], ptB = item.pts[1];
+    var levels = [];
+    if (item.kind === "RET") {
+      var diff = ptB.value - ptA.value;
+      var retDefs = [
+        { r: 0, lbl: "0%", col: "#94a3b8", bold: false },
+        { r: 0.236, lbl: "23.6%", col: "#38bdf8", bold: false },
+        { r: 0.382, lbl: "38.2%", col: "#10b981", bold: true },
+        { r: 0.5, lbl: "50%", col: "#E5C158", bold: true },
+        { r: 0.618, lbl: "61.8%黃金", col: "#f59e0b", bold: true },
+        { r: 0.786, lbl: "78.6%", col: "#fb7185", bold: false },
+        { r: 1.0, lbl: "100%", col: "#94a3b8", bold: false }
+      ];
+      retDefs.forEach(function(lv) {
+        levels.push({ price: ptB.value - diff * lv.r, lbl: lv.lbl, col: lv.col, bold: lv.bold });
+      });
+    } else if (item.kind === "EXT") {
+      var wave = ptB.value - ptA.value;
+      var base = item.pts.length >= 3 ? item.pts[2].value : ptA.value;
+      var extDefs = item.pts.length >= 3 ? [
+        { r: 0.618, lbl: "0.618x", col: "#94a3b8", bold: false },
+        { r: 1.0, lbl: "1.0x等浪", col: "#38bdf8", bold: true },
+        { r: 1.272, lbl: "1.272x", col: "#10b981", bold: false },
+        { r: 1.618, lbl: "1.618x目標", col: "#E5C158", bold: true },
+        { r: 2.0, lbl: "2.0x", col: "#f97316", bold: false },
+        { r: 2.618, lbl: "2.618x", col: "#FF2A5F", bold: false }
+      ] : [
+        { r: 1.0, lbl: "1.0x", col: "#38bdf8", bold: true },
+        { r: 1.272, lbl: "1.272x", col: "#10b981", bold: false },
+        { r: 1.618, lbl: "1.618x目標", col: "#E5C158", bold: true },
+        { r: 2.0, lbl: "2.0x", col: "#f97316", bold: false },
+        { r: 2.618, lbl: "2.618x", col: "#FF2A5F", bold: false }
+      ];
+      extDefs.forEach(function(lv) {
+        levels.push({ price: base + wave * lv.r, lbl: lv.lbl, col: lv.col, bold: lv.bold });
+      });
+    }
+
+    levels.forEach(function(lv) {
+      var px = Number(Number(lv.price).toFixed(LAST_DEC));
+      if (!(px > 0) || isNaN(px)) return;
+      var fser = LW_CHART.addLineSeries({
+        color: lv.col, lineWidth: lv.bold ? 1.8 : 1.1, lineStyle: lv.bold ? 0 : 2,
+        priceLineVisible: false, lastValueVisible: true, title: lv.lbl, crosshairMarkerVisible: false
+      });
+      try {
+        fser.setData([{ time: tStart, value: px }, { time: tEnd, value: px }]);
+        LW_MANUAL_TLINES.push(fser);
+      } catch (e) { try { LW_CHART.removeSeries(fser); } catch(e2){} }
+    });
+  });
+}
+
+function ensureSymDrawBag(all, sym) {
+  if (!all[sym]) all[sym] = { hlines: [], tlines: [], avwaps: [], fibs: [] };
+  if (!all[sym].hlines) all[sym].hlines = [];
+  if (!all[sym].tlines) all[sym].tlines = [];
+  if (!all[sym].avwaps) all[sym].avwaps = [];
+  if (!all[sym].fibs) all[sym].fibs = [];
 }
 
 function addManualHLine(sym, price) {
   var all = loadAllDrawings();
-  if (!all[sym]) all[sym] = { hlines: [], tlines: [] };
-  all[sym].hlines.push({ price: price, color: DRAW_COLOR });
+  ensureSymDrawBag(all, sym);
+  all[sym].hlines.push({ price: price, color: DRAW_COLOR, ts: Date.now() });
   saveAllDrawings(all);
   renderManualDrawings(sym);
 }
 
 function addManualTLine(sym, ptA, ptB) {
   var all = loadAllDrawings();
-  if (!all[sym]) all[sym] = { hlines: [], tlines: [] };
-  all[sym].tlines.push({ pts: [ptA, ptB], color: DRAW_COLOR });
+  ensureSymDrawBag(all, sym);
+  all[sym].tlines.push({ pts: [ptA, ptB], color: DRAW_COLOR, ts: Date.now() });
   saveAllDrawings(all);
   renderManualDrawings(sym);
+}
+
+function addManualAvwap(sym, anchorTime, label) {
+  var all = loadAllDrawings();
+  ensureSymDrawBag(all, sym);
+  all[sym].avwaps.push({ time: anchorTime, label: label || "", color: DRAW_COLOR === "#E5C158" ? "#e879f9" : DRAW_COLOR, ts: Date.now() });
+  saveAllDrawings(all);
+  renderManualDrawings(sym);
+}
+
+function addManualFib(sym, kind, pts) {
+  var all = loadAllDrawings();
+  ensureSymDrawBag(all, sym);
+  all[sym].fibs.push({ kind: kind, pts: pts, color: DRAW_COLOR, ts: Date.now() });
+  saveAllDrawings(all);
+  renderManualDrawings(sym);
+}
+
+function undoLastDrawing(sym) {
+  var all = loadAllDrawings();
+  var d = all[sym];
+  if (!d) { showToast("目前沒有可復原嘅線條"); return; }
+  var keys = ["hlines", "tlines", "avwaps", "fibs"];
+  var bestKey = null, bestIdx = -1, bestTs = -1;
+  keys.forEach(function(k) {
+    var arr = d[k];
+    if (!arr || !arr.length) return;
+    for (var i = 0; i < arr.length; i++) {
+      var ts = (arr[i] && typeof arr[i] === "object" && arr[i].ts) ? Number(arr[i].ts) : i;
+      if (ts >= bestTs) { bestTs = ts; bestKey = k; bestIdx = i; }
+    }
+  });
+  if (!bestKey || bestIdx < 0) { showToast("目前沒有可復原嘅線條"); return; }
+  d[bestKey].splice(bestIdx, 1);
+  saveAllDrawings(all);
+  renderManualDrawings(sym);
+  showToast("↶ 已復原上一條畫線");
 }
 
 function clearDrawingsForSymbol(sym) {
@@ -4619,17 +5341,77 @@ function clearDrawingsForSymbol(sym) {
 function setDrawMode(mode) {
   DRAW_MODE = (DRAW_MODE === mode) ? null : mode;
   DRAW_PT_A = null;
-  document.getElementById("btn-draw-hline").classList.toggle("draw-btn-active", DRAW_MODE === "HLINE");
-  document.getElementById("btn-draw-tline").classList.toggle("draw-btn-active", DRAW_MODE === "TLINE");
+  DRAW_PT_B = null;
+  var modeMap = {
+    "HLINE": "btn-draw-hline",
+    "TLINE": "btn-draw-tline",
+    "AVWAP": "btn-draw-avwap",
+    "FIB_RET": "btn-draw-fibret",
+    "FIB_EXT": "btn-draw-fibext"
+  };
+  Object.keys(modeMap).forEach(function(k) {
+    var el = document.getElementById(modeMap[k]);
+    if (el) el.classList.toggle("draw-btn-active", DRAW_MODE === k);
+  });
   var bar = document.getElementById("draw-hint-bar");
+  var qa = document.getElementById("draw-quick-actions");
+  if (qa) qa.innerHTML = "";
   if (!DRAW_MODE) {
-    bar.classList.add("hidden");
-  } else {
-    bar.classList.remove("hidden");
-    document.getElementById("draw-hint-text").textContent = DRAW_MODE === "HLINE"
-      ? "水平線模式：直接喺圖表上點擊想標記嘅價位"
-      : "趨勢線模式：請喺圖表上依序點擊「起點 A」與「終點 B」";
+    if (bar) bar.classList.add("hidden");
+    return;
   }
+  if (bar) bar.classList.remove("hidden");
+  var hint = "畫線模式啟用中";
+  if (DRAW_MODE === "HLINE") hint = "水平線模式：直接喺圖表上點擊想標記嘅價位";
+  else if (DRAW_MODE === "TLINE") hint = "趨勢線模式：請喺圖表上依序點擊「起點 A」與「終點 B」";
+  else if (DRAW_MODE === "AVWAP") {
+    hint = "⚓ 錨定 VWAP：點擊任何一日 K 線做起點，或按右邊一鍵錨定 →";
+    if (qa) {
+      qa.innerHTML =
+        '<button type="button" id="btn-avwap-ep" class="px-2 py-0.5 rounded bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-200 text-xs font-bold">⚡ 最大爆升日</button>'
+        + '<button type="button" id="btn-avwap-lo60" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 text-xs font-bold">📉 60日低</button>'
+        + '<button type="button" id="btn-avwap-hi60" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/60 text-amber-200 text-xs font-bold">📅 60日高</button>';
+      var epB = document.getElementById("btn-avwap-ep");
+      if (epB) epB.onclick = function() {
+        if (!LAST_BARS || LAST_BARS.length < 3) return;
+        var winStart = Math.max(1, LAST_BARS.length - 126);
+        var bestBar = LAST_BARS[winStart], bestScore = -1;
+        for (var i = winStart; i < LAST_BARS.length; i++) {
+          var pc = Number(LAST_BARS[i - 1].close) || 1;
+          var pct = (Number(LAST_BARS[i].close) - pc) / pc;
+          var sc = pct > 0 ? pct * (Number(LAST_BARS[i].volume) || 1) : -1;
+          if (sc > bestScore) { bestScore = sc; bestBar = LAST_BARS[i]; }
+        }
+        addManualAvwap(ACTIVE_SYMBOL, bestBar.time, "EP");
+        setDrawMode(null);
+        showToast("⚓ 已錨定至近半年最大爆升日 (" + bestBar.time + ")");
+      };
+      var loB = document.getElementById("btn-avwap-lo60");
+      if (loB) loB.onclick = function() {
+        if (!LAST_BARS || !LAST_BARS.length) return;
+        var slice = LAST_BARS.slice(-60), loBar = slice[0];
+        for (var i = 1; i < slice.length; i++) { if (Number(slice[i].low) < Number(loBar.low)) loBar = slice[i]; }
+        addManualAvwap(ACTIVE_SYMBOL, loBar.time, "60D低");
+        setDrawMode(null);
+        showToast("⚓ 已錨定至近60日低位 (" + loBar.time + ")");
+      };
+      var hiB = document.getElementById("btn-avwap-hi60");
+      if (hiB) hiB.onclick = function() {
+        if (!LAST_BARS || !LAST_BARS.length) return;
+        var slice = LAST_BARS.slice(-60), hiBar = slice[0];
+        for (var i = 1; i < slice.length; i++) { if (Number(slice[i].high) > Number(hiBar.high)) hiBar = slice[i]; }
+        addManualAvwap(ACTIVE_SYMBOL, hiBar.time, "60D高");
+        setDrawMode(null);
+        showToast("⚓ 已錨定至近60日高位 (" + hiBar.time + ")");
+      };
+    }
+  } else if (DRAW_MODE === "FIB_RET") {
+    hint = "Fib 回調（自動吸實高低點）：請先點「起點 A」，再點「終點 B」";
+  } else if (DRAW_MODE === "FIB_EXT") {
+    hint = "Fib 延伸（自動吸實高低點）：依序點「起點 A」→「波段頂/底 B」→「回調位 C」";
+  }
+  var ht = document.getElementById("draw-hint-text");
+  if (ht) ht.textContent = hint;
 }
 
 function applyCockpitLayout() {
@@ -5277,6 +6059,14 @@ function bindEventsOnce() {
   });
   document.getElementById("btn-draw-hline").addEventListener("click", function() { setDrawMode("HLINE"); });
   document.getElementById("btn-draw-tline").addEventListener("click", function() { setDrawMode("TLINE"); });
+  var avBtn = document.getElementById("btn-draw-avwap");
+  if (avBtn) avBtn.addEventListener("click", function() { setDrawMode("AVWAP"); });
+  var frBtn = document.getElementById("btn-draw-fibret");
+  if (frBtn) frBtn.addEventListener("click", function() { setDrawMode("FIB_RET"); });
+  var feBtn = document.getElementById("btn-draw-fibext");
+  if (feBtn) feBtn.addEventListener("click", function() { setDrawMode("FIB_EXT"); });
+  var unBtn = document.getElementById("btn-draw-undo");
+  if (unBtn) unBtn.addEventListener("click", function() { undoLastDrawing(ACTIVE_SYMBOL); });
   document.getElementById("btn-draw-clear").addEventListener("click", function() { clearDrawingsForSymbol(ACTIVE_SYMBOL); });
   document.getElementById("btn-draw-cancel").addEventListener("click", function() { setDrawMode(null); });
   var colPicker = document.getElementById("draw-color-picker");
@@ -5422,6 +6212,9 @@ function bindEventsOnce() {
       ACTIVE_IVIEW = ev.currentTarget.getAttribute("data-iview");
       document.querySelectorAll(".iview-btn").forEach(function(b) { b.className = (b.getAttribute("data-iview") === ACTIVE_IVIEW) ? "iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300" : "iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white"; });
       renderIndustryAndThemes();
+      if (ACTIVE_IVIEW === "quad" && typeof window.playIndustryQuadAnimation === "function") {
+        window.playIndustryQuadAnimation();
+      }
     });
   });
 
@@ -5450,16 +6243,28 @@ function bindEventsOnce() {
     if (sc && sc.eq) { document.getElementById("calc-equity").value = sc.eq; document.getElementById("calc-risk").value = sc.risk; document.getElementById("calc-cap").value = sc.cap; }
   } catch(e){}
 
+  function switchSectorView(viewName, withAnim) {
+    ACTIVE_SVIEW = viewName || "cards";
+    document.querySelectorAll(".sview-btn").forEach(function(b) { b.className = (b.getAttribute("data-sview") === ACTIVE_SVIEW) ? "sview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300" : "sview-btn px-2.5 py-1 rounded text-slate-400"; });
+    document.getElementById("sector-panel-cards").classList.toggle("hidden", ACTIVE_SVIEW !== "cards");
+    document.getElementById("sector-panel-bars").classList.toggle("hidden", ACTIVE_SVIEW !== "bars");
+    document.getElementById("sector-panel-rrg").classList.toggle("hidden", ACTIVE_SVIEW !== "rrg");
+    document.getElementById("sector-panel-heatmap").classList.toggle("hidden", ACTIVE_SVIEW !== "heatmap");
+    if (ACTIVE_SVIEW === "rrg" && withAnim) playRrgAnimation();
+  }
   document.querySelectorAll(".sview-btn").forEach(function(btn) {
     btn.addEventListener("click", function(ev) {
-      ACTIVE_SVIEW = ev.currentTarget.getAttribute("data-sview");
-      document.querySelectorAll(".sview-btn").forEach(function(b) { b.className = (b.getAttribute("data-sview") === ACTIVE_SVIEW) ? "sview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300" : "sview-btn px-2.5 py-1 rounded text-slate-400"; });
-      document.getElementById("sector-panel-cards").classList.toggle("hidden", ACTIVE_SVIEW !== "cards");
-      document.getElementById("sector-panel-bars").classList.toggle("hidden", ACTIVE_SVIEW !== "bars");
-      document.getElementById("sector-panel-rrg").classList.toggle("hidden", ACTIVE_SVIEW !== "rrg");
-      document.getElementById("sector-panel-heatmap").classList.toggle("hidden", ACTIVE_SVIEW !== "heatmap");
+      switchSectorView(ev.currentTarget.getAttribute("data-sview"), true);
     });
   });
+  var jumpRrgBtn = document.getElementById("btn-jump-rrg");
+  if (jumpRrgBtn) {
+    jumpRrgBtn.addEventListener("click", function() {
+      switchSectorView("rrg", true);
+      var secEl = document.getElementById("sec-sectors");
+      if (secEl) secEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
   document.getElementById("sector-sort").addEventListener("change", renderSectorViews);
   document.querySelectorAll(".rrg-q-btn").forEach(function(btn) { btn.addEventListener("click", function() { ACTIVE_RRG_QUAD = btn.getAttribute("data-q"); document.querySelectorAll(".rrg-q-btn").forEach(function(b) { b.classList.toggle("bg-amber-500/20", b.getAttribute("data-q") === ACTIVE_RRG_QUAD); }); renderRrgSvg(); }); });
   document.querySelectorAll(".rrg-mode-btn").forEach(function(btn) {
@@ -5472,6 +6277,10 @@ function bindEventsOnce() {
       renderRrgSvg();
     });
   });
+  var rrgPlayBtn = document.getElementById("btn-rrg-play");
+  if (rrgPlayBtn) rrgPlayBtn.addEventListener("click", playRrgAnimation);
+  var rrgTailsEl = document.getElementById("rrg-all-tails");
+  if (rrgTailsEl) rrgTailsEl.addEventListener("change", renderRrgSvg);
   var futSortEl = document.getElementById("fut-sort");
   if (futSortEl) futSortEl.addEventListener("change", renderFuturesTab);
   var futQSym = document.getElementById("fut-q-sym");
@@ -5491,7 +6300,9 @@ function bindEventsOnce() {
   });
   document.getElementById("rrg-core11-only").addEventListener("change", renderRrgSvg);
 
-  document.querySelectorAll(".bucket-btn").forEach(function(btn) { btn.addEventListener("click", function(ev) { ACTIVE_BUCKET = ev.currentTarget.getAttribute("data-bucket"); document.querySelectorAll(".bucket-btn").forEach(function(b) { b.className = (b.getAttribute("data-bucket") === ACTIVE_BUCKET) ? "bucket-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300" : "bucket-btn px-2.5 py-1 rounded-lg text-slate-400"; }); renderWatchlist(); }); });
+  document.querySelectorAll(".bucket-btn").forEach(function(btn) { btn.addEventListener("click", function(ev) { ACTIVE_BUCKET = ev.currentTarget.getAttribute("data-bucket"); WL_SHOW_ALL = false; document.querySelectorAll(".bucket-btn").forEach(function(b) { b.className = (b.getAttribute("data-bucket") === ACTIVE_BUCKET) ? "bucket-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300" : "bucket-btn px-2.5 py-1 rounded-lg text-slate-400"; }); renderWatchlist(); }); });
+  var wlMoreBtn = document.getElementById("btn-wl-show-more");
+  if (wlMoreBtn) wlMoreBtn.addEventListener("click", function() { WL_SHOW_ALL = !WL_SHOW_ALL; renderWatchlist(); });
   document.getElementById("wl-strong-sec").addEventListener("change", renderWatchlist);
   document.getElementById("wl-search").addEventListener("input", renderWatchlist);
   document.getElementById("btn-toggle-mod3").addEventListener("click", function() { IS_MOD3_COLLAPSED = !IS_MOD3_COLLAPSED; document.getElementById("mod3-body").classList.toggle("hidden", IS_MOD3_COLLAPSED); this.textContent = IS_MOD3_COLLAPSED ? "▼ 展開" : "▲ 收合"; });
@@ -5759,7 +6570,7 @@ function finalizeBoot(dataObj, isLive) {
   renderVerdict30sCard();
   fetch("./data/industry_zh.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.industries){Object.assign(INDUSTRY_ZH_MAP,j.industries);if(j.sectors)Object.assign(SECTOR_ZH_MAP,j.sectors);renderIndustryAndThemes();renderVerdict30sCard();}}).catch(function(){});
   fetch("./data/paper_trade.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){PAPER_DATA=j;renderVerdict30sCard();}}).catch(function(){});
-  fetch("./data/screener.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){SCREENER_DATA=j;renderVerdict30sCard();}}).catch(function(){});
+  fetch("./data/screener.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){SCREENER_DATA=j;renderWatchlist();renderVerdict30sCard();}}).catch(function(){});
   fetch("./data/ticker_meta.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){TICKER_META=j;if(LAST_BARS.length)updateChartRelAndEarningsBadges(ACTIVE_SYMBOL,LAST_BARS,findScreenerCandidate(ACTIVE_SYMBOL),findPaperTrade(ACTIVE_SYMBOL));}}).catch(function(){});
   if (isUsMarketHoursNow()) setLivePolling(true);
   if (savedPrefs && savedPrefs.tab && savedPrefs.tab !== "equities") switchMainTab(savedPrefs.tab);
