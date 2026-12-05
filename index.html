@@ -702,6 +702,8 @@
     }
 
     /* V5.5b War-Damaged Battlefield Backdrop (08 Squad Military Aesthetic) */
+    html { background-color: #070C09; }
+    body:not(.war-bg-off) { background-color: transparent; background-image: none; }
     #war-bg-layer {
       position: fixed;
       inset: 0;
@@ -709,17 +711,20 @@
       pointer-events: none;
       background-color: #070C09;
       background-image:
-        radial-gradient(ellipse at 50% 35%, rgba(7, 12, 9, 0.72) 0%, rgba(7, 12, 9, 0.88) 70%, rgba(5, 9, 7, 0.96) 100%),
-        linear-gradient(180deg, rgba(7, 12, 9, 0.82) 0%, rgba(12, 21, 16, 0.68) 55%, rgba(7, 12, 9, 0.86) 100%),
+        radial-gradient(ellipse at 50% 45%, rgba(7, 12, 9, 0.18) 0%, rgba(7, 12, 9, 0.45) 62%, rgba(5, 9, 7, 0.78) 100%),
         url('./assets/war_bg.jpg');
       background-size: cover;
-      background-position: center bottom;
+      background-position: center center;
       background-repeat: no-repeat;
+      filter: brightness(1.15) contrast(1.06);
     }
     body.war-bg-off #war-bg-layer { display: none !important; }
     body:not(.war-bg-off) .hud-card {
-      background: rgba(12, 21, 16, 0.90);
-      backdrop-filter: blur(2px);
+      background: rgba(11, 20, 15, 0.76);
+      backdrop-filter: blur(3px);
+    }
+    body:not(.war-bg-off) header {
+      background-color: rgba(7, 12, 9, 0.84) !important;
     }
 
     /* V5.5b RRG Military Radar & 4-Quadrant Tactical CG Animations */
@@ -855,7 +860,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V5.4</span>
+              <span class="hud-gold-text font-bold text-xs">V5.5b</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TRADING 小隊</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
