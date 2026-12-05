@@ -696,15 +696,13 @@ def fetch_grouped_market_scan(spy_bars, index_bars_map):
         win10 = daily_stats[max(0, i - 9): i + 1]
         r5 = round(sum(x["up4"] for x in win5) / max(1, sum(x["dn4"] for x in win5)), 2)
         r10 = round(sum(x["up4"] for x in win10) / max(1, sum(x["dn4"] for x in win10)), 2)
-        adv_p = daily_stats[i]["adv_pct"]
-        t2108 = round(min(92.0, max(8.0, adv_p * 0.55 + min(40.0, r10 * 22.0))), 1)
-        ma50 = round(min(95.0, max(10.0, t2108 + 4.5)), 1)
-        ma200 = round(min(95.0, max(15.0, t2108 + 16.0)), 1)
-        nhnl = int((daily_stats[i]["up4"] - daily_stats[i]["dn4"]) * 0.5)
-        sc = calc_5d_regime_score(r5, r10, t2108, daily_stats[i]["idx_ma_pass"], daily_stats[i]["spy_atr_pct"], daily_stats[i]["up4"], daily_stats[i]["dn4"])
+        # Phase 0 (V5.3): Never fabricate synthetic T2108/MA50/MA200/NHNL.
+        # Real historical MA/NHNL comes from Screener breadth_dual.history.
+        sc = calc_5d_regime_score(r5, r10, 50.0, daily_stats[i]["idx_ma_pass"], daily_stats[i]["spy_atr_pct"], daily_stats[i]["up4"], daily_stats[i]["dn4"])
         raw_history.append({
+            "full_date": daily_stats[i]["full_date"],
             "date": daily_stats[i]["date"], "up4": daily_stats[i]["up4"], "dn4": daily_stats[i]["dn4"],
-            "r5": r5, "r10": r10, "t2108": t2108, "ma50": ma50, "ma200": ma200, "nhnl": nhnl, "score": sc,
+            "r5": r5, "r10": r10, "t2108": None, "ma50": None, "ma200": None, "nhnl": None, "score": sc,
         })
 
     scores_all = [x["score"] for x in raw_history]
@@ -748,11 +746,13 @@ def fetch_grouped_market_scan(spy_bars, index_bars_map):
 
     breadth_today = {
         "up4": latest_h["up4"], "dn4": latest_h["dn4"], "adv_pct": latest_raw["adv_pct"],
-        "ratio5d": latest_h["r5"], "ratio10d": latest_h["r10"], "t2108": latest_h["t2108"],
-        "pct_above50": latest_h["ma50"], "pct_above200": latest_h["ma200"], "net_nhnl": latest_h["nhnl"],
+        "ratio5d": latest_h["r5"], "ratio10d": latest_h["r10"], "t2108": None,
+        "pct_above50": None, "pct_above200": None, "net_nhnl": None,
         "total_scanned": latest_raw["total"], "idx_ma_pass": latest_raw["idx_ma_pass"],
         "spy_atr_pct": latest_raw["spy_atr_pct"], "score": latest_h["score"],
         "score_ema5": latest_h["score_ema5"], "score_sma10": latest_h["score_sma10"],
+        "_date_ma_pass": date_ma_pass,
+        "_spy_atr_pct_map": spy_atr_pct_map,
     }
     return breadth_today, breadth_history, ep_profiles, rs_profiles
 
@@ -2227,10 +2227,13 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
         "high_corr_pairs": high_corr_pairs,
     }
 
-    # Advisory Exposure Dial
+    # Advisory Exposure Dial (V5.3: adds Dual Breadth confirm + Momentum Share zone)
     score = safe_float((breadth_out or {}).get("score"), 50.0)
     above_ma50 = bool((spy_m or {}).get("above_ma50", True))
     above_ema21 = bool((spy_m or {}).get("above_ema21", True))
+    dual_obj = (breadth_out or {}).get("dual") or {}
+    c_status = str((dual_obj.get("confirm") or {}).get("status") or "ALIGNED")
+    mom_share = (dual_obj.get("B") or {}).get("mom_share")
     if score < 30 or (not above_ma50 and score < 40):
         dial_idx = 0
     elif score < 50:
@@ -2239,6 +2242,16 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
         dial_idx = 2
     else:
         dial_idx = 3
+
+    confirm_brake = False
+    if c_status in ("DIVERGE_HOLLOW_RALLY", "DIVERGE_HIDDEN_SELLING") and dial_idx > 0:
+        dial_idx -= 1
+        confirm_brake = True
+
+    mom_zone = "N/A"
+    if mom_share is not None:
+        ms_v = safe_float(mom_share, 0.0)
+        mom_zone = "WASHOUT_WATCH" if ms_v <= 6.3 else ("BELOW_MEDIAN" if ms_v < 15.4 else ("HEALTHY" if ms_v < 31.1 else "OVERHEATED"))
 
     equity_brake = False
     brake_reason = ""
@@ -2254,6 +2267,8 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
                 brake_reason = f"近 10 單勝率 {wr10*100:.0f}% < 30%，降一級"
     if equity_brake and dial_idx > 0:
         dial_idx -= 1
+    if confirm_brake:
+        brake_reason = (brake_reason + "；" if brake_reason else "") + f"Dual Breadth 背離 ({c_status}) 降一級"
 
     dial_table = [(0, 0.0, 0), (25, 0.25, 40), (50, 0.35, 70), (100, 0.50, 100)]
     dial_pct, risk_pct, max_gross = dial_table[dial_idx]
@@ -2266,6 +2281,10 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
         "spy_above_ema21": above_ema21,
         "spy_above_ma50": above_ma50,
         "equity_brake": equity_brake,
+        "confirm_brake": confirm_brake,
+        "confirm_status": c_status,
+        "mom_share": mom_share,
+        "mom_share_zone": mom_zone,
         "brake_reason": brake_reason,
     }
 
@@ -2552,50 +2571,117 @@ def main():
             })
 
     # Tab 3: Private Repo QM Screener + OHLCV (with freshness guard)
+    date_ma_pass_map = breadth_out.pop("_date_ma_pass", {}) or {}
+    spy_atr_pct_hist = breadth_out.pop("_spy_atr_pct_map", {}) or {}
+    breadth_source = "fallback_grouped"
+    breadth_dual_out = {}
+    industry_momentum_out = {}
+    themes_emergent_out = []
+
     screener_data, ohlcv_by_sym, scr_meta = sync_qm_screener(universe_tickers, today_dyn_set, latest_date=trade_date)
     if screener_data:
         with open(SCREENER_FILE, "w", encoding="utf-8") as f:
             json.dump(screener_data, f, ensure_ascii=False, separators=(",", ":"))
-        sb = screener_data.get("market_breadth") or {}
-        if str(sb.get("Last_US_Bar_Date") or "")[:10] == trade_date:
-            s20 = safe_float(sb.get("Above_SMA20_Pct"), breadth_out["t2108"])
-            s50 = safe_float(sb.get("Above_SMA50_Pct"), breadth_out["pct_above50"])
-            s200 = safe_float(sb.get("Above_SMA200_Pct"), breadth_out["pct_above200"])
-            t2108_cs = round((s20 + s50) / 2.0, 1) if (sb.get("Above_SMA20_Pct") is not None and sb.get("Above_SMA50_Pct") is not None) else breadth_out["t2108"]
-            u4_cs = int(safe_float(sb.get("UP4_Count"), breadth_out["up4"]))
-            d4_cs = int(safe_float(sb.get("DN4_Count"), breadth_out["dn4"]))
-            r5_cs = round(safe_float(sb.get("UP4_DN4_Ratio_5D"), breadth_out["ratio5d"]), 2)
-            r10_cs = round(safe_float(sb.get("UP4_DN4_Ratio_10D"), breadth_out["ratio10d"]), 2)
-            nhnl_cs = int(safe_float(sb.get("Net_52W_Highs"), breadth_out["net_nhnl"]))
-            sc_cs = calc_5d_regime_score(r5_cs, r10_cs, t2108_cs, breadth_out["idx_ma_pass"], breadth_out["spy_atr_pct"], u4_cs, d4_cs)
-            breadth_out.update({
-                "up4": u4_cs,
-                "dn4": d4_cs,
-                "ratio5d": r5_cs,
-                "ratio10d": r10_cs,
-                "t2108": t2108_cs,
-                "pct_above50": round(s50, 1),
-                "pct_above200": round(s200, 1),
-                "net_nhnl": nhnl_cs,
-                "score": sc_cs,
-            })
-            if breadth_history_20d:
-                breadth_history_20d[-1].update({
-                    "up4": u4_cs,
-                    "dn4": d4_cs,
-                    "r5": r5_cs,
-                    "r10": r10_cs,
-                    "t2108": t2108_cs,
-                    "ma50": round(s50, 1),
-                    "ma200": round(s200, 1),
-                    "nhnl": nhnl_cs,
-                    "score": sc_cs,
+        bd = screener_data.get("breadth_dual") or {}
+        industry_momentum_out = screener_data.get("industry_momentum") or {}
+        themes_emergent_out = screener_data.get("themes_emergent") or []
+
+        if bd.get("history"):
+            # V5.3: Build continuous true breadth history (A Stockbee + B Kelileo) with zero synthetic estimates
+            breadth_source = "screener_v53_dual"
+            dual_hist_rows = []
+            for h in bd["history"][-60:]:
+                hd = str(h.get("date") or "")[:10]
+                a = h.get("A") or {}
+                b = h.get("B") or {}
+                cf = h.get("confirm") or {}
+                is_hd = bool(cf.get("half_day"))
+                # Regime Score uses A (Stockbee) by default, auto-switching to B on half-days
+                src = b if is_hd else a
+                t2108_v = src.get("p40") if src.get("p40") is not None else (src.get("p50") if src.get("p50") is not None else 50.0)
+                ma_p = date_ma_pass_map.get(hd, breadth_out.get("idx_ma_pass", 4))
+                atr_p = spy_atr_pct_hist.get(hd, breadth_out.get("spy_atr_pct", 1.5))
+                sc_v = calc_5d_regime_score(
+                    safe_float(src.get("r5"), 1.0),
+                    safe_float(src.get("r10"), 1.0),
+                    safe_float(t2108_v, 50.0),
+                    ma_p, atr_p,
+                    int(safe_float(src.get("up4"), 0)),
+                    int(safe_float(src.get("dn4"), 0)),
+                )
+                dual_hist_rows.append({
+                    "full_date": hd,
+                    "date": hd[5:] if len(hd) >= 10 else hd,
+                    "up4": int(safe_float(a.get("up4"), 0)),
+                    "dn4": int(safe_float(a.get("dn4"), 0)),
+                    "r5": round(safe_float(a.get("r5"), 0.0), 2),
+                    "r10": round(safe_float(a.get("r10"), 0.0), 2),
+                    "p20": a.get("p20"),
+                    "t2108": a.get("p40"),
+                    "ma50": a.get("p50"),
+                    "ma200": a.get("p200"),
+                    "nhnl": a.get("nhnl"),
+                    "b_up4": int(safe_float(b.get("up4"), 0)),
+                    "b_dn4": int(safe_float(b.get("dn4"), 0)),
+                    "b_r5": round(safe_float(b.get("r5"), 0.0), 2),
+                    "b_r10": round(safe_float(b.get("r10"), 0.0), 2),
+                    "b_p20": b.get("p20"),
+                    "b_p40": b.get("p40"),
+                    "b_ma50": b.get("p50"),
+                    "b_ma200": b.get("p200"),
+                    "b_nhnl": b.get("nhnl"),
+                    "b_mom_share": b.get("mom_share"),
+                    "b_mom_n": b.get("mom_n"),
+                    "spy_atr": h.get("spy_atr"),
+                    "qqq_atr": h.get("qqq_atr"),
+                    "confirm_status": cf.get("status", "ALIGNED"),
+                    "half_day": is_hd,
+                    "score": sc_v,
                 })
-                scores_20 = [x["score"] for x in breadth_history_20d]
-                breadth_out["score_ema5"] = round(calc_ema_list(scores_20, 5)[-1], 1)
-                breadth_out["score_sma10"] = round(sum(scores_20[-10:]) / len(scores_20[-10:]), 1)
-                breadth_history_20d[-1]["score_ema5"] = breadth_out["score_ema5"]
-                breadth_history_20d[-1]["score_sma10"] = breadth_out["score_sma10"]
+            if dual_hist_rows:
+                sc_all = [x["score"] for x in dual_hist_rows]
+                ema5_all = calc_ema_list(sc_all, 5)
+                for idx_h, row_h in enumerate(dual_hist_rows):
+                    row_h["score_ema5"] = round(ema5_all[idx_h], 1)
+                    w10 = sc_all[max(0, idx_h - 9): idx_h + 1]
+                    row_h["score_sma10"] = round(sum(w10) / len(w10), 1)
+                breadth_history_20d = dual_hist_rows
+                lh = dual_hist_rows[-1]
+                breadth_dual_out = {k: v for k, v in bd.items() if k != "history"}
+                breadth_out.update({
+                    "up4": lh["b_up4"] if lh["half_day"] else lh["up4"],
+                    "dn4": lh["b_dn4"] if lh["half_day"] else lh["dn4"],
+                    "ratio5d": lh["b_r5"] if lh["half_day"] else lh["r5"],
+                    "ratio10d": lh["b_r10"] if lh["half_day"] else lh["r10"],
+                    "pct_above20": lh["b_p20"] if lh["half_day"] else lh["p20"],
+                    "t2108": lh["b_p40"] if lh["half_day"] else lh["t2108"],
+                    "pct_above50": lh["b_ma50"] if lh["half_day"] else lh["ma50"],
+                    "pct_above200": lh["b_ma200"] if lh["half_day"] else lh["ma200"],
+                    "net_nhnl": lh["b_nhnl"] if lh["half_day"] else lh["nhnl"],
+                    "score": lh["score"],
+                    "score_ema5": lh["score_ema5"],
+                    "score_sma10": lh["score_sma10"],
+                    "dual": breadth_dual_out,
+                    "source": breadth_source,
+                })
+        else:
+            sb = screener_data.get("market_breadth") or {}
+            if str(sb.get("Last_US_Bar_Date") or "")[:10] == trade_date:
+                breadth_source = "screener_legacy_cs"
+                s40 = safe_float(sb.get("Above_SMA40_Pct"), safe_float(sb.get("Above_SMA50_Pct"), 50.0))
+                s50 = safe_float(sb.get("Above_SMA50_Pct"), 50.0)
+                s200 = safe_float(sb.get("Above_SMA200_Pct"), 50.0)
+                u4_cs = int(safe_float(sb.get("UP4_Count"), breadth_out["up4"]))
+                d4_cs = int(safe_float(sb.get("DN4_Count"), breadth_out["dn4"]))
+                r5_cs = round(safe_float(sb.get("UP4_DN4_Ratio_5D"), breadth_out["ratio5d"]), 2)
+                r10_cs = round(safe_float(sb.get("UP4_DN4_Ratio_10D"), breadth_out["ratio10d"]), 2)
+                nhnl_cs = int(safe_float(sb.get("Net_52W_Highs"), 0))
+                sc_cs = calc_5d_regime_score(r5_cs, r10_cs, s40, breadth_out["idx_ma_pass"], breadth_out["spy_atr_pct"], u4_cs, d4_cs)
+                breadth_out.update({
+                    "up4": u4_cs, "dn4": d4_cs, "ratio5d": r5_cs, "ratio10d": r10_cs,
+                    "t2108": round(s40, 1), "pct_above50": round(s50, 1), "pct_above200": round(s200, 1),
+                    "net_nhnl": nhnl_cs, "score": sc_cs, "source": breadth_source,
+                })
 
     macro_cal = load_json_safe(MACRO_CALENDAR_FILE, {"events": []})
     macro_events = macro_cal.get("events") or []
@@ -2644,6 +2730,11 @@ def main():
         _tv_sec("Stockbee Quiet EP", t_q)
         _tv_sec("Delayed EP", t_d)
         _tv_sec("Other Candidates", t_o)
+    if themes_emergent_out:
+        lg_syms = []
+        for cl in themes_emergent_out[:3]:
+            lg_syms.extend(cl.get("top_tickers") or [])
+        _tv_sec("Leading Groups", lg_syms)
     with open(os.path.join(DATA_DIR, "tv_watchlist.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(tv_secs) + "\n")
 
@@ -2656,7 +2747,7 @@ def main():
     ai_brief = build_ai_brief(trade_date, indices_out, breadth_out, sectors_out)
     hkt_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M HKT")
 
-    # Data Health Telemetry (Phase B5)
+    # Data Health Telemetry (V5.3)
     expected_fut = [s[0] for s in FUTURES_SPECS]
     got_fut = {x["ticker"] for x in (futures_data.get("items") or [])}
     missing_fut = [s for s in expected_fut if s not in got_fut]
@@ -2667,9 +2758,14 @@ def main():
             cal_days_left = (max_ev_d - datetime.now(timezone.utc).date()).days
         except Exception:
             cal_days_left = 0
+    ind_cov = (industry_momentum_out.get("summary") or {}).get("coverage_pct")
     health_warnings = []
     if scr_meta.get("screener_stale"):
         health_warnings.append(f"Screener 日期落後 ({scr_meta.get('screener_date') or 'NONE'} < {trade_date})")
+    if breadth_source == "fallback_grouped":
+        health_warnings.append("寬度使用 Grouped 後備（MA/NHNL 暫缺）")
+    if ind_cov is not None and ind_cov < 90.0:
+        health_warnings.append(f"行業分類覆蓋率 {ind_cov}% < 90%（請執行 industry_map_refresh）")
     if missing_fut:
         health_warnings.append(f"期貨缺失: {','.join(missing_fut[:6])}")
     if cal_days_left <= 14:
@@ -2682,6 +2778,8 @@ def main():
         "trade_date": trade_date,
         "screener_date": scr_meta.get("screener_date", ""),
         "screener_stale": bool(scr_meta.get("screener_stale")),
+        "breadth_source": breadth_source,
+        "industry_map_coverage": ind_cov,
         "paper_updated_at": (paper_data or {}).get("updated_at", ""),
         "futures_count": len(got_fut),
         "futures_expected": len(expected_fut),
@@ -2708,12 +2806,15 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.1",
+        "version": "5.3",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
         "reports_by_date": reports_by_date,
         "breadth_history": breadth_history_20d,
+        "breadth_dual": breadth_dual_out,
+        "industry_momentum": industry_momentum_out,
+        "themes_emergent": themes_emergent_out,
         "mini_candles": mini_candles,
         "pdf_reports": pdf_list if pdf_list else existing.get("pdf_reports", []),
         "scanner_history": scan_hist,
@@ -2733,7 +2834,7 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V5.1 built! health={health_status}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(f"SUCCESS: V5.3 built! health={health_status}, breadth={breadth_source}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
 
 
 if __name__ == "__main__":

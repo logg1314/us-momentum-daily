@@ -93,13 +93,21 @@ flowchart LR
 | **相對成交量 (`RVOL` & `Pace RVOL`)** | 原始成交量 / 成交額 | 收市 `RVOL = Vol[-1] / mean(Vol[-21:-1])`<br>盤中（`09:30–16:00 ET` 共 390 分鐘）：`推算全日量 = 當前量 / (已開市分鐘 / 390)`，`Pace RVOL = 推算全日量 / 20D均量` | 盤中突破真偽驗證、子行業與領頭股放量確認 |
 | **V5.2 決策情報 & 期貨工具** | 結算帳本 + 規格表 | **Action List**（止損 / 2R / EMA10 / 5D <0.5R 時間止損 / 業績與宏觀閘門）、**Portfolio Heat**（2.0% 上限＋含掛單預計熱度＋60D 相關性 >0.70）、**Exposure Dial**（0/25/50/100% Advisory＋資金曲線剎車）、**期貨工具**（DXY 改 `DX-Y.NYB`、合約點值＋Micro 計張數、轉倉倒數、跨資產動能綜合分） | Tab 02 期貨、Tab 04 Paper Lab 每日實戰決策與 `AI_Context_LATEST.json` |
 
-### 2. 核心決策層級：寬度優先（Breadth-First > 指數 Stage 2）
+### 2. 核心決策層級：寬度優先（Dual Breadth → 行業動力 → 個股）
 
-1. **領先原則**：永遠優先觀察市場內部寬度（`Stockbee UP4/DN4`、`UP4_DN4_Ratio_5D`、`UP4_DN4_Ratio_10D`、`T2108 (>SMA40%)`、`>SMA20/50/200%`、`Net_52W_Highs`）。`SPY / QQQ` 站上 `SMA50` 屬滯後確認，真領頭股往往於指數轉 Stage 2 前率先突圍。
-2. **戰情室五維 Regime Score（`0–100`，與 Screener 純普通股寬度同步）**：
-   * `5D / 10D Ratio`（**30%**）＋ `T2108` 佔比（**25%**）＋ 四大指數 `SPY/QQQ/IWM/RSP` 站上 `21E/50M` 達標數 `0–8`（**25%**）＋ `SPY ATR(14)%` 波動平靜度（**10%**）＋ 當日升跌 `4%+` 脈衝比例（**10%**）。
+1. **領先原則 & V5.3 Dual Market Breadth（雙讀數並列、零估算歷史）**：
+   * **🅐 Stockbee 嚴格版（計分主源）**：純普通股 `type=CS`、`Close >= $5`、`Vol >= 100k` 且 **成交量 > 前一日**；`T2108` 為真實 **`% > SMA40`**（已徹底刪除舊版估算公式）。
+   * **🅑 Kelileo 版（確認源）**：普通股 `CS + ADRC`（不含 ETF）、`Close >= $5`、`Vol >= 300k`、純單日 `±4%`；附 **動力股佔比**（63D 升 `>= 20%` 且成交額 `>= $5M`，10 年參考分位 `4.1 / 6.3 / 15.4 / 31.1 / 39.4%`）與 **SPY/QQQ 距 50 日 EMA 之 ATR 距離**。
+   * **確認與背離規則**：`Regime Score` 預設用 🅐 計分；**半日市自動切用 🅑**；若 🅑 轉強但 🅐 未跟（`DIVERGE_HOLLOW_RALLY`），代表無量反彈，Exposure Dial（Advisory）自動降一級；若 🅐/🅑 同步 `UP4 >= 300` 且 `10D Ratio > 1` 標記 **`THRUST`**。
+2. **V5.3 中間層：三層行業動力（Lift / Z / FDR / ΔLift / Pace）＋ RS 自動浮現主題**：
+   * **三層分類**：`Sector (11)` → `Industry (~50，base >= 20)` → `Sub-Industry (~145，base >= 8，Empirical Bayes 收縮)`，每週由獨立 workflow `industry_map_refresh.yml` 以 Yahoo Finance 為主 + Massive SIC 後備更新 `data/industry_map.json`。
+   * **判讀三步曲**：① 先看大市（Dual Breadth + 動力股佔比 + SPY/QQQ ATR 距離）定倉位 → ② 看靜態表（`Lift`、`Z > 1.96` 兼過 BH-FDR、`季度 Median > 0`、`Group RS Rank`）找主線 → ③ 看動態表（`ΔLift` + `Pace` / 波幅標準化 `Pace-VN` + 連續改善日數 `improve_streak`）抓轉折、避陷阱。
+   * **四象限標籤**：`🏆 LEADER`（`Z > 1.96 & Med63 > 0 & ΔLift >= 0`）、`⚠️ FALSE_STRENGTH`（`Lift > 1.5 & ΔLift < 0 & Pace < 0`，候選扣 3 分）、`🛡️ DEFENSIVE_ONLY`（`ΔLift > 0 & Med21 < 0`）、`🌱 EARLY_TURN`（`Lift < 1 & Pace-VN 前 20% & ΔLift > 0`）。
+   * **RS 自動浮現主題（零人手名單）**：取全市場 `RS3M >= 85` 且 `DV20 >= $5M` 領頭股，以 63D 日回報相關系數（`ρ >= 0.5`）層次聚類並自動命名、按 `RS × Pace` 排前 8 組、以 Jaccard 追蹤出現日數 `age_days`，前 3 組領頭股自動匯出至 TradingView `###Leading Groups`。
+3. **戰情室五維 Regime Score（`0–100`，全程使用 Screener 真實歷史）**：
+   * `5D / 10D Ratio`（**30%**）＋ 真 `T2108 (>40MA)`（**25%**）＋ 四大指數 `SPY/QQQ/IWM/RSP` 站上 `21E/50M` 達標數 `0–8`（**25%**）＋ `SPY ATR(14)%` 波動平靜度（**10%**）＋ 當日升跌 `4%+` 脈衝比例（**10%**）。
    * **前端頂部風險鎖（Stockbee 5D Gate）**：`r5d < 1.0` 自動啟動鎖倉防守顯示 **`0.30% RISK`**（極弱時可降至 `0.25%`）；`r5d >= 1.0` 解鎖至 **`0.50% RISK`**（五維總分 `>= 65` 上調至 **`0.75% RISK`**）。
-3. **Paper Lab 實戰落盤三級體制對照**：
+4. **Paper Lab 實戰落盤三級體制對照**：
    * **Bullish Stage 2（強勢牛市）**：Tier S `0.75%–1.0%`；Tier A `0.50%`；Tier B `0.25%` 試水溫。
    * **Breadth-Thrust Recovery / Selective（寬度先行回暖）**：當 `UP4_DN4_Ratio_5D >= 1.5–2.0`、`10D >= 1.0` 且 `Net_52W_Highs > 0`，即使 `SPY/QQQ < SMA50`，每日仍須主動就合資格 Tier S 與乾淨 Tier A 部署 **`1–3` 張非重疊板塊 `BUY_STOP` 條件單**，單筆風險 **`0.25%–0.35%`**（基準 `0.25%`），交由市場觸發價過濾真突破。
    * **True Defensive / Bear Bounce Trap（真正防守）**：當 `UP4_DN4_Ratio_5D < 1.0`、`>SMA20 < 35%` 或 `Net_52W_Highs < 0` 兼 5D 寬度走弱，維持 **100% 現金（0 新單）**，或僅極嚴格限制 Tier S `<= 0.25%`。

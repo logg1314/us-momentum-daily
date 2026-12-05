@@ -849,6 +849,9 @@
             <div id="index-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
             <div id="breadth-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
 
+            <!-- V5.3 Dual Breadth (A Stockbee Strict vs B Kelileo Raw) -->
+            <div id="dual-breadth-panel" class="hidden rounded-[3px] bg-[#09100e] border border-[#243B2E] p-3 space-y-2"></div>
+
             <!-- 預設收合：跨資產宏觀條 (DXY / CL / GC / HG) -->
             <div class="rounded-[3px] bg-[#09100e] border border-[#22322b] p-2.5">
               <div class="flex items-center justify-between">
@@ -865,12 +868,20 @@
                     <h3 id="breadth-chart-title" class="text-sm font-bold text-slate-100">Stockbee Primary Breadth（升跌 4%+ 柱形）</h3>
                     <p id="breadth-chart-sub" class="text-[11px] text-slate-400">向上綠柱＝升 4%+ 家數；向下紅柱＝跌 4%+ 家數</p>
                   </div>
-                  <div class="flex flex-wrap bg-[#111b17] p-0.5 rounded-lg border border-[#22322b] text-[11px] font-bold">
-                    <button type="button" data-bview="bars4" class="bview-btn px-2 py-1 rounded bg-amber-500/20 text-amber-300">4% 柱形</button>
-                    <button type="button" data-bview="regime" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">Regime 趨勢</button>
-                    <button type="button" data-bview="ratios" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">5D/10D 比率</button>
-                    <button type="button" data-bview="t2108" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">T2108 均線%</button>
-                    <button type="button" data-bview="nhnl" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">52週淨新高</button>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <div id="bsrc-btns" class="flex bg-[#0d1613] p-0.5 rounded-lg border border-[#243B2E] text-[10px] font-extrabold">
+                      <button type="button" data-bsrc="A" class="bsrc-btn px-2 py-1 rounded bg-emerald-500/20 text-emerald-300">🅐 Stockbee</button>
+                      <button type="button" data-bsrc="B" class="bsrc-btn px-2 py-1 rounded text-slate-400 hover:text-white">🅑 Kelileo</button>
+                      <button type="button" data-bsrc="BOTH" class="bsrc-btn px-2 py-1 rounded text-slate-400 hover:text-white">疊加</button>
+                    </div>
+                    <div class="flex flex-wrap bg-[#111b17] p-0.5 rounded-lg border border-[#22322b] text-[11px] font-bold">
+                      <button type="button" data-bview="bars4" class="bview-btn px-2 py-1 rounded bg-amber-500/20 text-amber-300">4% 柱形</button>
+                      <button type="button" data-bview="regime" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">Regime 趨勢</button>
+                      <button type="button" data-bview="ratios" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">5D/10D 比率</button>
+                      <button type="button" data-bview="t2108" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">T2108 均線%</button>
+                      <button type="button" data-bview="nhnl" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">52週淨新高</button>
+                      <button type="button" data-bview="mom" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">動力股%</button>
+                    </div>
                   </div>
                 </div>
                 <div id="breadth-chart-box" class="w-full overflow-x-auto"></div>
@@ -952,6 +963,35 @@
           <div id="rrg-chart-box" class="w-full overflow-x-auto"></div>
         </div>
         <div id="sector-panel-heatmap" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2"></div>
+      </section>
+
+      <!-- PART 02B (V5.3): 行業動力（等權寬度 Lift/Z/ΔLift/Pace）× RS 自動浮現主題 -->
+      <section id="v53-industry-section" class="hud-card hud-corners p-3 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-[#C9A24D]/60 hud-gold-text text-xs font-extrabold">2B</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-100">行業動力結構（等權 Lift / Z / ΔLift / Pace）× RS 自動主題</h2>
+          </div>
+          <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-lg border border-[#22322b] text-xs font-bold">
+            <button type="button" data-iview="level" class="iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300">水平表 (Z 過濾)</button>
+            <button type="button" data-iview="dir" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">變強 / 變弱</button>
+            <button type="button" data-iview="quad" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">四象限總覽</button>
+          </div>
+        </div>
+
+        <!-- RS 自動浮現主題卡片 -->
+        <div id="emergent-themes-wrap" class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300">🔥 RS 自動浮現主題（63D 相關聚類 · 零人手名單）</span>
+            <span id="emergent-themes-meta" class="text-[11px] text-slate-400">--</span>
+          </div>
+          <div id="emergent-themes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- 行業動力統計條 + 主表 -->
+        <div id="industry-summary-bar" class="text-[11px] text-slate-300 bg-[#080e0c] border border-[#22322b] rounded-[3px] px-3 py-2 flex flex-wrap gap-x-4 gap-y-1"></div>
+        <div id="industry-momentum-box" class="w-full overflow-x-auto"></div>
+        <div id="sub-industry-drawer" class="hidden rounded-[3px] bg-[#0a120f] border border-[#C9A24D]/50 p-3 space-y-2"></div>
       </section>
 
       <!-- PART 03: 核心普通股與 Massive 異動 -->
@@ -1435,6 +1475,8 @@ var ACTIVE_MAINTAB = "equities";
 var ACTIVE_SYMBOL = "SPY";
 var ACTIVE_TF = "1D";
 var ACTIVE_BVIEW = "bars4";
+var ACTIVE_BSRC = "A";
+var ACTIVE_IVIEW = "level";
 var ACTIVE_SVIEW = "cards";
 var ACTIVE_BUCKET = "ALL";
 var ACTIVE_RRG_QUAD = "ALL";
@@ -2510,27 +2552,116 @@ function recalcCurrentRegimeFromInputs() {
   }
 }
 
+function renderDualBreadthPanel() {
+  var panel = document.getElementById("dual-breadth-panel");
+  if (!panel) return;
+  var bd = (CURRENT_REPORT.breadth && CURRENT_REPORT.breadth.dual) || SUMMARY.breadth_dual || null;
+  if (!bd || !bd.A || !bd.B) { panel.classList.add("hidden"); return; }
+  panel.classList.remove("hidden");
+  var a = bd.A, b = bd.B, cf = bd.confirm || {}, atr = bd.index_atr || {}, msp = bd.mom_share_pctile || {};
+  var st = cf.status || "ALIGNED";
+  var stBadge = st === "THRUST" ? '<span class="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-[10px] font-extrabold">🚀 THRUST 共振</span>'
+    : (st === "HALF_DAY_USE_B" ? '<span class="px-2 py-0.5 rounded bg-sky-500/25 border border-sky-400 text-sky-200 text-[10px] font-extrabold">🌓 半日市（評分自動切 🅑）</span>'
+    : (st.indexOf("DIVERGE") === 0 ? '<span class="px-2 py-0.5 rounded bg-rose-500/25 border border-rose-400 text-rose-200 text-[10px] font-extrabold">⚠️ ' + (st === "DIVERGE_HOLLOW_RALLY" ? "無量反彈背離" : "隱性拋售背離") + '</span>'
+    : '<span class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold">✅ 🅐🅑 同向確認</span>'));
+  var vUp = cf.vol_confirm_up != null ? (Math.round(cf.vol_confirm_up * 100) + "%") : "--";
+  var vDn = cf.vol_confirm_dn != null ? (Math.round(cf.vol_confirm_dn * 100) + "%") : "--";
+  var msVal = b.mom_share != null ? (Number(b.mom_share).toFixed(1) + "%") : "--";
+  var msColor = b.mom_share == null ? "text-slate-300" : (b.mom_share <= 6.3 ? "text-rose-400" : (b.mom_share < 15.4 ? "text-amber-300" : (b.mom_share >= 31.1 ? "text-orange-400" : "text-emerald-300")));
+  function fmtN(v, suf) { return (v == null || isNaN(v)) ? "—" : (Number(v).toFixed(1) + (suf || "")); }
+  function fmtAtr(v) { if (v == null || isNaN(v)) return "—"; var s = (v >= 0 ? "+" : "") + Number(v).toFixed(2) + " ATR"; return '<span class="' + (v <= -3 ? "text-rose-400" : (v >= 3 ? "text-amber-300" : (v >= 0 ? "text-emerald-300" : "text-slate-300"))) + '">' + s + '</span>'; }
+
+  panel.innerHTML =
+    '<div class="flex flex-wrap items-center justify-between gap-2">'
+    + '<div class="flex items-center gap-2"><span class="text-xs font-extrabold text-amber-300">Dual Market Breadth 雙讀數對照</span>' + stBadge + '</div>'
+    + '<div class="flex flex-wrap items-center gap-3 text-[11px] font-mono-hud">'
+    + '<span>動力股佔比 <b class="' + msColor + '">' + msVal + '</b> <span class="text-slate-500">(' + (b.mom_n || 0) + '/' + (b.mom_base || 0) + ' · 10Y中位 15.4%)</span></span>'
+    + '<span>SPY/QQQ 距50E ' + fmtAtr(atr.SPY) + ' / ' + fmtAtr(atr.QQQ) + '</span>'
+    + '</div></div>'
+    + '<div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px] font-mono-hud">'
+    + '<div class="p-2 rounded bg-[#0c1512] border border-emerald-800/40">'
+    + '<div class="flex justify-between text-[10px] text-emerald-300 font-bold mb-1"><span>🅐 Stockbee 嚴格版（量能遞增 · 計分主源）</span><span>N=' + (a.n || 0) + '</span></div>'
+    + '<div class="grid grid-cols-3 gap-1"><div>UP4/DN4: <b class="text-white">' + a.up4 + '/' + a.dn4 + '</b></div><div>5D/10D: <b class="text-amber-300">' + Number(a.r5 || 0).toFixed(2) + '/' + Number(a.r10 || 0).toFixed(2) + '</b></div><div>NH-NL: <b class="' + pctClass(a.nhnl) + '">' + (a.nhnl >= 0 ? "+" : "") + (a.nhnl || 0) + '</b></div>'
+    + '<div>>20d: <b>' + fmtN(a.p20, "%") + '</b></div><div>T2108(>40d): <b class="text-white">' + fmtN(a.p40, "%") + '</b></div><div>>50/200d: <b>' + fmtN(a.p50, "%") + '/' + fmtN(a.p200, "%") + '</b></div></div></div>'
+    + '<div class="p-2 rounded bg-[#0c1512] border border-sky-800/40">'
+    + '<div class="flex justify-between text-[10px] text-sky-300 font-bold mb-1"><span>🅑 Kelileo 版（CS+ADR ≥$5 ≥300k · 確認源）</span><span>N=' + (b.n || 0) + '</span></div>'
+    + '<div class="grid grid-cols-3 gap-1"><div>UP4/DN4: <b class="text-white">' + b.up4 + '/' + b.dn4 + '</b></div><div>5D/10D: <b class="text-sky-300">' + Number(b.r5 || 0).toFixed(2) + '/' + Number(b.r10 || 0).toFixed(2) + '</b></div><div>NH-NL: <b class="' + pctClass(b.nhnl) + '">' + (b.nhnl >= 0 ? "+" : "") + (b.nhnl || 0) + '</b></div>'
+    + '<div>>20d: <b>' + fmtN(b.p20, "%") + '</b></div><div>>40d: <b class="text-white">' + fmtN(b.p40, "%") + '</b></div><div>>50/200d: <b>' + fmtN(b.p50, "%") + '/' + fmtN(b.p200, "%") + '</b></div></div></div>'
+    + '<div class="p-2 rounded bg-[#0c1512] border border-[#22322b] flex flex-col justify-between">'
+    + '<div class="text-[10px] text-amber-300 font-bold mb-1">Δ 量能確認比率（🅐 ÷ 🅑）</div>'
+    + '<div class="grid grid-cols-2 gap-1"><div>升 4% 量能確認: <b class="text-emerald-300">' + vUp + '</b></div><div>跌 4% 量能確認: <b class="text-rose-300">' + vDn + '</b></div></div>'
+    + '<div class="text-[10px] text-slate-400 mt-1">低確認比率＋🅑轉強＝無量反彈警號；同步 ≥300＝真 Thrust</div></div></div>';
+}
+
 function renderBreadthChart() {
-  var hist = (SUMMARY.breadth_history || []).slice(-25);
+  var hist = (SUMMARY.breadth_history || []).slice(-40);
   var box = document.getElementById("breadth-chart-box");
   if (!hist.length) { box.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">等待寬度歷史數據...</p>'; return; }
-  var w = 720, h = 210, padL = 42, padR = 16, padT = 18, padB = 26, plotW = w - padL - padR, plotH = h - padT - padB, n = hist.length;
+  var w = 720, h = 215, padL = 42, padR = 16, padT = 18, padB = 26, plotW = w - padL - padR, plotH = h - padT - padB, n = hist.length;
   var titleEl = document.getElementById("breadth-chart-title"), subEl = document.getElementById("breadth-chart-sub");
+  var useB = (ACTIVE_BSRC === "B");
+  var isBoth = (ACTIVE_BSRC === "BOTH");
+  var srcTag = isBoth ? "🅐+🅑 疊加" : (useB ? "🅑 Kelileo" : "🅐 Stockbee");
+
+  function xAt(idx) { return n === 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW; }
+
+  if (ACTIVE_BVIEW === "mom") {
+    titleEl.textContent = "動力股佔比走勢（63日 ≥20% · 成交額 ≥$5M）";
+    subEl.textContent = "金線：動力股佔比 % · 參考虛線：6.3%(p10 恐慌) / 15.4%(10Y中位) / 31.1%(p90 過熱)";
+    var maxM = 45;
+    for (var i = 0; i < n; i++) if (hist[i].b_mom_share != null) maxM = Math.max(maxM, hist[i].b_mom_share + 5);
+    function yM(v) { return padT + plotH - (Math.max(0, Math.min(maxM, v)) / maxM) * plotH; }
+    var pts = [], labels = "";
+    for (var i = 0; i < n; i++) {
+      var x = xAt(i).toFixed(1);
+      if (hist[i].b_mom_share != null) pts.push(x + "," + yM(hist[i].b_mom_share).toFixed(1));
+      if (i % Math.max(1, Math.ceil(n / 10)) === 0 || i === n - 1) labels += '<text x="' + x + '" y="' + (h - 7) + '" text-anchor="middle" fill="#94a3b8" font-size="10">' + hist[i].date + '</text>';
+    }
+    var bands = [[6.3, "#f43f5e", "p10 6.3%"], [15.4, "#94a3b8", "Med 15.4%"], [31.1, "#f59e0b", "p90 31.1%"]];
+    var bLines = bands.map(function(b) {
+      var yy = yM(b[0]).toFixed(1);
+      return '<line x1="' + padL + '" y1="' + yy + '" x2="' + (w - padR) + '" y2="' + yy + '" stroke="' + b[1] + '" stroke-opacity="0.55" stroke-dasharray="4,4" />'
+        + '<text x="' + (padL - 4) + '" y="' + (Number(yy) + 3) + '" text-anchor="end" fill="' + b[1] + '" font-size="9">' + b[0] + '%</text>';
+    }).join("");
+    box.innerHTML = pts.length
+      ? '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[460px]">' + bLines + '<polyline fill="none" stroke="#d4af37" stroke-width="2.4" points="' + pts.join(" ") + '" />' + labels + '</svg>'
+      : '<p class="text-xs text-slate-500 py-8 text-center">等待 V5.3 Screener 產生動力股佔比歷史...</p>';
+    return;
+  }
 
   if (ACTIVE_BVIEW === "bars4" || ACTIVE_BVIEW === "nhnl") {
     var isNh = ACTIVE_BVIEW === "nhnl";
-    titleEl.textContent = isNh ? "52 週淨新高減新低（Net 52W Highs - Lows）" : ("Stockbee Primary Breadth（近 " + n + " 日升跌 4%+ 柱形）");
-    subEl.textContent = isNh ? "正值綠柱代表創高擴散，負值紅柱代表破底擴散" : "向上綠柱＝單日升 4%+ 家數；向下紅柱＝單日跌 4%+ 家數";
+    titleEl.textContent = isNh ? ("52 週淨新高減新低 [" + srcTag + "]") : ("升跌 4%+ 脈搏 [" + srcTag + " · 近 " + n + " 日]");
+    subEl.textContent = isNh ? "正值綠柱＝創高擴散，負值紅柱＝破底擴散（真實統計，無估算值）" : (isBoth ? "深柱＝🅐 Stockbee 量能確認 · 淺外框＝🅑 Kelileo 純價格" : "向上綠柱＝單日升 4%+ 家數；向下紅柱＝單日跌 4%+ 家數");
     var maxV = isNh ? 50 : 100;
-    for (var i = 0; i < n; i++) maxV = Math.max(maxV, isNh ? Math.abs(hist[i].nhnl || 0) : Math.max(hist[i].up4 || 0, hist[i].dn4 || 0));
-    var midY = padT + plotH / 2, step = plotW / n, bw = Math.max(6, Math.min(20, step * 0.65)), bars = "", labels = "";
+    for (var i = 0; i < n; i++) {
+      var uA = hist[i].up4 || 0, dA = hist[i].dn4 || 0, uB = hist[i].b_up4 != null ? hist[i].b_up4 : uA, dB = hist[i].b_dn4 != null ? hist[i].b_dn4 : dA;
+      var nhV = useB ? (hist[i].b_nhnl != null ? hist[i].b_nhnl : hist[i].nhnl) : hist[i].nhnl;
+      if (isNh && nhV != null) maxV = Math.max(maxV, Math.abs(nhV));
+      else if (!isNh) maxV = Math.max(maxV, isBoth ? Math.max(uA, dA, uB, dB) : (useB ? Math.max(uB, dB) : Math.max(uA, dA)));
+    }
+    var midY = padT + plotH / 2, step = plotW / n, bw = Math.max(4, Math.min(16, step * 0.68)), bars = "", labels = "";
     for (var i = 0; i < n; i++) {
       var x = padL + i * step + (step - bw) / 2;
       if (isNh) {
-        var v = hist[i].nhnl || 0, bh = (Math.abs(v) / maxV) * (plotH / 2 - 4);
-        bars += '<rect x="' + x.toFixed(1) + '" y="' + (v >= 0 ? (midY - bh) : midY).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, bh).toFixed(1) + '" fill="' + (v >= 0 ? "#10b981" : "#f43f5e") + '" rx="1.5" />';
+        var v = useB ? (hist[i].b_nhnl != null ? hist[i].b_nhnl : hist[i].nhnl) : hist[i].nhnl;
+        if (v != null) {
+          var bh = (Math.abs(v) / maxV) * (plotH / 2 - 4);
+          bars += '<rect x="' + x.toFixed(1) + '" y="' + (v >= 0 ? (midY - bh) : midY).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, bh).toFixed(1) + '" fill="' + (v >= 0 ? "#10b981" : "#f43f5e") + '" rx="1.5" />';
+        }
+      } else if (isBoth) {
+        var uB = hist[i].b_up4 != null ? hist[i].b_up4 : 0, dB = hist[i].b_dn4 != null ? hist[i].b_dn4 : 0;
+        var uA = hist[i].up4 || 0, dA = hist[i].dn4 || 0;
+        var uhB = (uB / maxV) * (plotH / 2 - 4), dhB = (dB / maxV) * (plotH / 2 - 4);
+        var uhA = (uA / maxV) * (plotH / 2 - 4), dhA = (dA / maxV) * (plotH / 2 - 4);
+        bars += '<rect x="' + x.toFixed(1) + '" y="' + (midY - uhB).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, uhB).toFixed(1) + '" fill="#10b981" fill-opacity="0.28" rx="1" />';
+        bars += '<rect x="' + x.toFixed(1) + '" y="' + midY.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, dhB).toFixed(1) + '" fill="#f43f5e" fill-opacity="0.28" rx="1" />';
+        bars += '<rect x="' + (x + bw * 0.2).toFixed(1) + '" y="' + (midY - uhA).toFixed(1) + '" width="' + (bw * 0.6).toFixed(1) + '" height="' + Math.max(1, uhA).toFixed(1) + '" fill="#10b981" rx="1" />';
+        bars += '<rect x="' + (x + bw * 0.2).toFixed(1) + '" y="' + midY.toFixed(1) + '" width="' + (bw * 0.6).toFixed(1) + '" height="' + Math.max(1, dhA).toFixed(1) + '" fill="#f43f5e" rx="1" />';
       } else {
-        var uh = ((hist[i].up4 || 0) / maxV) * (plotH / 2 - 4), dh = ((hist[i].dn4 || 0) / maxV) * (plotH / 2 - 4);
+        var uV = useB ? (hist[i].b_up4 != null ? hist[i].b_up4 : hist[i].up4) : hist[i].up4;
+        var dV = useB ? (hist[i].b_dn4 != null ? hist[i].b_dn4 : hist[i].dn4) : hist[i].dn4;
+        var uh = ((uV || 0) / maxV) * (plotH / 2 - 4), dh = ((dV || 0) / maxV) * (plotH / 2 - 4);
         bars += '<rect x="' + x.toFixed(1) + '" y="' + (midY - uh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, uh).toFixed(1) + '" fill="#10b981" rx="1.5" />';
         bars += '<rect x="' + x.toFixed(1) + '" y="' + midY.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, dh).toFixed(1) + '" fill="#f43f5e" rx="1.5" />';
       }
@@ -2541,25 +2672,187 @@ function renderBreadthChart() {
   }
 
   var maxV = (ACTIVE_BVIEW === "ratios") ? 2.5 : 100;
-  if (ACTIVE_BVIEW === "ratios") { titleEl.textContent = "Stockbee 5D / 10D Ratio 趨勢"; subEl.textContent = "金線：5D Ratio · 青線：10D Ratio · 1.0 為分水嶺"; for (var i = 0; i < n; i++) maxV = Math.max(maxV, (hist[i].r5 || 0) + 0.3, (hist[i].r10 || 0) + 0.3); }
-  else if (ACTIVE_BVIEW === "regime") { titleEl.textContent = "五維 Regime Score vs 5D 加權均 / 10D 均"; subEl.textContent = "金實線：每日分數 · 青線：5D 加權均 · 灰虛線：10D 均"; }
-  else { titleEl.textContent = "T2108（% > 40MA）與 50MA / 200MA 佔比趨勢"; subEl.textContent = "金線：T2108 · 綠線：>50MA · 藍線：>200MA"; }
+  if (ACTIVE_BVIEW === "ratios") {
+    titleEl.textContent = "5D / 10D Ratio 趨勢 [" + srcTag + "]";
+    subEl.textContent = isBoth ? "金線：🅐 10D Ratio · 青虛線：🅑 10D Ratio · 1.0 為分水嶺" : "金線：5D Ratio · 青線：10D Ratio · 1.0 為分水嶺";
+    for (var i = 0; i < n; i++) {
+      var r5v = useB ? (hist[i].b_r5 != null ? hist[i].b_r5 : hist[i].r5) : hist[i].r5;
+      var r10v = useB ? (hist[i].b_r10 != null ? hist[i].b_r10 : hist[i].r10) : hist[i].r10;
+      maxV = Math.max(maxV, (r5v || 0) + 0.3, (r10v || 0) + 0.3, (hist[i].b_r10 || 0) + 0.3);
+    }
+  } else if (ACTIVE_BVIEW === "regime") {
+    titleEl.textContent = "五維 Regime Score（🅐計分 · 半日市自動切🅑）";
+    subEl.textContent = "金實線：每日分數 · 青線：5D 加權均 · 灰虛線：10D 均";
+  } else {
+    titleEl.textContent = "真實均線佔比 [" + srcTag + "]（T2108 >40MA / >50MA / >200MA）";
+    subEl.textContent = "金線：真 T2108 (>40MA) · 綠線：>50MA · 藍線：>200MA（零估算值）";
+  }
 
-  function xAt(idx) { return n === 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW; }
   function yAt(v) { return padT + plotH - (Math.max(0, Math.min(maxV, v)) / maxV) * plotH; }
   var p1 = [], p2 = [], p3 = [], labels = "";
   for (var i = 0; i < n; i++) {
     var x = xAt(i).toFixed(1);
-    if (ACTIVE_BVIEW === "ratios") { p1.push(x + "," + yAt(hist[i].r5 || 0).toFixed(1)); p2.push(x + "," + yAt(hist[i].r10 || 0).toFixed(1)); }
-    else if (ACTIVE_BVIEW === "regime") { p1.push(x + "," + yAt(hist[i].score || 0).toFixed(1)); p2.push(x + "," + yAt(hist[i].score_ema5 != null ? hist[i].score_ema5 : (hist[i].score || 0)).toFixed(1)); p3.push(x + "," + yAt(hist[i].score_sma10 != null ? hist[i].score_sma10 : (hist[i].score || 0)).toFixed(1)); }
-    else { p1.push(x + "," + yAt(hist[i].t2108 || 0).toFixed(1)); p2.push(x + "," + yAt(hist[i].ma50 || 0).toFixed(1)); p3.push(x + "," + yAt(hist[i].ma200 || 0).toFixed(1)); }
+    if (ACTIVE_BVIEW === "ratios") {
+      if (isBoth) {
+        if (hist[i].r10 != null) p1.push(x + "," + yAt(hist[i].r10).toFixed(1));
+        if (hist[i].b_r10 != null) p2.push(x + "," + yAt(hist[i].b_r10).toFixed(1));
+      } else {
+        var r5v = useB ? (hist[i].b_r5 != null ? hist[i].b_r5 : hist[i].r5) : hist[i].r5;
+        var r10v = useB ? (hist[i].b_r10 != null ? hist[i].b_r10 : hist[i].r10) : hist[i].r10;
+        if (r5v != null) p1.push(x + "," + yAt(r5v).toFixed(1));
+        if (r10v != null) p2.push(x + "," + yAt(r10v).toFixed(1));
+      }
+    } else if (ACTIVE_BVIEW === "regime") {
+      p1.push(x + "," + yAt(hist[i].score || 0).toFixed(1));
+      p2.push(x + "," + yAt(hist[i].score_ema5 != null ? hist[i].score_ema5 : (hist[i].score || 0)).toFixed(1));
+      p3.push(x + "," + yAt(hist[i].score_sma10 != null ? hist[i].score_sma10 : (hist[i].score || 0)).toFixed(1));
+    } else {
+      var t40 = useB ? (hist[i].b_p40 != null ? hist[i].b_p40 : hist[i].t2108) : hist[i].t2108;
+      var t50 = useB ? (hist[i].b_ma50 != null ? hist[i].b_ma50 : hist[i].ma50) : hist[i].ma50;
+      var t200 = useB ? (hist[i].b_ma200 != null ? hist[i].b_ma200 : hist[i].ma200) : hist[i].ma200;
+      if (t40 != null) p1.push(x + "," + yAt(t40).toFixed(1));
+      if (t50 != null) p2.push(x + "," + yAt(t50).toFixed(1));
+      if (t200 != null) p3.push(x + "," + yAt(t200).toFixed(1));
+    }
     if (i % Math.max(1, Math.ceil(n / 10)) === 0 || i === n - 1) labels += '<text x="' + x + '" y="' + (h - 7) + '" text-anchor="middle" fill="#94a3b8" font-size="10">' + hist[i].date + '</text>';
+  }
+  if (!p1.length && !p2.length) {
+    box.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">此檢視需要 Screener 真實均線歷史（Grouped 後備模式不顯示估算值）。</p>';
+    return;
   }
   var refY = yAt(ACTIVE_BVIEW === "ratios" ? 1.0 : 50).toFixed(1);
   box.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[460px]"><line x1="' + padL + '" y1="' + refY + '" x2="' + (w - padR) + '" y2="' + refY + '" stroke="#475569" stroke-dasharray="4,4" />'
     + (p3.length ? '<polyline fill="none" stroke="' + (ACTIVE_BVIEW === "regime" ? "#94a3b8" : "#38bdf8") + '" stroke-width="1.5" points="' + p3.join(" ") + '" />' : '')
-    + '<polyline fill="none" stroke="' + (ACTIVE_BVIEW === "t2108" ? "#10b981" : "#2dd4bf") + '" stroke-width="2" points="' + p2.join(" ") + '" />'
-    + '<polyline fill="none" stroke="#d4af37" stroke-width="2.3" points="' + p1.join(" ") + '" />' + labels + '</svg>';
+    + (p2.length ? '<polyline fill="none" stroke="' + (ACTIVE_BVIEW === "t2108" ? "#10b981" : "#2dd4bf") + '" stroke-width="2" ' + (isBoth ? 'stroke-dasharray="4,3"' : '') + ' points="' + p2.join(" ") + '" />' : '')
+    + (p1.length ? '<polyline fill="none" stroke="#d4af37" stroke-width="2.3" points="' + p1.join(" ") + '" />' : '') + labels + '</svg>';
+}
+
+function renderIndustryAndThemes() {
+  var sec = document.getElementById("v53-industry-section");
+  if (!sec) return;
+  var themes = SUMMARY.themes_emergent || [];
+  var im = SUMMARY.industry_momentum || {};
+  var thGrid = document.getElementById("emergent-themes-grid");
+  var thMeta = document.getElementById("emergent-themes-meta");
+  if (themes.length) {
+    thMeta.textContent = "共發現 " + themes.length + " 組高相關強勢群組";
+    thGrid.innerHTML = themes.map(function(c) {
+      var ageBadge = c.age_days <= 2 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">NEW D' + c.age_days + '</span>' : '<span class="px-1.5 py-0.5 rounded bg-[#15221d] text-slate-300 text-[10px]">D' + c.age_days + '</span>';
+      var tks = (c.top_tickers || []).map(function(tk) {
+        return '<button type="button" data-sym="' + tk + '" class="view-candle-btn px-1.5 py-0.5 rounded bg-[#14221c] hover:bg-[#1e332a] text-amber-300 font-mono-hud text-[10px] font-bold">' + tk + '</button>';
+      }).join(" ");
+      return '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#243B2E] flex flex-col justify-between gap-1.5">'
+        + '<div class="flex items-start justify-between gap-1"><span class="text-xs font-extrabold text-white leading-tight">' + c.name + '</span>' + ageBadge + '</div>'
+        + '<div class="grid grid-cols-3 gap-1 text-[10px] font-mono-hud text-slate-300"><div>人數 <b class="text-white">' + c.size + '</b></div><div>RS <b class="text-amber-300">' + c.med_rs + '</b></div><div>Pace <b class="' + pctClass(c.pace) + '">' + (c.pace >= 0 ? "+" : "") + c.pace + '</b></div></div>'
+        + '<div class="flex flex-wrap gap-1 pt-0.5">' + tks + '</div></div>';
+    }).join("");
+    bindCandleButtons();
+  } else {
+    thMeta.textContent = "等待 V5.3 Screener 數據...";
+    thGrid.innerHTML = '<p class="col-span-full text-xs text-slate-500">跑完 V5.3 Screener 後自動浮現 RS 領頭群組。</p>';
+  }
+
+  var sumBar = document.getElementById("industry-summary-bar");
+  var box = document.getElementById("industry-momentum-box");
+  var drawer = document.getElementById("sub-industry-drawer");
+  drawer.classList.add("hidden");
+  var rows = im.industries || [];
+  var sm = im.summary || {};
+  if (!rows.length) {
+    sumBar.innerHTML = '<span>等待行業分類快取 (industry_map.json) 與 V5.3 Screener 完成...</span>';
+    box.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">尚無行業動力數據</p>';
+    return;
+  }
+  var corrNote = (sm.delta_lift_pace_corr != null && sm.delta_lift_pace_corr < 0.3) ? ' <span class="text-amber-300">（低相關：兩欄要一齊睇）</span>' : '';
+  sumBar.innerHTML =
+    '<span>分析池 <b>' + sm.total_analyzed + '</b> 隻 · 動力股 <b>' + sm.mom_total + '</b> (' + sm.overall_penetration_pct + '%)</span>'
+    + '<span>Z>1.96: <b class="text-emerald-300">' + sm.passed_z_pos + '</b>/' + sm.industries_evaluated + ' (期望噪音 ' + sm.expected_fp + ' · FDR過關 <b class="text-amber-300">' + sm.passed_fdr_pos + '</b>)</span>'
+    + '<span>ΔLift-Pace 相關: <b>' + (sm.delta_lift_pace_corr != null ? sm.delta_lift_pace_corr : "--") + '</b>' + corrNote + '</span>'
+    + '<span>分類覆蓋率: <b class="' + ((sm.coverage_pct || 0) >= 95 ? "text-emerald-300" : "text-amber-300") + '">' + sm.coverage_pct + '%</b></span>';
+
+  var qBadge = function(q) {
+    if (q === "LEADER") return '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🏆 主線</span>';
+    if (q === "FALSE_STRENGTH") return '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">⚠️ 假強勢</span>';
+    if (q === "DEFENSIVE_ONLY") return '<span class="px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-200 text-[10px] font-bold">🛡️ 純抗跌</span>';
+    if (q === "EARLY_TURN" || q === "EARLY_TURN_WATCH") return '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">🌱 轉勢</span>';
+    return '<span class="text-slate-600 text-[10px]">—</span>';
+  };
+
+  if (ACTIVE_IVIEW === "quad") {
+    var qs = im.quadrants || {};
+    var qDefs = [
+      ["LEADER", "🏆 主線 (Z>1.96 · Med63>0 · ΔLift≥0)", "border-emerald-700/50 text-emerald-300"],
+      ["EARLY_TURN", "🌱 潛在領頭羊 (Lift<1 · Pace-VN 前20%)", "border-amber-600/50 text-amber-300"],
+      ["FALSE_STRENGTH", "⚠️ 假強勢 / 見頂警號 (Lift高但ΔLift/Pace負)", "border-rose-700/50 text-rose-300"],
+      ["DEFENSIVE_ONLY", "🛡️ 純抗跌 (ΔLift升但21日價跌)", "border-slate-600/60 text-slate-300"],
+    ];
+    box.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + qDefs.map(function(qd) {
+      var list = qs[qd[0]] || [];
+      return '<div class="p-3 rounded-[3px] bg-[#0b1310] border ' + qd[2].split(" ")[0] + '">'
+        + '<div class="text-xs font-extrabold ' + qd[2].split(" ")[1] + ' mb-1.5">' + qd[1] + ' (' + list.length + ')</div>'
+        + '<div class="flex flex-wrap gap-1.5">' + (list.length ? list.map(function(nm) {
+          return '<button type="button" data-ind="' + encodeURIComponent(nm) + '" class="ind-drill-btn px-2 py-0.5 rounded bg-[#14201b] hover:bg-[#1e3129] text-xs text-slate-100">' + nm + '</button>';
+        }).join("") : '<span class="text-xs text-slate-500">今日無符合行業</span>') + '</div></div>';
+    }).join("") + '</div>';
+  } else if (ACTIVE_IVIEW === "dir") {
+    function dirTbl(title, list, accent) {
+      return '<div class="rounded-[3px] bg-[#080e0c] border border-[#22322b] p-2.5"><h4 class="text-xs font-extrabold ' + accent + ' mb-2">' + title + '</h4>'
+        + '<table class="w-full text-[11px] font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1">行業</th><th>ΔLift</th><th>21D→今</th><th>Pace</th><th>21D Med</th><th>連升</th></tr></thead><tbody>'
+        + (list || []).map(function(r) {
+          return '<tr class="border-b border-[#16221d] hover:bg-[#111c18] cursor-pointer ind-drill-btn" data-ind="' + encodeURIComponent(r.industry) + '">'
+            + '<td class="py-1 font-sans font-bold text-slate-100">' + r.industry + '</td>'
+            + '<td class="text-center font-bold ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "+" : "") + r.delta_lift.toFixed(2) + '</td>'
+            + '<td class="text-center text-slate-400">' + r.lift_21d_ago.toFixed(2) + '→' + r.lift.toFixed(2) + '</td>'
+            + '<td class="text-center ' + pctClass(r.pace) + '">' + (r.pace >= 0 ? "+" : "") + r.pace.toFixed(1) + '%</td>'
+            + '<td class="text-center ' + pctClass(r.med21) + '">' + (r.med21 >= 0 ? "+" : "") + r.med21.toFixed(1) + '%</td>'
+            + '<td class="text-center text-amber-300">' + (r.improve_streak ? ("D" + r.improve_streak) : "—") + '</td></tr>';
+        }).join("") + '</tbody></table></div>';
+    }
+    box.innerHTML = '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">'
+      + dirTbl("▲ 動能明顯變強（ΔLift 前 7）", im.top_rising, "text-emerald-300")
+      + dirTbl("▼ 動能明顯變弱（ΔLift 尾 7）", im.top_falling, "text-rose-300") + '</div>';
+  } else {
+    box.innerHTML = '<table class="w-full text-[11px] font-mono-hud min-w-[760px]"><thead class="text-slate-400 border-b border-[#243B2E] text-[10px]"><tr>'
+      + '<th class="text-left py-1.5">行業（點擊展開子行業）</th><th>象限</th><th>Lift</th><th>Z (FDR)</th><th>季Med</th><th>ΔLift</th><th>Pace</th><th>Pace-VN</th><th>Grp RS (1W/4W)</th><th>滲透/Base</th>'
+      + '</tr></thead><tbody>'
+      + rows.map(function(r) {
+        var zTag = (r.z >= 0 ? "+" : "") + r.z.toFixed(2) + (Math.abs(r.z) > 1.96 ? " ✓" : "") + (r.fdr_pass ? ' <span class="text-amber-300">★</span>' : "");
+        var grs = r.group_rs_rank != null ? (r.group_rs_rank + ' <span class="text-[10px] text-slate-400">(' + (r.rs_rank_1w_chg != null ? ((r.rs_rank_1w_chg >= 0 ? "+" : "") + r.rs_rank_1w_chg) : "-") + '/' + (r.rs_rank_4w_chg != null ? ((r.rs_rank_4w_chg >= 0 ? "+" : "") + r.rs_rank_4w_chg) : "-") + ')</span>') : "—";
+        var rowCls = r.z > 1.96 ? "bg-emerald-950/20" : (r.z < -1.96 ? "bg-rose-950/15" : "");
+        return '<tr class="border-b border-[#16221d] hover:bg-[#13221c] cursor-pointer ind-drill-btn ' + rowCls + '" data-ind="' + encodeURIComponent(r.industry) + '">'
+          + '<td class="py-1.5 font-sans"><span class="font-bold text-slate-100">' + r.industry + '</span> <span class="text-[10px] text-slate-500">' + r.sector + '</span></td>'
+          + '<td class="text-center">' + qBadge(r.quadrant) + '</td>'
+          + '<td class="text-center font-bold text-white">' + r.lift.toFixed(2) + 'x</td>'
+          + '<td class="text-center ' + (r.z > 1.96 ? "text-emerald-300 font-bold" : (r.z < -1.96 ? "text-rose-400 font-bold" : "text-slate-400")) + '">' + zTag + '</td>'
+          + '<td class="text-center ' + pctClass(r.med63) + '">' + (r.med63 >= 0 ? "+" : "") + r.med63.toFixed(1) + '%</td>'
+          + '<td class="text-center ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "+" : "") + r.delta_lift.toFixed(2) + '</td>'
+          + '<td class="text-center ' + pctClass(r.pace) + '">' + (r.pace >= 0 ? "+" : "") + r.pace.toFixed(1) + '%</td>'
+          + '<td class="text-center ' + pctClass(r.pace_vn) + '">' + (r.pace_vn >= 0 ? "+" : "") + r.pace_vn.toFixed(2) + '</td>'
+          + '<td class="text-center text-sky-300 font-bold">' + grs + '</td>'
+          + '<td class="text-center text-slate-300">' + r.penetration_pct.toFixed(1) + '% (' + r.mom_n + '/' + r.base + ')</td></tr>';
+      }).join("") + '</tbody></table>';
+  }
+
+  box.querySelectorAll(".ind-drill-btn").forEach(function(el) {
+    el.addEventListener("click", function() {
+      var targetInd = decodeURIComponent(el.getAttribute("data-ind") || "");
+      var subs = (im.sub_industries || []).filter(function(s) { return s.industry === targetInd; });
+      drawer.classList.remove("hidden");
+      drawer.innerHTML = '<div class="flex items-center justify-between"><span class="text-xs font-extrabold text-amber-300">📂 子行業細分：' + targetInd + '（Empirical Bayes 收縮調整）</span>'
+        + '<button type="button" id="close-sub-drawer" class="text-xs text-slate-400 hover:text-white">✕ 關閉</button></div>'
+        + (subs.length ? '<table class="w-full text-[11px] font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1">子行業</th><th>收縮 Lift</th><th>季Med</th><th>21D Med</th><th>Pace</th><th>動力/Base</th></tr></thead><tbody>'
+          + subs.map(function(s) {
+            return '<tr class="border-b border-[#16221d]"><td class="py-1 font-sans text-slate-100">' + s.sub_industry + (s.small_sample ? ' <span class="text-[9px] text-amber-400">[細樣本]</span>' : '') + '</td>'
+              + '<td class="text-center font-bold text-white">' + s.lift_shrunk.toFixed(2) + 'x</td>'
+              + '<td class="text-center ' + pctClass(s.med63) + '">' + (s.med63 >= 0 ? "+" : "") + s.med63.toFixed(1) + '%</td>'
+              + '<td class="text-center ' + pctClass(s.med21) + '">' + (s.med21 >= 0 ? "+" : "") + s.med21.toFixed(1) + '%</td>'
+              + '<td class="text-center ' + pctClass(s.pace) + '">' + (s.pace >= 0 ? "+" : "") + s.pace.toFixed(1) + '%</td>'
+              + '<td class="text-center text-slate-300">' + s.mom_n + '/' + s.base + ' (' + s.penetration_pct.toFixed(1) + '%)</td></tr>';
+          }).join("") + '</tbody></table>' : '<p class="text-xs text-slate-400">此行業暫無 base ≥ 8 嘅細分子行業。</p>');
+      var cb = document.getElementById("close-sub-drawer");
+      if (cb) cb.onclick = function() { drawer.classList.add("hidden"); };
+    });
+  });
 }
 
 function renderYieldCurve() {
@@ -3080,7 +3373,9 @@ function renderScreenerTab() {
       + (isNr7 ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 text-[10px] font-bold">NR7</span>' : '')
       + (isExt ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px] font-bold">[WARN] EXT</span>' : '')
       + (PACE_RVOL_MAP[tk] ? '<span class="px-1.5 py-0.5 rounded-[2px] font-mono-hud text-[10px] font-extrabold ' + (PACE_RVOL_MAP[tk].pace_rvol >= 1.5 ? 'bg-[#C9A24D]/25 border border-[#C9A24D] text-[#E5C158]' : 'bg-[#132019] border border-[#243B2E] text-slate-300') + '">PACE ' + Number(PACE_RVOL_MAP[tk].pace_rvol).toFixed(2) + 'x</span>' : '')
-      + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + trackLbl + ' · ' + (r.Theme || "") + '</p></div>'
+      + (r.Industry_Quadrant === "LEADER" ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🏆主線</span>' : (r.Industry_Quadrant === "FALSE_STRENGTH" ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">⚠️假強勢</span>' : (r.Industry_Quadrant === "EARLY_TURN" ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">🌱轉勢</span>' : '')))
+      + (r.Group_RS_Rank ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-mono-hud font-bold">GrpRS ' + r.Group_RS_Rank + '</span>' : '')
+      + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + trackLbl + ' · ' + (r.Sub_Industry || r.Industry || r.Theme || "") + (r.Theme_Cluster ? (' <span class="text-emerald-300">[' + r.Theme_Cluster + ']</span>') : '') + '</p></div>'
       + '<a href="' + tvUrl(tk) + '" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] font-extrabold shrink-0">TV↗</a></div>'
       + '<button type="button" id="scr-mini-' + tk + '" data-sym="' + tk + '" class="compact-hide view-candle-btn block w-full" title="白: 10EMA · 青: 20EMA · 綠虛線: Buy Stop · 紅虛線: Hard Stop">' + buildMiniCandleSvg(minis[tk], pv, st5) + '</button>'
       + '<div class="grid grid-cols-3 gap-1 text-[10px] font-bold bg-[#080e0c] p-2 rounded-lg border border-[#1a2822]">'
@@ -3513,8 +3808,9 @@ function renderPaperTab() {
     if (dial) {
       var dCol = dial.dial_pct >= 75 ? "text-emerald-300" : (dial.dial_pct >= 50 ? "text-sky-300" : (dial.dial_pct >= 25 ? "text-amber-300" : "text-rose-400"));
       dialEl.innerHTML = '<div class="flex items-baseline justify-between"><span class="text-xl font-extrabold font-mono-hud ' + dCol + '">' + dial.dial_pct + '%</span><span class="text-[10px] text-slate-400">建議單筆 ' + dial.risk_per_trade_pct + '%</span></div>'
-        + '<div class="text-[10px] text-slate-400">最大總倉 ' + dial.max_gross_pct + '% · Regime ' + dial.regime_score + '</div>'
-        + (dial.equity_brake ? ('<div class="text-[10px] text-rose-300 font-bold">🛑 ' + dial.brake_reason + '</div>') : '<div class="text-[10px] text-slate-500">僅供建議（未強制覆寫 0.25R）</div>');
+        + '<div class="text-[10px] text-slate-400">最大總倉 ' + dial.max_gross_pct + '% · Regime ' + dial.regime_score + (dial.mom_share != null ? (' · 動力股 ' + dial.mom_share + '%') : '') + '</div>'
+        + (dial.confirm_status && dial.confirm_status !== "ALIGNED" ? ('<div class="text-[10px] ' + (dial.confirm_brake ? 'text-rose-300 font-bold' : 'text-emerald-300 font-bold') + '">Dual確認: ' + dial.confirm_status + '</div>') : '')
+        + ((dial.equity_brake || dial.confirm_brake) ? ('<div class="text-[10px] text-rose-300 font-bold">🛑 ' + dial.brake_reason + '</div>') : '<div class="text-[10px] text-slate-500">僅供建議（未強制覆寫 0.25R）</div>');
     } else {
       dialEl.innerHTML = '<p class="text-slate-500">等待 V5.1 數據同步...</p>';
     }
@@ -4186,9 +4482,10 @@ function applyDateReport(dateKey) {
     '<div class="p-2.5 rounded-[3px] bg-emerald-950/40 border border-emerald-700/40"><p class="text-[11px] text-emerald-300 font-semibold">單日升 4%+</p><p class="text-xl font-extrabold text-emerald-200">' + (br.up4 || 0) + '</p></div>'
     + '<div class="p-2.5 rounded-[3px] bg-rose-950/40 border border-rose-700/40"><p class="text-[11px] text-rose-300 font-semibold">單日跌 4%+</p><p class="text-xl font-extrabold text-rose-200">' + (br.dn4 || 0) + '</p></div>'
     + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">5D / 10D Ratio</p><p class="text-lg font-extrabold text-amber-300 mt-0.5">' + Number(br.ratio5d || 0).toFixed(2) + ' / ' + Number(br.ratio10d || 0).toFixed(2) + '</p></div>'
-    + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">T2108 (>40MA)</p><p class="text-xl font-extrabold text-white">' + Number(br.t2108 || 0).toFixed(1) + '%</p></div>'
-    + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">>200MA 佔比</p><p class="text-xl font-extrabold text-sky-300">' + Number(br.pct_above200 || 0).toFixed(1) + '%</p></div>'
-    + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">52週淨新高</p><p class="text-xl font-extrabold ' + pctClass(br.net_nhnl) + '">' + (br.net_nhnl >= 0 ? "+" : "") + (br.net_nhnl || 0) + '</p></div>';
+    + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">真 T2108 (>40MA)</p><p class="text-xl font-extrabold text-white">' + (br.t2108 != null ? (Number(br.t2108).toFixed(1) + '%') : '—') + '</p></div>'
+    + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">>200MA 佔比</p><p class="text-xl font-extrabold text-sky-300">' + (br.pct_above200 != null ? (Number(br.pct_above200).toFixed(1) + '%') : '—') + '</p></div>'
+    + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">52週淨新高</p><p class="text-xl font-extrabold ' + pctClass(br.net_nhnl) + '">' + (br.net_nhnl != null ? ((br.net_nhnl >= 0 ? "+" : "") + br.net_nhnl) : '—') + '</p></div>';
+  renderDualBreadthPanel();
 
   // Macro Strip
   var ms = CURRENT_REPORT.macro_strip || [];
@@ -4201,16 +4498,16 @@ function applyDateReport(dateKey) {
 
   document.getElementById("sim-r5").value = br.ratio5d || 0;
   document.getElementById("sim-r10").value = br.ratio10d || 0;
-  document.getElementById("sim-t2108").value = br.t2108 || 0;
+  document.getElementById("sim-t2108").value = br.t2108 != null ? br.t2108 : 50;
   document.getElementById("sim-ma").value = br.idx_ma_pass || 0;
   document.getElementById("sim-atrp").value = br.spy_atr_pct || 1.5;
   document.getElementById("sim-up4").value = br.up4 || 0;
   document.getElementById("sim-dn4").value = br.dn4 || 0;
-  renderRegime(br.ratio5d || 0, br.ratio10d || 0, br.t2108 || 0, br.idx_ma_pass || 0, br.spy_atr_pct || 1.5, br.up4 || 0, br.dn4 || 0, br.score_ema5, br.score_sma10);
+  renderRegime(br.ratio5d || 0, br.ratio10d || 0, br.t2108 != null ? br.t2108 : 50, br.idx_ma_pass || 0, br.spy_atr_pct || 1.5, br.up4 || 0, br.dn4 || 0, br.score_ema5, br.score_sma10);
 
   document.getElementById("ai-tldr").textContent = (CURRENT_REPORT.ai_brief && CURRENT_REPORT.ai_brief.tldr) || "--";
   document.getElementById("ai-bullets").innerHTML = ((CURRENT_REPORT.ai_brief && CURRENT_REPORT.ai_brief.bullets) || []).map(function(b) { return "<li>" + b + "</li>"; }).join("");
-  renderBreadthChart(); renderYieldCurve(); renderSectorViews(); renderWatchlist();
+  renderBreadthChart(); renderYieldCurve(); renderSectorViews(); renderIndustryAndThemes(); renderWatchlist();
 }
 
 function toggleFullscreen() {
@@ -4480,6 +4777,22 @@ function bindEventsOnce() {
       ACTIVE_BVIEW = ev.currentTarget.getAttribute("data-bview");
       document.querySelectorAll(".bview-btn").forEach(function(b) { b.className = (b.getAttribute("data-bview") === ACTIVE_BVIEW) ? "bview-btn px-2 py-1 rounded bg-amber-500/20 text-amber-300" : "bview-btn px-2 py-1 rounded text-slate-400"; });
       renderBreadthChart();
+    });
+  });
+
+  document.querySelectorAll(".bsrc-btn").forEach(function(btn) {
+    btn.addEventListener("click", function(ev) {
+      ACTIVE_BSRC = ev.currentTarget.getAttribute("data-bsrc");
+      document.querySelectorAll(".bsrc-btn").forEach(function(b) { b.className = (b.getAttribute("data-bsrc") === ACTIVE_BSRC) ? "bsrc-btn px-2 py-1 rounded bg-emerald-500/20 text-emerald-300" : "bsrc-btn px-2 py-1 rounded text-slate-400 hover:text-white"; });
+      renderBreadthChart();
+    });
+  });
+
+  document.querySelectorAll(".iview-btn").forEach(function(btn) {
+    btn.addEventListener("click", function(ev) {
+      ACTIVE_IVIEW = ev.currentTarget.getAttribute("data-iview");
+      document.querySelectorAll(".iview-btn").forEach(function(b) { b.className = (b.getAttribute("data-iview") === ACTIVE_IVIEW) ? "iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300" : "iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white"; });
+      renderIndustryAndThemes();
     });
   });
 
