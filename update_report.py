@@ -1,5 +1,6 @@
 import base64
 import csv
+import ftplib
 import io
 import json
 import math
@@ -9,6 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from datetime import datetime, timedelta, timezone
 try:
@@ -41,6 +43,7 @@ PAPER_FILE = os.path.join(DATA_DIR, "paper_trade.json")
 TICKER_META_FILE = os.path.join(DATA_DIR, "ticker_meta.json")
 MACRO_CALENDAR_FILE = os.path.join(DATA_DIR, "macro_calendar.json")
 FUTURES_SPECS_FILE = os.path.join(DATA_DIR, "futures_specs.json")
+FUTURES_VIEWS_LEDGER_FILE = os.path.join(DATA_DIR, "futures_views_ledger.json")
 
 MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
@@ -97,10 +100,12 @@ FUTURES_SPECS = [
     ("6C", "加元期貨 (CAD)", "FX", "6C=F", "090741", 4),
     ("6N", "紐元期貨 (NZD)", "FX", "6N=F", "112741", 4),
     ("6M", "墨西哥披索 (MXN)", "FX", "6M=F", "095741", 5),
+    ("6S", "瑞郎期貨 (CHF)", "FX", "6S=F", "092741", 4),
     ("GC", "黃金期貨 (Gold)", "METALS", "GC=F", "088691", 2),
     ("SI", "白銀期貨 (Silver)", "METALS", "SI=F", "084691", 3),
     ("HG", "精煉銅期貨 (Copper)", "METALS", "HG=F", "085692", 4),
     ("PL", "鉑金期貨 (Platinum)", "METALS", "PL=F", "076651", 2),
+    ("PA", "鈀金期貨 (Palladium)", "METALS", "PA=F", "075651", 2),
     ("CL", "WTI 原油 (Crude)", "ENERGY", "CL=F", "067651", 2),
     ("NG", "天然氣 (NatGas)", "ENERGY", "NG=F", "023651", 3),
     ("RB", "RBOB 汽油", "ENERGY", "RB=F", "111659", 4),
@@ -114,8 +119,49 @@ FUTURES_SPECS = [
     ("LE", "活牛期貨 (Live Cattle)", "AGRI", "LE=F", "057642", 2),
     ("ES", "標普500期貨 (E-mini)", "INDEX", "ES=F", "13874A", 2),
     ("NQ", "納指100期貨 (E-mini)", "INDEX", "NQ=F", "209742", 2),
+    ("YM", "道指期貨 (E-mini Dow)", "INDEX", "YM=F", "124603", 0),
     ("RTY", "羅素2000期貨 (E-mini)", "INDEX", "RTY=F", "239742", 2),
+    ("ZB", "30年美債期貨 (T-Bond)", "RATES", "ZB=F", "020601", 3),
+    ("ZN", "10年美債期貨 (10Y Note)", "RATES", "ZN=F", "043602", 3),
+    ("ZF", "5年美債期貨 (5Y Note)", "RATES", "ZF=F", "044601", 3),
+    ("ZT", "2年美債期貨 (2Y Note)", "RATES", "ZT=F", "042601", 3),
+    ("MBT", "微型比特幣期貨 (Micro BTC)", "CRYPTO", "BTC=F", "133742", 0),
 ]
+
+# CME FTP daily_volume_*.xlsx Commodity Indicator mapping (Future/Option == 'F')
+# NOTE: CBOT Treasuries use legacy clearing codes 17/21/25/26, FX uses EC/J1/BP/AD/C1/NE/MP/E1
+CME_FTP_CODE_MAP = {
+    "ES": ("ES",),
+    "NQ": ("NQ",),
+    "YM": ("YM",),
+    "RTY": ("RTY",),
+    "ZB": ("17", "ZB"),
+    "ZN": ("21", "ZN"),
+    "ZF": ("25", "ZF"),
+    "ZT": ("26", "ZT"),
+    "GC": ("GC",),
+    "SI": ("SI",),
+    "HG": ("HG",),
+    "PL": ("PL",),
+    "PA": ("PA",),
+    "CL": ("CL",),
+    "NG": ("NG",),
+    "RB": ("RB",),
+    "HO": ("HO",),
+    "6E": ("EC", "6E"),
+    "6J": ("J1", "6J"),
+    "6B": ("BP", "6B"),
+    "6A": ("AD", "6A"),
+    "6C": ("C1", "6C"),
+    "6N": ("NE", "6N"),
+    "6M": ("MP", "6M"),
+    "6S": ("E1", "6S"),
+    "ZC": ("C", "ZC"),
+    "ZS": ("S", "ZS"),
+    "ZW": ("W", "ZW"),
+    "LE": ("48", "LE"),
+    "MBT": ("MBT", "BTC"),
+}
 
 
 def http_json(url, payload=None, headers=None, retries=3):
@@ -912,13 +958,14 @@ def save_ticker_candle_file(sym, daily_candles, hourly_candles=None):
 # ==============================================================================
 def fetch_cftc_cot_3y():
     cot_by_code = {spec[4]: [] for spec in FUTURES_SPECS}
+    cot_by_code.setdefault("133741", [])  # Fallback standard BTC if Micro BTC sparse
     cur_year = datetime.now(timezone.utc).year
-    years = [cur_year - 2, cur_year - 1, cur_year]
+    years = [cur_year - 3, cur_year - 2, cur_year - 1, cur_year]
 
     for yr in years:
         url = f"https://www.cftc.gov/files/dea/history/deacot{yr}.zip"
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "TacticalHubV4.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "TacticalHubV5.7"})
             with urllib.request.urlopen(req, timeout=45) as resp:
                 zbytes = resp.read()
             with zipfile.ZipFile(io.BytesIO(zbytes)) as zf:
@@ -966,6 +1013,12 @@ def fetch_cftc_cot_3y():
         except Exception as e:
             print(f"WARN [COT {yr}]: {e}")
 
+    def pct_rank(arr, val):
+        if len(arr) < 2:
+            return 50
+        lo, hi = min(arr), max(arr)
+        return round(((val - lo) / (hi - lo)) * 100) if hi > lo else 50
+
     out = {}
     for code, rows in cot_by_code.items():
         if not rows:
@@ -973,27 +1026,386 @@ def fetch_cftc_cot_3y():
         rows.sort(key=lambda x: x[0])
         dedup = {r[0]: r for r in rows}
         s_rows = [dedup[k] for k in sorted(dedup.keys())]
+        n = len(s_rows)
         comm_all = [x[1] for x in s_rows]
         spec_all = [x[2] for x in s_rows]
+        oi_all = [x[3] for x in s_rows]
 
-        def pct_rank(arr, val):
-            if len(arr) < 2:
-                return 50
-            lo, hi = min(arr), max(arr)
-            return round(((val - lo) / (hi - lo)) * 100) if hi > lo else 50
+        c_now, s_now, oi_now = comm_all[-1], spec_all[-1], oi_all[-1]
+        cot_05y = pct_rank(comm_all[-26:], c_now)
+        cot_1y = pct_rank(comm_all[-52:], c_now)
+        cot_3y = pct_rank(comm_all[-156:], c_now)
+        spec_05y = pct_rank(spec_all[-26:], s_now)
+        spec_1y = pct_rank(spec_all[-52:], s_now)
+        spec_3y = pct_rank(spec_all[-156:], s_now)
 
-        c_now, s_now, oi_now = comm_all[-1], spec_all[-1], s_rows[-1][3]
+        if n >= 2:
+            c_prev, s_prev = comm_all[-2], spec_all[-2]
+            cot_05y_chg = cot_05y - pct_rank(comm_all[max(0, n - 27):n - 1], c_prev)
+            cot_1y_chg = cot_1y - pct_rank(comm_all[max(0, n - 53):n - 1], c_prev)
+            cot_3y_chg = cot_3y - pct_rank(comm_all[max(0, n - 157):n - 1], c_prev)
+            spec_05y_chg = spec_05y - pct_rank(spec_all[max(0, n - 27):n - 1], s_prev)
+            spec_1y_chg = spec_1y - pct_rank(spec_all[max(0, n - 53):n - 1], s_prev)
+            spec_3y_chg = spec_3y - pct_rank(spec_all[max(0, n - 157):n - 1], s_prev)
+            oi_chg_w = oi_now - oi_all[-2]
+        else:
+            cot_05y_chg = cot_1y_chg = cot_3y_chg = 0
+            spec_05y_chg = spec_1y_chg = spec_3y_chg = 0
+            oi_chg_w = 0
+
+        # Rolling 52-week 0-100 index history for last 12 weeks (cards) & full 3-4Y (chart sub-pane)
+        trail_12w_idx = []
+        history_weekly = []
+        start_hist = max(0, n - 210)
+        for i in range(start_hist, n):
+            w_start = max(0, i - 51)
+            ci = pct_rank(comm_all[w_start:i + 1], comm_all[i])
+            si = pct_rank(spec_all[w_start:i + 1], spec_all[i])
+            history_weekly.append([s_rows[i][0], ci, si])
+            if i >= n - 12:
+                trail_12w_idx.append([s_rows[i][0][5:], ci, si, comm_all[i], spec_all[i]])
+
         out[code] = {
             "report_date": s_rows[-1][0],
-            "comm_net": c_now, "comm_chg": c_now - comm_all[-2] if len(comm_all) >= 2 else 0,
-            "spec_net": s_now, "spec_chg": s_now - spec_all[-2] if len(spec_all) >= 2 else 0,
-            "oi": oi_now,
-            "cot_1y": pct_rank(comm_all[-52:], c_now),
-            "cot_3y": pct_rank(comm_all[-156:], c_now),
-            "spec_1y": pct_rank(spec_all[-52:], s_now),
+            "comm_net": c_now, "comm_chg": c_now - comm_all[-2] if n >= 2 else 0,
+            "spec_net": s_now, "spec_chg": s_now - spec_all[-2] if n >= 2 else 0,
+            "oi": oi_now, "oi_chg_w": oi_chg_w,
+            "cot_05y": cot_05y, "cot_05y_chg": cot_05y_chg,
+            "cot_1y": cot_1y, "cot_1y_chg": cot_1y_chg,
+            "cot_3y": cot_3y, "cot_3y_chg": cot_3y_chg,
+            "spec_05y": spec_05y, "spec_05y_chg": spec_05y_chg,
+            "spec_1y": spec_1y, "spec_1y_chg": spec_1y_chg,
+            "spec_3y": spec_3y, "spec_3y_chg": spec_3y_chg,
+            "whale_shift_flag": bool(abs(cot_05y_chg) >= 20 or abs(cot_1y_chg) >= 15),
             "trail_12w": [[x[0][5:], x[1], x[2]] for x in s_rows[-12:]],
+            "trail_12w_idx": trail_12w_idx,
+            "_history_weekly": history_weekly,
         }
     return out
+
+
+def _parse_cme_daily_xlsx(xlsx_bytes):
+    """Parse CME FTP daily_volume_YYYYMMDD.xlsx sheet2.xml (Futures rows only) using stdlib."""
+    out = {}
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(xlsx_bytes)) as zf:
+        if "xl/worksheets/sheet2.xml" not in zf.namelist():
+            return out
+        ss = []
+        if "xl/sharedStrings.xml" in zf.namelist():
+            ss = ["".join(si.itertext()) for si in ET.fromstring(zf.read("xl/sharedStrings.xml")).findall("m:si", ns)]
+        ws = ET.fromstring(zf.read("xl/worksheets/sheet2.xml"))
+        for r in ws.findall(".//m:row", ns):
+            vals = []
+            for c in r.findall("m:c", ns):
+                v = c.find("m:v", ns)
+                if v is None or v.text is None:
+                    vals.append("")
+                elif c.attrib.get("t") == "s":
+                    idx = int(v.text)
+                    vals.append(ss[idx] if 0 <= idx < len(ss) else "")
+                else:
+                    vals.append(v.text)
+            if len(vals) < 12:
+                continue
+            fo_ind = str(vals[4]).strip().upper()
+            if fo_ind != "F":
+                continue
+            comm_ind = str(vals[2]).strip().upper()
+            if not comm_ind:
+                continue
+            try:
+                tot_vol = int(round(float(vals[9] or 0)))
+                mtd_adv = float(vals[10] or 0)
+                oi = int(round(float(vals[11] or 0)))
+            except Exception:
+                continue
+            # Keep the primary/largest-OI contract if duplicate indicator appears
+            prev = out.get(comm_ind)
+            if prev is None or oi > prev["oi"]:
+                out[comm_ind] = {
+                    "code": comm_ind,
+                    "desc": str(vals[3]).strip(),
+                    "vol": tot_vol,
+                    "mtd_adv": mtd_adv,
+                    "oi": oi,
+                }
+    return out
+
+
+def fetch_cme_daily_positioning(items):
+    """Fetch latest 2 CME daily_volume_*.xlsx via official anonymous FTP and classify 4-quadrant flow."""
+    res = {"trade_date": "", "prev_date": "", "by_ticker": {}, "highlights": []}
+    try:
+        ftp = ftplib.FTP("ftp.cmegroup.com", timeout=20)
+        ftp.login()
+        files = sorted(
+            f for f in ftp.nlst("daily_volume")
+            if re.search(r"daily_volume_\d{8}\.xlsx$", f)
+        )
+        if len(files) < 2:
+            ftp.close()
+            return res
+        f_prev, f_now = files[-2], files[-1]
+        m_now = re.search(r"(\d{4})(\d{2})(\d{2})", f_now)
+        m_prev = re.search(r"(\d{4})(\d{2})(\d{2})", f_prev)
+        res["trade_date"] = f"{m_now.group(1)}-{m_now.group(2)}-{m_now.group(3)}" if m_now else ""
+        res["prev_date"] = f"{m_prev.group(1)}-{m_prev.group(2)}-{m_prev.group(3)}" if m_prev else ""
+
+        buf_now, buf_prev = io.BytesIO(), io.BytesIO()
+        ftp.retrbinary(f"RETR {f_now}", buf_now.write)
+        ftp.retrbinary(f"RETR {f_prev}", buf_prev.write)
+        ftp.close()
+
+        now_map = _parse_cme_daily_xlsx(buf_now.getvalue())
+        prev_map = _parse_cme_daily_xlsx(buf_prev.getvalue())
+    except Exception as e:
+        print(f"WARN [CME FTP]: {e}")
+        return res
+
+    priority_syms = ("ES", "NQ", "YM", "RTY", "GC", "SI", "HG", "CL", "NG", "ZN", "ZT", "ZB", "6E", "6J", "MBT")
+    for it in items:
+        tk = it["ticker"]
+        codes = CME_FTP_CODE_MAP.get(tk)
+        if not codes:
+            continue
+        cur_row = next((now_map[c] for c in codes if c in now_map), None)
+        prv_row = next((prev_map[c] for c in codes if c in prev_map), None)
+        if not cur_row:
+            continue
+        oi_now = cur_row["oi"]
+        oi_prev = prv_row["oi"] if prv_row else oi_now
+        oi_chg = oi_now - oi_prev
+        oi_chg_pct = round((oi_chg / oi_prev) * 100.0, 2) if oi_prev > 0 else 0.0
+        vol_now = cur_row["vol"]
+        vol_adv = round(vol_now / cur_row["mtd_adv"], 2) if cur_row["mtd_adv"] > 0 else 1.0
+        chg1d = float(it.get("chg1d") or 0.0)
+        roll_days = it.get("roll_days_left")
+        roll_distorted = bool(roll_days is not None and roll_days <= 8)
+
+        # 4-Quadrant Order Flow + Flat-Accumulation Offside Trap
+        trapped_level = None
+        offside_broken = False
+        if abs(chg1d) <= 0.25 and oi_chg > 0 and oi_chg_pct >= 0.35:
+            flow_q = "FLAT_ACCUM"
+            flow_zh = "🪤 橫行大增倉（留意破位變蟹貨燃料）"
+            trapped_level = it.get("close")
+        elif chg1d > 0.15 and oi_chg > 0:
+            flow_q = "NEW_LONGS"
+            flow_zh = "🟢 真新多進場"
+        elif chg1d > 0.15 and oi_chg < 0:
+            flow_q = "SHORT_COVERING"
+            flow_zh = "🟡 假挾淡倉回補"
+        elif chg1d < -0.15 and oi_chg > 0:
+            flow_q = "NEW_SHORTS"
+            flow_zh = "🔴 真新空壓盤"
+        elif chg1d < -0.15 and oi_chg < 0:
+            flow_q = "LONG_LIQUIDATION"
+            flow_zh = "⚪ 多頭斬倉離場"
+        else:
+            flow_q = "NEUTRAL"
+            flow_zh = "➖ 籌碼平穩"
+
+        note_zh = f"{flow_zh}（價 {chg1d:+.2f}% / OI {oi_chg:+,}）"
+        if roll_distorted:
+            note_zh += " · 🔄 轉倉期 OI 失真"
+
+        entry = {
+            "ticker": tk,
+            "vol": vol_now,
+            "vol_adv_ratio": vol_adv,
+            "oi": oi_now,
+            "oi_chg": oi_chg,
+            "oi_chg_pct": oi_chg_pct,
+            "chg1d": chg1d,
+            "flow_quadrant": flow_q,
+            "flow_zh": flow_zh,
+            "roll_distorted": roll_distorted,
+            "trapped_level": trapped_level,
+            "offside_broken": offside_broken,
+            "note_zh": note_zh,
+        }
+        res["by_ticker"][tk] = entry
+        it["cme_flow"] = entry
+
+    for tk in priority_syms:
+        if tk in res["by_ticker"]:
+            res["highlights"].append(res["by_ticker"][tk])
+    return res
+
+
+def fetch_stocktwits_crowd(symbols=("BTC.X", "SPY", "QQQ")):
+    """Fetch public no-key Stocktwits sentiment & message velocity for contrarian crowd check."""
+    out = []
+    hdr = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36"}
+    for sym in symbols:
+        try:
+            url = f"https://api.stocktwits.com/api/2/streams/symbol/{urllib.parse.quote(sym)}.json"
+            req = urllib.request.Request(url, headers=hdr)
+            with urllib.request.urlopen(req, timeout=10) as r:
+                j = json.loads(r.read().decode("utf-8", "replace"))
+            msgs = j.get("messages") or []
+            bull = sum(1 for m in msgs if (m.get("entities", {}).get("sentiment") or {}).get("basic") == "Bullish")
+            bear = sum(1 for m in msgs if (m.get("entities", {}).get("sentiment") or {}).get("basic") == "Bearish")
+            tagged = bull + bear
+            bear_pct = round((bear / tagged) * 100) if tagged > 0 else 50
+            bull_pct = 100 - bear_pct
+            # Attention score (0-100) from time span of latest 30 posts
+            attn = 50
+            if len(msgs) >= 10:
+                try:
+                    t_new = datetime.fromisoformat(str(msgs[0]["created_at"]).replace("Z", "+00:00"))
+                    t_old = datetime.fromisoformat(str(msgs[-1]["created_at"]).replace("Z", "+00:00"))
+                    hrs = max(0.05, (t_new - t_old).total_seconds() / 3600.0)
+                    mph = len(msgs) / hrs
+                    attn = min(100, max(10, round(min(1.0, mph / 60.0) * 100)))
+                except Exception:
+                    attn = 50
+            if bear_pct >= 62:
+                lbl = "恐慌偏空（潛在反向支撐，待技術確認）"
+            elif bull_pct >= 72:
+                lbl = "散戶極度亢奮（小心擁擠回吐）"
+            else:
+                lbl = "散戶情緒中性"
+            out.append({
+                "symbol": sym.replace(".X", ""),
+                "bearish_pct": bear_pct,
+                "bullish_pct": bull_pct,
+                "attention_score": attn,
+                "msg_count": len(msgs),
+                "label_zh": lbl,
+            })
+        except Exception as e:
+            print(f"WARN [Stocktwits {sym}]: {e}")
+    return out
+
+
+def evaluate_and_update_prior_views(futures_data, macro_events=None):
+    """Stateful Prior Views thesis tracker: Python hard-rule engine + optional Gemini HK Cantonese synthesis."""
+    ledger = load_json_safe(FUTURES_VIEWS_LEDGER_FILE, {"updated_at": "", "views": []})
+    views = ledger.get("views") or []
+    if not views:
+        return []
+
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    by_tk = {it["ticker"]: it for it in (futures_data.get("items") or [])}
+    cme_map = (futures_data.get("cme_positioning") or {}).get("by_ticker") or {}
+
+    # Check if major macro event (CPI / NFP / FOMC) is within 2 calendar days
+    near_macro = ""
+    if macro_events:
+        today_d = datetime.now(timezone.utc).date()
+        for ev in macro_events:
+            try:
+                ev_d = datetime.fromisoformat(str(ev.get("date", ""))[:10]).date()
+                diff = (ev_d - today_d).days
+                ev_name = str(ev.get("title") or ev.get("event") or "")
+                if 0 <= diff <= 2 and any(k in ev_name.upper() for k in ("CPI", "NFP", "FOMC", "PAYROLL", "FED")):
+                    near_macro = f"{ev_name} ({ev_d.isoformat()})"
+                    break
+            except Exception:
+                continue
+
+    updated_views = []
+    for v in views:
+        v = dict(v)
+        tk = str(v.get("asset") or "").upper()
+        it = by_tk.get(tk)
+        cme = cme_map.get(tk)
+        if not it:
+            updated_views.append(v)
+            continue
+
+        cl = float(it.get("close") or 0)
+        atr = float(it.get("atr14") or 1.0)
+        direction = str(v.get("direction") or "LONG").upper()
+        t_type = str(v.get("trigger_type") or "")
+        t_lvl = float(v.get("trigger_level") or 0)
+        inv_type = str(v.get("invalidation_type") or "")
+        inv_lvl = float(v.get("invalidation_level") or 0)
+        prev_status = str(v.get("status") or "WATCH").upper()
+
+        new_status = prev_status
+        reason_parts = []
+
+        # 1. Hard Invalidation Check
+        if inv_lvl > 0 and ((inv_type == "CLOSE_ABOVE" and cl > inv_lvl) or (inv_type == "CLOSE_BELOW" and cl < inv_lvl)):
+            new_status = "INVALIDATED"
+            reason_parts.append(f"收市價 {cl:g} 已突破失效位 {inv_lvl:g}，原劇本正式作廢。")
+        # 2. Opposite Fresh CME Flow -> Proactive Withdraw
+        elif cme and not cme.get("roll_distorted") and (
+            (direction == "SHORT" and cme.get("flow_quadrant") == "NEW_LONGS" and it.get("chg1d", 0) >= 0.8) or
+            (direction == "LONG" and cme.get("flow_quadrant") == "NEW_SHORTS" and it.get("chg1d", 0) <= -0.8)
+        ):
+            new_status = "WITHDRAWN"
+            reason_parts.append(f"CME 出現強勢對手盤（{cme.get('flow_zh')}，OI {cme.get('oi_chg', 0):+,}），主動撤回原劇本避險。")
+        # 3. Trigger Check
+        elif t_lvl > 0 and ((t_type == "CLOSE_BELOW" and cl < t_lvl) or (t_type == "CLOSE_ABOVE" and cl > t_lvl)):
+            new_status = "TRIGGERED" if prev_status in ("WATCH", "DORMANT", "CHANGED") else "HOLDS"
+            reason_parts.append(f"現價 {cl:g} 已達觸發條件（{t_lvl:g}），劇本正式生效推進中。")
+        else:
+            dist = abs(cl - t_lvl) if t_lvl > 0 else 999999
+            if dist <= max(atr * 1.5, cl * 0.012):
+                new_status = "WATCH"
+                reason_parts.append(f"現價 {cl:g} 逼近觸發位 {t_lvl:g}（約 {round(dist / max(atr, 0.0001), 1)}x ATR），進入重點待命區。")
+            else:
+                new_status = "DORMANT"
+                reason_parts.append(f"現價 {cl:g} 離觸發位 {t_lvl:g} 尚遠，繼續休眠等待極端機會。")
+
+        if cme:
+            if cme.get("roll_distorted"):
+                reason_parts.append("正值轉倉期 OI 訊號失真，唔好盲追。")
+            elif cme.get("flow_quadrant") == "FLAT_ACCUM":
+                reason_parts.append(f"橫行大增倉（OI {cme.get('oi_chg', 0):+,}），破位將引爆蟹貨止蝕燃料。")
+            elif cme.get("flow_quadrant") in ("NEW_LONGS", "SHORT_COVERING", "NEW_SHORTS", "LONG_LIQUIDATION"):
+                reason_parts.append(f"盤後流向：{cme.get('flow_zh')}。")
+        if near_macro and tk in ("ES", "NQ", "YM", "RTY", "ZN", "ZT", "ZB", "DXY", "GC"):
+            if new_status == "WATCH":
+                new_status = "CHANGED"
+            reason_parts.append(f"臨近 {near_macro}，數據公佈前控制注碼唔搶跑。")
+
+        v["status"] = new_status
+        v["status_reason"] = "".join(reason_parts)
+        v["last_checked"] = today_str
+        v["last_price"] = cl
+        updated_views.append(v)
+
+    # Optional Gemini HK Cantonese tactical polish (strictly preserving Python-verified statuses)
+    if GEMINI_KEY and updated_views:
+        try:
+            prompt_payload = [
+                {
+                    "id": v["id"], "asset": v["asset"], "direction": v["direction"],
+                    "status": v["status"], "last_price": v.get("last_price"),
+                    "trigger_level": v.get("trigger_level"), "draft": v["status_reason"],
+                }
+                for v in updated_views
+            ]
+            sys_prompt = (
+                "你係香港專業期貨交易員。請將以下每個期貨劇本嘅 draft 狀態理由，改寫成一句極簡潔地道香港廣東話實戰判詞（30–55字內，唔好堆砌英文術語，直白講明觸發／止損／真新買盤／假挾淡倉／蟹貨燃料／轉倉失真）。"
+                "嚴格只回傳 JSON object: {\"reasons\": {\"<id>\": \"<廣東話判詞>\", ...}}，不可改動 id。"
+            )
+            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+            g_body = {
+                "contents": [{"parts": [{"text": sys_prompt + "\n\n" + json.dumps(prompt_payload, ensure_ascii=False)}]}],
+                "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
+            }
+            resp = http_json(g_url, payload=g_body, retries=1)
+            raw_txt = resp["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(raw_txt)
+            reasons_map = parsed.get("reasons") or {}
+            for v in updated_views:
+                if v["id"] in reasons_map and isinstance(reasons_map[v["id"]], str) and reasons_map[v["id"]].strip():
+                    v["status_reason"] = reasons_map[v["id"]].strip()
+        except Exception as e:
+            print(f"WARN [PriorViews Gemini fallback]: {e}")
+
+    try:
+        with open(FUTURES_VIEWS_LEDGER_FILE, "w", encoding="utf-8") as f:
+            json.dump({"updated_at": today_str, "views": updated_views}, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"WARN [Save PriorViews ledger]: {e}")
+    return updated_views
 
 
 def calc_10y_seasonality(closes_10y, dates_10y, forward_days=20):
@@ -1069,13 +1481,14 @@ def calc_roll_days_left(roll_cycle, ref_date=None):
     return None, ""
 
 
-def fetch_futures_and_cot(universe_tickers):
+def fetch_futures_and_cot(universe_tickers, macro_events=None):
     cot_map = fetch_cftc_cot_3y()
     specs_cfg = load_json_safe(FUTURES_SPECS_FILE, {})
     specs_map = specs_cfg.get("specs") or {}
-    default_favs = specs_cfg.get("default_favorites") or ["DXY", "ES", "NQ", "RTY", "GC", "SI", "CL", "NG", "6E", "6J"]
+    default_favs = specs_cfg.get("default_favorites") or ["DXY", "ES", "NQ", "YM", "RTY", "ZN", "GC", "SI", "CL", "6E", "6J", "MBT"]
     items = []
     mini_fut = {}
+    cot_weekly_map = {}
 
     if yf is None:
         return {"updated_at": "", "items": [], "mini_candles": {}, "ratios": {}, "equity_cot_alerts": [], "default_favorites": default_favs}
@@ -1124,8 +1537,19 @@ def fetch_futures_and_cot(universe_tickers):
 
             m = calc_metrics(bars, decimals=decimals)
             price_lookup[disp_sym] = m["close"]
-            cot = cot_map.get(cftc_code)
-            confluence = bool(cot and cot["cot_1y"] >= 80 and seas["win_rate"] >= 65 and m["above_ema21"])
+            raw_cot = cot_map.get(cftc_code)
+            if raw_cot is None and disp_sym == "MBT":
+                raw_cot = cot_map.get("133741")
+            cot = None
+            if raw_cot:
+                cot = {k: v for k, v in raw_cot.items() if k != "_history_weekly"}
+                if raw_cot.get("_history_weekly"):
+                    cot_weekly_map[disp_sym] = raw_cot["_history_weekly"]
+
+            long_conf = bool(cot and cot["cot_1y"] >= 80 and cot.get("spec_1y", 50) <= 25 and seas["win_rate"] >= 60 and m["above_ema21"])
+            short_conf = bool(cot and cot["cot_1y"] <= 20 and cot.get("spec_1y", 50) >= 75 and seas["win_rate"] <= 45 and not m["above_ema21"])
+            confluence_dir = "LONG" if long_conf else ("SHORT" if short_conf else None)
+            confluence = bool(long_conf or short_conf)
 
             spec = specs_map.get(disp_sym) or {}
             roll_days, roll_date = calc_roll_days_left(spec.get("roll_cycle", "QUARTERLY"))
@@ -1143,6 +1567,7 @@ def fetch_futures_and_cot(universe_tickers):
                 "above_ema21": m["above_ema21"], "above_ma50": m["above_ma50"],
                 "tightness": m["tightness"], "seasonality": seas, "cot": cot,
                 "confluence": confluence,
+                "confluence_dir": confluence_dir,
                 "spec": spec,
                 "roll_days_left": roll_days,
                 "roll_date": roll_date,
@@ -1151,6 +1576,37 @@ def fetch_futures_and_cot(universe_tickers):
             })
         except Exception as e:
             print(f"WARN [Futures {disp_sym}]: {e}")
+
+    # Macro 5-class COT summary (Patreon top summary table)
+    macro_groups = [
+        ("INDEX", "股指 (Equities)"),
+        ("RATES", "美債 (Fixed Income)"),
+        ("METALS", "金屬 (Metals)"),
+        ("ENERGY", "能源 (Energy)"),
+        ("FX", "外匯 (FX)"),
+    ]
+    cot_macro_summary = []
+    for g_key, g_lbl in macro_groups:
+        g_items = [it["cot"] for it in items if it["group"] == g_key and it.get("cot")]
+        if not g_items:
+            continue
+        def _avg(fld):
+            return round(sum(float(x.get(fld, 0)) for x in g_items) / len(g_items))
+        cot_macro_summary.append({
+            "group": g_key,
+            "label": g_lbl,
+            "count": len(g_items),
+            "cot_05y": _avg("cot_05y"), "cot_05y_chg": _avg("cot_05y_chg"),
+            "spec_05y": _avg("spec_05y"), "spec_05y_chg": _avg("spec_05y_chg"),
+            "cot_1y": _avg("cot_1y"), "cot_1y_chg": _avg("cot_1y_chg"),
+            "spec_1y": _avg("spec_1y"), "spec_1y_chg": _avg("spec_1y_chg"),
+            "cot_3y": _avg("cot_3y"), "cot_3y_chg": _avg("cot_3y_chg"),
+            "spec_3y": _avg("spec_3y"), "spec_3y_chg": _avg("spec_3y_chg"),
+        })
+
+    # Daily CME FTP Vol & OI 4-Quadrant Positioning + Stocktwits Crowd Gauge
+    cme_positioning = fetch_cme_daily_positioning(items)
+    crowd_sentiment = fetch_stocktwits_crowd(("BTC.X", "SPY", "QQQ"))
 
     ratios = {}
     if price_lookup.get("GC") and price_lookup.get("SI"):
@@ -1168,14 +1624,20 @@ def fetch_futures_and_cot(universe_tickers):
                 eq_alerts.append(f"🟢 {it['ticker']} 期貨商業主力極度吸納 (COT {c['cot_1y']}%)")
 
     hkt_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M HKT")
-    return {
+    fut_out = {
         "updated_at": f"自動更新於 {hkt_now}",
         "default_favorites": default_favs,
         "items": items,
         "mini_candles": mini_fut,
         "ratios": ratios,
         "equity_cot_alerts": eq_alerts,
+        "cot_macro_summary": cot_macro_summary,
+        "cot_weekly_map": cot_weekly_map,
+        "cme_positioning": cme_positioning,
+        "crowd_sentiment": crowd_sentiment,
     }
+    fut_out["prior_views"] = evaluate_and_update_prior_views(fut_out, macro_events=macro_events)
+    return fut_out
 
 
 # ==============================================================================
@@ -2659,8 +3121,10 @@ def main():
             "stop": m["stop"], "news": intel["news"],
         })
 
-    # Tab 2: Futures + CFTC COT + 10Y Seasonality + Contract Specs & Roll
-    futures_data = fetch_futures_and_cot(universe_tickers)
+    # Tab 2: Futures + CFTC COT + 10Y Seasonality + CME Daily Vol/OI + Prior Views
+    _cal_cfg = load_json_safe(MACRO_CALENDAR_FILE, {})
+    _cal_events = _cal_cfg.get("events") if isinstance(_cal_cfg, dict) else (_cal_cfg if isinstance(_cal_cfg, list) else [])
+    futures_data = fetch_futures_and_cot(universe_tickers, macro_events=_cal_events)
     with open(FUTURES_FILE, "w", encoding="utf-8") as f:
         json.dump(futures_data, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -2910,7 +3374,7 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.6",
+        "version": "5.7",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,

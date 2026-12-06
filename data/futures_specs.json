@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "default_favorites": ["DXY", "ES", "NQ", "RTY", "GC", "SI", "CL", "NG", "6E", "6J"],
+  "version": "1.1",
+  "default_favorites": ["DXY", "ES", "NQ", "YM", "RTY", "ZN", "GC", "SI", "CL", "6E", "6J", "MBT"],
   "specs": {
     "DXY": { "point_value": 1000, "tick_size": 0.005, "roll_cycle": "QUARTERLY", "micro": null, "note": "ICE 美元指數期貨 (DX)" },
     "6E":  { "point_value": 125000, "tick_size": 0.00005, "roll_cycle": "QUARTERLY", "micro": { "ticker": "M6E", "point_value": 12500, "tick_size": 0.0001 } },
@@ -10,10 +10,12 @@
     "6C":  { "point_value": 100000, "tick_size": 0.00005, "roll_cycle": "QUARTERLY", "micro": { "ticker": "MCD", "point_value": 10000, "tick_size": 0.0001 } },
     "6N":  { "point_value": 100000, "tick_size": 0.00005, "roll_cycle": "QUARTERLY", "micro": null },
     "6M":  { "point_value": 500000, "tick_size": 0.00001, "roll_cycle": "QUARTERLY", "micro": null },
+    "6S":  { "point_value": 125000, "tick_size": 0.00005, "roll_cycle": "QUARTERLY", "micro": { "ticker": "MSF", "point_value": 12500, "tick_size": 0.0001 } },
     "GC":  { "point_value": 100, "tick_size": 0.1, "roll_cycle": "METALS_BI", "micro": { "ticker": "MGC", "point_value": 10, "tick_size": 0.1 } },
     "SI":  { "point_value": 5000, "tick_size": 0.005, "roll_cycle": "SILVER", "micro": { "ticker": "SIL", "point_value": 1000, "tick_size": 0.005 } },
     "HG":  { "point_value": 25000, "tick_size": 0.0005, "roll_cycle": "SILVER", "micro": { "ticker": "MHG", "point_value": 2500, "tick_size": 0.0005 } },
     "PL":  { "point_value": 50, "tick_size": 0.1, "roll_cycle": "PLATINUM", "micro": null },
+    "PA":  { "point_value": 100, "tick_size": 0.5, "roll_cycle": "QUARTERLY", "micro": null },
     "CL":  { "point_value": 1000, "tick_size": 0.01, "roll_cycle": "MONTHLY_20", "micro": { "ticker": "MCL", "point_value": 100, "tick_size": 0.01 } },
     "NG":  { "point_value": 10000, "tick_size": 0.001, "roll_cycle": "MONTHLY_25", "micro": { "ticker": "MNG", "point_value": 1000, "tick_size": 0.001 } },
     "RB":  { "point_value": 42000, "tick_size": 0.0001, "roll_cycle": "MONTHLY_25", "micro": null },
@@ -27,6 +29,12 @@
     "LE":  { "point_value": 400, "tick_size": 0.025, "roll_cycle": "AGRI", "micro": null },
     "ES":  { "point_value": 50, "tick_size": 0.25, "roll_cycle": "QUARTERLY", "micro": { "ticker": "MES", "point_value": 5, "tick_size": 0.25 } },
     "NQ":  { "point_value": 20, "tick_size": 0.25, "roll_cycle": "QUARTERLY", "micro": { "ticker": "MNQ", "point_value": 2, "tick_size": 0.25 } },
-    "RTY": { "point_value": 50, "tick_size": 0.1, "roll_cycle": "QUARTERLY", "micro": { "ticker": "M2K", "point_value": 5, "tick_size": 0.1 } }
+    "YM":  { "point_value": 5, "tick_size": 1.0, "roll_cycle": "QUARTERLY", "micro": { "ticker": "MYM", "point_value": 0.5, "tick_size": 1.0 } },
+    "RTY": { "point_value": 50, "tick_size": 0.1, "roll_cycle": "QUARTERLY", "micro": { "ticker": "M2K", "point_value": 5, "tick_size": 0.1 } },
+    "ZB":  { "point_value": 1000, "tick_size": 0.03125, "roll_cycle": "QUARTERLY", "micro": null },
+    "ZN":  { "point_value": 1000, "tick_size": 0.015625, "roll_cycle": "QUARTERLY", "micro": { "ticker": "10Y", "point_value": 100, "tick_size": 0.01 } },
+    "ZF":  { "point_value": 1000, "tick_size": 0.0078125, "roll_cycle": "QUARTERLY", "micro": null },
+    "ZT":  { "point_value": 2000, "tick_size": 0.00390625, "roll_cycle": "QUARTERLY", "micro": null },
+    "MBT": { "point_value": 0.1, "tick_size": 5.0, "roll_cycle": "MONTHLY_25", "micro": null, "note": "CME 微型比特幣期貨 (0.1 BTC)" }
   }
 }
