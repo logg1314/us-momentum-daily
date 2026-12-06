@@ -294,6 +294,42 @@
       animation: radarSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    @keyframes pocPulseLine {
+      0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 8px rgba(255, 42, 75, 0.95), 0 0 18px rgba(255, 42, 75, 0.55);
+      }
+      50% {
+        opacity: 0.28;
+        box-shadow: 0 0 2px rgba(255, 42, 75, 0.25);
+      }
+    }
+    #vpvr-poc-line {
+      position: absolute;
+      left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(255, 42, 75, 0.72) 0%, #FF2A4B 55%, #ff5c77 100%);
+      pointer-events: none;
+      z-index: 8;
+      animation: pocPulseLine 1.45s ease-in-out infinite;
+    }
+    #vpvr-poc-tag {
+      position: absolute;
+      right: 2px;
+      top: -9px;
+      padding: 1px 5px;
+      border-radius: 2px;
+      background: #FF2A4B;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+      box-shadow: 0 0 8px rgba(255, 42, 75, 0.8);
+      white-space: nowrap;
+    }
+
     @keyframes cardStaggerIn {
       0% { opacity: 0; transform: translateY(8px); }
       100% { opacity: 1; transform: translateY(0); }
@@ -1141,7 +1177,8 @@
             <button type="button" data-ind="rsline" style="--led-color:#22d3ee" class="ind-toggle ind-btn-off">RS 強弱線</button>
             <button type="button" data-ind="bb" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">BB 通道</button>
             <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
-            <button type="button" data-ind="vpvr" style="--led-color:#E5C158" class="ind-toggle ind-btn-on" title="可視範圍橫向籌碼峰：金=POC鐵底 · 紅=上方蟹貨牆 · 綠=下方支持墊">🧱 籌碼峰</button>
+            <button type="button" data-ind="vpvr" style="--led-color:#E5C158" class="ind-toggle ind-btn-on" title="TradingView 風格橫向籌碼峰：鮮紅閃爍線=POC · 黃區=68%核心價值區(VAH/VAL) · 灰區=外圍籌碼">🧱 籌碼峰</button>
+            <button type="button" id="btn-vpvr-mode" class="px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-[#C9A24D]/60 text-[10px] font-extrabold font-mono-hud text-[#E5C158] hover:bg-[#132019]" title="點撃切換籌碼峰計法：VP200（對齊 TradingView 最近 200 支燭）vs 可視範圍（隨圖表縮放重計）">VP200</button>
             <button type="button" data-ind="autosr" style="--led-color:#fb7185" class="ind-toggle ind-btn-on" title="自動顯示最近關鍵波段阻力位與支持位">S/R 支阻</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1233,6 +1270,7 @@
           <div id="chart-loading-mask" class="hidden absolute inset-0 z-20 bg-[#070C09]/85 flex items-center justify-center text-xs font-bold font-mono-hud text-[#E5C158]">載入 K 線數據中...</div>
           <div id="lw-chart-container" class="w-full h-full touch-scroll-pass"></div>
           <canvas id="vpvr-overlay-canvas" class="pointer-events-none absolute inset-0 z-[6]"></canvas>
+          <div id="vpvr-poc-line" class="hidden"><span id="vpvr-poc-tag">POC --</span></div>
           <div id="tv-embed-container" class="hidden w-full h-full"></div>
         </div>
         <!-- 2x2 Subsector Tactical Wall (ETF + Top 3 Leaders) -->
@@ -3074,6 +3112,36 @@ function initCharts() {
 }
 
 var VPVR_RAF = null;
+var VPVR_MODE = (function() {
+  try { return localStorage.getItem("wr_vpvr_mode") === "vis" ? "vis" : "200"; } catch (e) { return "200"; }
+})();
+function syncVpvrModeBtn() {
+  var btn = document.getElementById("btn-vpvr-mode");
+  if (!btn) return;
+  if (VPVR_MODE === "200") {
+    btn.textContent = "VP200";
+    btn.className = "px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-[#C9A24D]/70 text-[10px] font-extrabold font-mono-hud text-[#E5C158] hover:bg-[#132019]";
+  } else {
+    btn.textContent = "可視";
+    btn.className = "px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-cyan-500/60 text-[10px] font-extrabold font-mono-hud text-cyan-300 hover:bg-[#132019]";
+  }
+}
+(function initVpvrModeBtn() {
+  var btn = document.getElementById("btn-vpvr-mode");
+  if (!btn || btn.dataset.boundVpvr) return;
+  btn.dataset.boundVpvr = "1";
+  syncVpvrModeBtn();
+  btn.addEventListener("click", function() {
+    VPVR_MODE = VPVR_MODE === "200" ? "vis" : "200";
+    try { localStorage.setItem("wr_vpvr_mode", VPVR_MODE); } catch (e) {}
+    syncVpvrModeBtn();
+    scheduleVpvrRedraw();
+    if (typeof showToast === "function") {
+      showToast(VPVR_MODE === "200" ? "🧱 籌碼峰：已切至 VP200（對齊 TradingView 最近 200 支燭）" : "🧱 籌碼峰：已切至「可視範圍」（隨圖表縮放即時重計）");
+    }
+  });
+})();
+
 function scheduleVpvrRedraw() {
   if (VPVR_RAF) cancelAnimationFrame(VPVR_RAF);
   VPVR_RAF = requestAnimationFrame(function() {
@@ -3085,6 +3153,8 @@ function scheduleVpvrRedraw() {
 function renderVolumeProfileOverlay() {
   var canvas = document.getElementById("vpvr-overlay-canvas");
   var badge = document.getElementById("vpvr-zone-badge");
+  var pocLineEl = document.getElementById("vpvr-poc-line");
+  var pocTagEl = document.getElementById("vpvr-poc-tag");
   var container = document.getElementById("lw-chart-container");
   if (!canvas || !container) return;
   var ctx = canvas.getContext("2d");
@@ -3097,6 +3167,7 @@ function renderVolumeProfileOverlay() {
     canvas.height = Math.max(1, h);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (badge) badge.classList.add("hidden");
+    if (pocLineEl) pocLineEl.classList.add("hidden");
     return;
   }
 
@@ -3110,47 +3181,79 @@ function renderVolumeProfileOverlay() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  var range = null;
-  try { range = LW_CHART.timeScale().getVisibleLogicalRange(); } catch (e) {}
-  var fromIdx = range ? Math.max(0, Math.floor(range.from)) : Math.max(0, LAST_BARS.length - 180);
-  var toIdx = range ? Math.min(LAST_BARS.length - 1, Math.ceil(range.to)) : LAST_BARS.length - 1;
-  var vis = LAST_BARS.slice(fromIdx, toIdx + 1);
-  if (vis.length < 5) {
+  var srcBars;
+  if (VPVR_MODE === "200") {
+    srcBars = LAST_BARS.slice(-Math.min(200, LAST_BARS.length));
+  } else {
+    var range = null;
+    try { range = LW_CHART.timeScale().getVisibleLogicalRange(); } catch (e) {}
+    var fromIdx = range ? Math.max(0, Math.floor(range.from)) : Math.max(0, LAST_BARS.length - 200);
+    var toIdx = range ? Math.min(LAST_BARS.length - 1, Math.ceil(range.to)) : LAST_BARS.length - 1;
+    srcBars = LAST_BARS.slice(fromIdx, toIdx + 1);
+  }
+  if (srcBars.length < 5) {
     if (badge) badge.classList.add("hidden");
+    if (pocLineEl) pocLineEl.classList.add("hidden");
     return;
   }
 
   var minP = Infinity, maxP = -Infinity;
-  for (var i = 0; i < vis.length; i++) {
-    if (vis[i].low < minP) minP = vis[i].low;
-    if (vis[i].high > maxP) maxP = vis[i].high;
+  for (var i = 0; i < srcBars.length; i++) {
+    if (srcBars[i].low < minP) minP = srcBars[i].low;
+    if (srcBars[i].high > maxP) maxP = srcBars[i].high;
   }
-  if (!(maxP > minP)) return;
+  if (!(maxP > minP)) {
+    if (pocLineEl) pocLineEl.classList.add("hidden");
+    return;
+  }
 
-  var numBins = 26;
+  // TradingView-style 64 fine rows using Share Volume
+  var numBins = 64;
   var step = (maxP - minP) / numBins;
   var bins = new Array(numBins).fill(0);
   var totalVol = 0;
 
-  for (var i = 0; i < vis.length; i++) {
-    var b = vis[i];
-    var v = Number(b.volume || 0) * (LAST_IS_FUT ? 1 : Number(b.close || 1));
+  for (var i = 0; i < srcBars.length; i++) {
+    var b = srcBars[i];
+    var v = Number(b.volume || 0);
     if (!(v > 0)) continue;
     totalVol += v;
     var anchor = Number(b.vw || ((b.high + b.low + b.close) / 3));
     var aIdx = Math.min(numBins - 1, Math.max(0, Math.floor((anchor - minP) / step)));
-    bins[aIdx] += v * 0.5;
+    bins[aIdx] += v * 0.30;
     var loIdx = Math.min(numBins - 1, Math.max(0, Math.floor((b.low - minP) / step)));
     var hiIdx = Math.min(numBins - 1, Math.max(0, Math.floor((b.high - minP) / step)));
     var span = Math.max(1, hiIdx - loIdx + 1);
-    for (var bi = loIdx; bi <= hiIdx; bi++) bins[bi] += (v * 0.5) / span;
+    for (var bi = loIdx; bi <= hiIdx; bi++) bins[bi] += (v * 0.70) / span;
   }
 
   var maxBinVol = Math.max.apply(null, bins);
-  if (!(maxBinVol > 0)) return;
+  if (!(maxBinVol > 0)) {
+    if (pocLineEl) pocLineEl.classList.add("hidden");
+    return;
+  }
   var pocIdx = bins.indexOf(maxBinVol);
   var pocPrice = minP + (pocIdx + 0.5) * step;
   var lastClose = Number(LAST_BARS[LAST_BARS.length - 1].close || 0);
+
+  // TradingView 68% Value Area (expand outward from POC)
+  var vaTarget = totalVol * 0.68;
+  var vaLo = pocIdx, vaHi = pocIdx, vaVol = bins[pocIdx];
+  while (vaVol < vaTarget && (vaLo > 0 || vaHi < numBins - 1)) {
+    var upVol = vaHi < numBins - 1 ? bins[vaHi + 1] : -1;
+    var dnVol = vaLo > 0 ? bins[vaLo - 1] : -1;
+    if (upVol >= dnVol && vaHi < numBins - 1) {
+      vaHi++;
+      vaVol += bins[vaHi];
+    } else if (vaLo > 0) {
+      vaLo--;
+      vaVol += bins[vaLo];
+    } else {
+      break;
+    }
+  }
+  var valPrice = minP + vaLo * step;
+  var vahPrice = minP + (vaHi + 1) * step;
 
   var psW = 64;
   try {
@@ -3158,8 +3261,8 @@ function renderVolumeProfileOverlay() {
     if (rightPs && typeof rightPs.width === "function") psW = Math.max(46, Math.min(100, rightPs.width() || 64));
   } catch (e) {}
 
-  var xRight = w - psW - 3;
-  var maxBarW = Math.max(48, Math.min(148, (w - psW) * 0.23));
+  var xRight = w - psW - 2;
+  var maxBarW = Math.max(54, Math.min(165, (w - psW) * 0.25));
   var pocY = null;
 
   for (var idx = 0; idx < numBins; idx++) {
@@ -3175,51 +3278,66 @@ function renderVolumeProfileOverlay() {
     if (yTop == null || yBot == null || isNaN(yTop) || isNaN(yBot)) continue;
     if (yBot < 0 || yTop > h - 22) continue;
 
-    var barH = Math.max(2, Math.abs(yBot - yTop) - 1.5);
+    var barH = Math.max(1.6, Math.abs(yBot - yTop) - 0.8);
     var barW = Math.max(2, (bv / maxBinVol) * maxBarW);
-    var topY = Math.min(yTop, yBot) + 0.5;
-    var midP = (pBot + pTop) * 0.5;
+    var topY = Math.min(yTop, yBot) + 0.3;
     var isPoc = idx === pocIdx;
-    var isHeavy = bv >= maxBinVol * 0.65;
+    var inVA = idx >= vaLo && idx <= vaHi;
 
     if (isPoc) {
       pocY = topY + barH * 0.5;
-      ctx.fillStyle = "rgba(229, 193, 88, 0.48)";
-      ctx.strokeStyle = "rgba(229, 193, 88, 0.9)";
-    } else if (isHeavy && midP > lastClose * 1.005) {
-      ctx.fillStyle = "rgba(255, 42, 95, 0.34)";
-      ctx.strokeStyle = "rgba(255, 42, 95, 0.65)";
-    } else if (isHeavy && midP <= lastClose * 1.005) {
-      ctx.fillStyle = "rgba(16, 185, 129, 0.30)";
-      ctx.strokeStyle = "rgba(16, 185, 129, 0.60)";
+      ctx.fillStyle = "rgba(255, 42, 75, 0.88)";
+    } else if (inVA) {
+      ctx.fillStyle = "rgba(234, 179, 8, 0.56)";
     } else {
-      ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.20)";
+      ctx.fillStyle = "rgba(148, 163, 184, 0.24)";
     }
     ctx.fillRect(xRight - barW, topY, barW, barH);
-    if (isPoc || isHeavy) {
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(xRight - barW, topY, barW, barH);
-    }
   }
 
-  // POC Horizontal Reference Line + Label
-  if (pocY != null && pocY > 8 && pocY < h - 28) {
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "rgba(229, 193, 88, 0.55)";
-    ctx.lineWidth = 1;
+  // Fallback exact coordinate for POC if POC bin was clipped
+  if (pocY == null) {
+    try { pocY = LW_CANDLE.priceToCoordinate(pocPrice); } catch (e) {}
+  }
+
+  // TradingView-style VAH & VAL Horizontal Gold Boundary Lines (68% Value Area)
+  var vahY = null, valY = null;
+  try {
+    vahY = LW_CANDLE.priceToCoordinate(vahPrice);
+    valY = LW_CANDLE.priceToCoordinate(valPrice);
+  } catch (e) {}
+  ctx.save();
+  ctx.strokeStyle = "rgba(234, 179, 8, 0.58)";
+  ctx.lineWidth = 1;
+  ctx.font = "bold 9px monospace";
+  if (vahY != null && !isNaN(vahY) && vahY > 8 && vahY < h - 26) {
     ctx.beginPath();
-    ctx.moveTo(0, pocY);
-    ctx.lineTo(xRight, pocY);
+    ctx.moveTo(0, vahY);
+    ctx.lineTo(xRight, vahY);
     ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(7, 12, 9, 0.85)";
-    ctx.fillRect(xRight - maxBarW - 64, pocY - 9, 62, 16);
-    ctx.fillStyle = "#E5C158";
-    ctx.font = "bold 10px monospace";
-    ctx.fillText("POC " + pocPrice.toFixed(LAST_DEC), xRight - maxBarW - 61, pocY + 3);
-    ctx.restore();
+    ctx.fillStyle = "rgba(234, 179, 8, 0.85)";
+    ctx.fillText("VAH " + vahPrice.toFixed(LAST_DEC), xRight - 68, vahY - 3);
+  }
+  if (valY != null && !isNaN(valY) && valY > 8 && valY < h - 26) {
+    ctx.beginPath();
+    ctx.moveTo(0, valY);
+    ctx.lineTo(xRight, valY);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(234, 179, 8, 0.85)";
+    ctx.fillText("VAL " + valPrice.toFixed(LAST_DEC), xRight - 68, valY + 10);
+  }
+  ctx.restore();
+
+  // TradingView-style Flashing Bright-Red POC Line (pure CSS animation)
+  if (pocLineEl) {
+    if (pocY != null && !isNaN(pocY) && pocY > 8 && pocY < h - 26) {
+      pocLineEl.style.top = Math.round(pocY) + "px";
+      pocLineEl.style.width = Math.max(40, Math.round(xRight)) + "px";
+      if (pocTagEl) pocTagEl.textContent = "POC $" + pocPrice.toFixed(LAST_DEC);
+      pocLineEl.classList.remove("hidden");
+    } else {
+      pocLineEl.classList.add("hidden");
+    }
   }
 
   // Vacuum vs Overhead Crab Wall Badge
