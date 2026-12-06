@@ -237,8 +237,9 @@ def get_hourly_bars(ticker, calendar_days=HOURLY_CALENDAR_DAYS):
             f"{start.isoformat()}/{end.isoformat()}?adjusted=true&sort=asc&limit=5000&apiKey={API_KEY}"
         )
         raw = http_json(url).get("results", [])[-220:]
-        return [
-            {
+        out_h = []
+        for b in raw:
+            item = {
                 "time": int(b["t"] // 1000),
                 "open": round(float(b["o"]), 2),
                 "high": round(float(b["h"]), 2),
@@ -246,15 +247,20 @@ def get_hourly_bars(ticker, calendar_days=HOURLY_CALENDAR_DAYS):
                 "close": round(float(b["c"]), 2),
                 "volume": int(b.get("v", 0)),
             }
-            for b in raw
-        ]
+            if b.get("vw"):
+                item["vw"] = round(float(b["vw"]), 4)
+            if b.get("n"):
+                item["n"] = int(b["n"])
+            out_h.append(item)
+        return out_h
     except Exception:
         return []
 
 
 def format_daily_candles(bars, limit=1300, decimals=2):
-    return [
-        {
+    out_d = []
+    for b in bars[-limit:]:
+        item = {
             "time": b["time"] if isinstance(b.get("time"), str) else datetime.fromtimestamp(b["t"] / 1000, timezone.utc).strftime("%Y-%m-%d"),
             "open": round(float(b.get("o", b.get("open", 0))), decimals),
             "high": round(float(b.get("h", b.get("high", 0))), decimals),
@@ -262,8 +268,12 @@ def format_daily_candles(bars, limit=1300, decimals=2):
             "close": round(float(b.get("c", b.get("close", 0))), decimals),
             "volume": int(b.get("v", b.get("volume", 0)) or 0),
         }
-        for b in bars[-limit:]
-    ]
+        if b.get("vw"):
+            item["vw"] = round(float(b["vw"]), decimals)
+        if b.get("n"):
+            item["n"] = int(b["n"])
+        out_d.append(item)
+    return out_d
 
 
 def calc_ema_list(closes, period):
@@ -370,6 +380,25 @@ def calc_metrics(bars, decimals=2):
     last_rng = bars[-1]["h"] - bars[-1]["l"]
     dcr = round(((c - bars[-1]["l"]) / last_rng) * 100.0, 0) if last_rng > 0 else 50.0
 
+    # V5.6 Institutional Order Footprint using Massive vw (True VWAP) & n (Trade Count)
+    trade_sizes = []
+    for b_item in bars[-21:]:
+        n_tr = float(b_item.get("n") or 0)
+        v_sh = float(b_item.get("v", b_item.get("volume", 0)) or 0)
+        px_vw = float(b_item.get("vw") or b_item.get("c", b_item.get("close", 0)) or 0)
+        if n_tr > 0 and v_sh > 0 and px_vw > 0:
+            trade_sizes.append((v_sh * px_vw) / n_tr)
+    inst_order_ratio = 1.0
+    if len(trade_sizes) >= 6 and bars[-1].get("n"):
+        last_ts = trade_sizes[-1]
+        prev_ts = trade_sizes[:-1]
+        avg_ts = sum(prev_ts) / max(1, len(prev_ts))
+        if avg_ts > 0:
+            inst_order_ratio = round(last_ts / avg_ts, 2)
+    true_vwap = round(float(bars[-1].get("vw") or c), decimals)
+    above_true_vwap = bool(c >= true_vwap)
+    inst_accum = bool(inst_order_ratio >= 1.65 and above_true_vwap and dcr >= 55 and chg1d >= -0.5)
+
     return {
         "close": round(c, decimals), "chg1d": round(chg1d, 2),
         "chg20d": round(chg20d, 2), "chg60d": round(chg60d, 2),
@@ -380,6 +409,8 @@ def calc_metrics(bars, decimals=2):
         "stop": stop, "vol_ratio": vol_ratio,
         "dollar_vol_m": dollar_vol_m, "tightness": tightness,
         "dist_high20": dist_high20, "dist_52w_high": dist_52w_high, "dcr": dcr,
+        "inst_order_ratio": inst_order_ratio, "inst_accum": inst_accum,
+        "true_vwap": true_vwap, "above_true_vwap": above_true_vwap,
     }
 
 
@@ -785,29 +816,74 @@ def fetch_yield_curve():
     return fallback
 
 
-def fetch_ticker_news_cantonese(ticker):
+import re as _re_news
+
+_DILUTION_RE = _re_news.compile(
+    r"public offering|underwritten offering|registered direct|at-the-market|atm program|atm equity|"
+    r"convertible senior notes|convertible notes|shelf registration|share dilution|secondary offering|"
+    r"going concern|delisting|non-compliance|delayed 10-k|delayed 10-q",
+    _re_news.IGNORECASE,
+)
+
+
+def detect_dilution_trap(text):
+    if not text:
+        return ""
+    m = _DILUTION_RE.search(str(text))
+    return m.group(0) if m else ""
+
+
+def fetch_ticker_news_intel(ticker):
     headlines = []
+    dilution_flag = False
+    dilution_reason = ""
+    sentiment = ""
+    sym_u = str(ticker or "").upper()
+    cutoff_dt = (datetime.now(timezone.utc) - timedelta(days=21)).strftime("%Y-%m-%d")
     try:
-        url = f"{BASE_URL}/v2/reference/news?ticker={ticker}&limit=2&order=desc&apiKey={API_KEY}"
+        url = f"{BASE_URL}/v2/reference/news?ticker={ticker}&limit=4&order=desc&apiKey={API_KEY}"
         for item in http_json(url).get("results", []):
-            if item.get("title"):
-                headlines.append(item["title"])
+            title = str(item.get("title") or "").strip()
+            desc = str(item.get("description") or "").strip()
+            pub_date = str(item.get("published_utc") or "")[:10]
+            if title and len(headlines) < 2:
+                headlines.append(title)
+            if not pub_date or pub_date >= cutoff_dt:
+                hit = detect_dilution_trap(f"{title} {desc}")
+                if hit and not dilution_flag:
+                    dilution_flag = True
+                    dilution_reason = hit
+            if not sentiment and isinstance(item.get("insights"), list):
+                for ins in item["insights"]:
+                    if str(ins.get("ticker") or "").upper() == sym_u and ins.get("sentiment"):
+                        sentiment = str(ins["sentiment"]).lower()
+                        break
     except Exception:
         pass
-    if not headlines:
-        return "暫無最新官方異動新聞，以價量結構為主。"
-    if not GEMINI_KEY:
-        return headlines[0][:95]
-    try:
-        prompt = f"用一句精簡香港廣東話（25字內）歸納 {ticker} 最新新聞重點，唔好加引號：\n" + "\n".join(headlines)
-        g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
-        g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}]})
-        txt = g_res["candidates"][0]["content"]["parts"][0]["text"].strip().replace("\n", " ")
-        if txt:
-            return txt[:75]
-    except Exception:
-        pass
-    return headlines[0][:95]
+    news_line = "暫無最新官方異動新聞，以價量結構為主。"
+    if headlines:
+        if GEMINI_KEY:
+            try:
+                prompt = f"用一句精簡香港廣東話（25字內）歸納 {ticker} 最新新聞重點，唔好加引號：\n" + "\n".join(headlines)
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+                g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}]})
+                txt = g_res["candidates"][0]["content"]["parts"][0]["text"].strip().replace("\n", " ")
+                if txt:
+                    news_line = txt[:75]
+            except Exception:
+                news_line = headlines[0][:95]
+        else:
+            news_line = headlines[0][:95]
+    return {
+        "news": news_line,
+        "dilution_flag": dilution_flag,
+        "dilution_reason": dilution_reason,
+        "news_sentiment": sentiment,
+    }
+
+
+def fetch_ticker_news_cantonese(ticker):
+    return fetch_ticker_news_intel(ticker)["news"]
 
 
 def fetch_drive_pdfs():
@@ -2564,7 +2640,7 @@ def main():
         sec_strong = (sec_rel20_map.get(etf_sym, 0.0) > 0) and (sec_alpha20_map.get(etf_sym, 0.0) > 0)
         is_new = (bucket in ("EP", "RS_LEADER")) and (bool(prev_dyn_set) and sym not in prev_dyn_set)
         grp = "LEADER" if (bucket in ("EP", "RS_LEADER") or (alpha20 >= 4 and m["atr_dist50"] >= 0)) else ("AVOID" if m["rsi14"] < 35 else "WATCH")
-        news_line = fetch_ticker_news_cantonese(sym)
+        intel = fetch_ticker_news_intel(sym)
         watchlist_out.append({
             "ticker": sym, "bucket": bucket, "group": grp, "is_new": is_new,
             "sector": sec_name, "etf": etf_sym, "sec_strong": sec_strong, "alpha20": alpha20,
@@ -2576,7 +2652,11 @@ def main():
             "atr_dist50": m["atr_dist50"], "ext_ema10_adr": m["ext_ema10_adr"],
             "above_ema10": m["above_ema10"], "above_ema21": m["above_ema21"],
             "above_ma50": m["above_ma50"], "dcr": m["dcr"], "rs_60d_high": rs_60d_high,
-            "stop": m["stop"], "news": news_line,
+            "inst_order_ratio": m["inst_order_ratio"], "inst_accum": m["inst_accum"],
+            "true_vwap": m["true_vwap"], "above_true_vwap": m["above_true_vwap"],
+            "dilution_flag": intel["dilution_flag"], "dilution_reason": intel["dilution_reason"],
+            "news_sentiment": intel["news_sentiment"],
+            "stop": m["stop"], "news": intel["news"],
         })
 
     # Tab 2: Futures + CFTC COT + 10Y Seasonality + Contract Specs & Roll
@@ -2830,7 +2910,7 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.5b",
+        "version": "5.6",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,

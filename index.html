@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V5.5c · 08 TRADING 小隊動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V5.6 · 08 TRADING 小隊動能戰情終端</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -879,13 +879,25 @@
         <span class="text-[11px] text-[#FF2A5F]">48H 內</span>
       </div>
 
+      <!-- V5.6 實時到價／突破戰術警報橫幅 -->
+      <div id="live-alert-banner" class="hidden px-3 py-1.5 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 font-mono-hud shadow-lg">
+        <span class="flex items-center gap-1.5">
+          <span class="animate-pulse">🚨</span>
+          <span id="live-alert-banner-text">戰術到價警報觸發！</span>
+        </span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-banner-jump-chart" class="px-2 py-0.5 rounded-[2px] bg-[#C9A24D]/25 border border-[#C9A24D] text-[#E5C158] text-[11px] font-extrabold">📈 即刻睇圖</button>
+          <button type="button" id="btn-banner-dismiss" class="px-2 py-0.5 rounded-[2px] bg-black/50 border border-white/20 text-slate-200 text-[11px] font-bold">✕ 知道了</button>
+        </div>
+      </div>
+
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div id="status-dot" class="monoeye-visor" title="系統運行中"><span class="monoeye-visor-orb"></span></div>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V5.5c</span>
+              <span class="hud-gold-text font-bold text-xs">V5.6</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TRADING 小隊</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
@@ -935,13 +947,14 @@
             </div>
             <div class="grid grid-cols-2 gap-1.5">
               <button type="button" id="btn-open-pdf-modal" class="px-2.5 py-1.5 hud-btn-gold text-xs font-extrabold font-mono-hud">📁 PDF 戰報歸檔</button>
+              <button type="button" id="btn-more-ep-radar" class="px-2.5 py-1.5 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F]/75 text-[#ffd1dc] text-xs font-extrabold font-mono-hud">⚡ 開盤異動雷達</button>
               <button type="button" id="btn-war-bg-toggle" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-emerald-300">🏞️ 戰場底圖：開</button>
               <button type="button" id="btn-cockpit-toggle" class="hidden xl:inline-flex items-center justify-center gap-1 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud">
                 <span>雙艙: ON</span>
               </button>
               <button type="button" id="btn-compact" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud">收起副圖</button>
               <button type="button" id="btn-copy-brief" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-slate-200">複製早盤摘要</button>
-              <button type="button" id="btn-replay-gate" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]">重播開場閘門</button>
+              <button type="button" id="btn-replay-gate" class="col-span-2 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]">重播開場閘門</button>
             </div>
           </div>
         </div>
@@ -1012,6 +1025,7 @@
         <button type="button" id="btn-jump-rrg" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-xs font-bold text-[#E5C158]">🧭 四象輪動圖</button>
         <a href="#v53-industry-section" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">③ 行業動力</a>
         <a href="#sec-leaders" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">④ 強股雷達</a>
+        <button type="button" id="btn-open-ep-radar" class="px-3 py-1 rounded-[3px] bg-[#1a0d12] hover:bg-[#2a121a] border border-[#FF2A5F]/75 text-xs font-extrabold text-[#ffd1dc]">⚡ 開盤異動雷達</button>
         <button type="button" id="btn-v30-open-chart" class="xl:hidden ml-auto px-3 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold">📈 開 K 線圖</button>
       </div>
     </section>
@@ -1031,6 +1045,7 @@
         <div class="w-full xl:w-auto min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
             <span id="candle-title" class="text-base sm:text-lg font-extrabold text-white font-mono-hud">SPY · 5Y CHART</span>
+            <button type="button" id="btn-chart-star" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-extrabold font-mono-hud text-slate-300 hover:text-[#E5C158]" title="加入/移除本機私密自選股（拍檔睇唔到）">☆ 加自選</button>
             <span id="candle-mode-badge" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[11px] font-bold font-mono-hud text-emerald-300">NATIVE</span>
             <span id="candle-sector-badge" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-semibold text-[#E5C158]">--</span>
             <span id="candle-rel-badges" class="flex flex-wrap items-center gap-1 text-xs font-bold font-mono-hud"></span>
@@ -1050,6 +1065,8 @@
             <button type="button" data-tf="1W" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">1W</button>
           </div>
           <button type="button" id="btn-chart-touch-lock" class="xl:hidden px-2.5 py-1 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]" title="鎖定上下滑動以免誤拉圖表；解鎖可上下自由拉價軸">🔒 護頁滾動</button>
+          <button type="button" id="btn-chart-peers" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-cyan-300" title="同題材兄弟股與未爆補漲尋寶">🔗 兄弟股</button>
+          <button type="button" id="btn-chart-alert" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-amber-300" title="設定突破買入位 / 止損位實時到價警報">🔔 警報</button>
           <button type="button" id="btn-toggle-ruler" class="hidden xl:inline-flex pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-300" title="展開/收合注碼與止損尺">📏 止損尺</button>
           <button type="button" id="btn-toggle-drawbar" class="hidden xl:inline-flex px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-300" title="展開/收合畫線工具 (AVWAP / Fib / 趨勢線)">✏️ 畫線</button>
           <button type="button" id="btn-wall-toggle" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud inline-flex items-center gap-1" title="切換 2×2 四格戰術牆">
@@ -1124,6 +1141,8 @@
             <button type="button" data-ind="rsline" style="--led-color:#22d3ee" class="ind-toggle ind-btn-off">RS 強弱線</button>
             <button type="button" data-ind="bb" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">BB 通道</button>
             <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
+            <button type="button" data-ind="vpvr" style="--led-color:#E5C158" class="ind-toggle ind-btn-on" title="可視範圍橫向籌碼峰：金=POC鐵底 · 紅=上方蟹貨牆 · 綠=下方支持墊">🧱 籌碼峰</button>
+            <button type="button" data-ind="autosr" style="--led-color:#fb7185" class="ind-toggle ind-btn-on" title="自動顯示最近關鍵波段阻力位與支持位">S/R 支阻</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <!-- Manual Drawing Tools + Custom Color (Desktop default collapsed; click ✏️ 畫線 to expand) -->
@@ -1163,6 +1182,42 @@
           </div>
         </div>
 
+        <!-- V5.6 Sympathy Play Peers Drawer (collapsible) -->
+        <div id="chart-peers-drawer" class="hidden mb-2 p-2.5 rounded-[3px] bg-[#070C09] border border-cyan-500/45 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-extrabold text-cyan-300 font-mono-hud">
+              <span>🔗 同題材連動兄弟股（捉龍二補漲 / 題材強弱確認）</span>
+              <span id="chart-peers-source" class="text-[10px] text-slate-400 font-normal">--</span>
+            </div>
+            <button type="button" id="btn-close-peers" class="text-xs text-slate-400 hover:text-white px-1.5">✕</button>
+          </div>
+          <div id="chart-peers-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <!-- V5.6 Live 20s Price & Pivot Alert Drawer (collapsible) -->
+        <div id="chart-alert-panel" class="hidden mb-2 p-2.5 rounded-[3px] bg-[#070C09] border border-[#C9A24D]/60 space-y-2 text-xs font-mono-hud">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-extrabold text-[#E5C158]">🔔 實時 20s 戰術到價／突破警報</span>
+              <button type="button" id="btn-alert-mute" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[11px] text-emerald-300 font-bold">🔊 雷達聲：開</button>
+              <button type="button" id="btn-alert-perm" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[11px] text-sky-300 font-bold">📲 桌面通知</button>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer"><input id="chk-alert-autoguard" type="checkbox" checked class="accent-amber-400" />自動監控當前 Pivot / 止損</label>
+            </div>
+            <button type="button" id="btn-close-alert" class="text-xs text-slate-400 hover:text-white px-1.5">✕</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400">目標股 <b id="alert-cur-sym" class="text-white">SPY</b>：</span>
+            <select id="alert-cond-dir" class="hud-input px-2 py-1 text-xs font-bold">
+              <option value="ABOVE">升穿 / 高過 ≥ $</option>
+              <option value="BELOW">跌穿 / 低過 ≤ $</option>
+            </select>
+            <input id="alert-cond-price" type="number" step="0.01" placeholder="目標價位" class="hud-input w-28 px-2 py-1 text-xs font-bold text-[#E5C158]" />
+            <button type="button" id="btn-alert-add" class="px-2.5 py-1 rounded-[2px] hud-btn-gold text-xs font-extrabold">➕ 加警報</button>
+            <button type="button" id="btn-alert-quick-piv" class="px-2.5 py-1 rounded-[2px] bg-emerald-500/20 border border-emerald-500/50 text-emerald-200 text-xs font-bold">⚡ 一鍵加當前突破+止損</button>
+          </div>
+          <div id="alert-active-list" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+        </div>
+
         <div id="draw-hint-bar" class="hidden mb-1.5 px-2.5 py-1.5 rounded-[2px] bg-[#1a0d12] border border-[#FF2A5F]/60 text-xs font-mono-hud text-[#ffd1dc] flex flex-wrap items-center justify-between gap-2">
           <span id="draw-hint-text">畫線模式啟用中</span>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1173,9 +1228,11 @@
 
         <div id="chart-stage" class="w-full h-[320px] sm:h-[400px] xl:h-[440px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
           <div id="chart-ohlc-legend" class="pointer-events-none absolute top-1.5 left-2 z-10 px-2 py-1 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E]/80 text-[11px] font-mono-hud text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[92%]">--</div>
+          <div id="vpvr-zone-badge" class="hidden pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border"></div>
           <div id="tv-measure-badge" class="hidden pointer-events-none absolute top-10 left-2 z-20 px-2.5 py-1 rounded-[2px] bg-[#070C09]/95 border border-[#C9A24D] text-xs font-mono-hud text-slate-100 shadow-lg"></div>
           <div id="chart-loading-mask" class="hidden absolute inset-0 z-20 bg-[#070C09]/85 flex items-center justify-center text-xs font-bold font-mono-hud text-[#E5C158]">載入 K 線數據中...</div>
           <div id="lw-chart-container" class="w-full h-full touch-scroll-pass"></div>
+          <canvas id="vpvr-overlay-canvas" class="pointer-events-none absolute inset-0 z-[6]"></canvas>
           <div id="tv-embed-container" class="hidden w-full h-full"></div>
         </div>
         <!-- 2x2 Subsector Tactical Wall (ETF + Top 3 Leaders) -->
@@ -1317,6 +1374,14 @@
           </div>
 
           <div id="panel-m1-live" class="space-y-4">
+            <!-- V5.6 Live Intraday Breadth Pulse Bar -->
+            <div id="live-breadth-pulse-bar" class="rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-hud">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#C9A24D]/50 text-[#E5C158] font-extrabold">🌡️ 盤中即時脈搏</span>
+                <span id="live-breadth-summary" class="text-slate-300">按右方按鈕掃描 Massive 全市場最新漲跌家數與板塊資金流向</span>
+              </div>
+              <button type="button" id="btn-scan-live-breadth" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold">⚡ 掃描盤中實時市寬</button>
+            </div>
             <div id="index-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
             <div id="breadth-cards" class="pro-only grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
 
@@ -1521,6 +1586,7 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-[3px] border border-[#22322b] text-xs font-bold gap-0.5">
                 <button type="button" data-bucket="ALL" class="bucket-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">全部</button>
+                <button type="button" data-bucket="MY_WL" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">⭐ 私密自選 (<span id="my-wl-count">0</span>)</button>
                 <button type="button" data-bucket="PINNED" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">📌 已釘選</button>
                 <button type="button" data-bucket="QM_SA" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">🎯 QM 精選</button>
                 <button type="button" data-bucket="EP" class="bucket-btn px-2.5 py-1 rounded-lg text-slate-400">💥 爆升 EP</button>
@@ -1530,6 +1596,20 @@
               <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] bg-[#0c1411] border border-[#22322b] text-xs font-bold text-emerald-300 cursor-pointer"><input id="wl-strong-sec" type="checkbox" class="accent-emerald-400" />只睇強勢板塊</label>
             </div>
             <input id="wl-search" type="text" placeholder="搜尋代號 / 行業" class="hud-input w-full sm:w-44 min-w-0 rounded-[3px] px-3 py-1 text-sm" />
+          </div>
+          <!-- V5.6 Private Watchlist Manager Bar (100% local to this device; buddy cannot see) -->
+          <div id="my-wl-manager-bar" class="hidden p-2.5 rounded-[3px] bg-[#080e0c] border border-[#C9A24D]/60 space-y-2 text-xs font-mono-hud">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-emerald-300 font-bold">🔒 本機私密自選（只限你呢部手機／電腦可見，拍檔開啟網址完全睇唔到）</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="btn-my-wl-export" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[#E5C158] font-bold">📋 複製同步碼</button>
+                <button type="button" id="btn-my-wl-import" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-sky-300 font-bold">📥 貼上同步碼</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input id="my-wl-add-input" type="text" placeholder="輸入任意美股代號（如 PLTR, RKLB, IONQ）" class="hud-input flex-1 min-w-[200px] px-2.5 py-1 text-xs uppercase font-bold" />
+              <button type="button" id="btn-my-wl-add" class="px-3 py-1 rounded-[2px] hud-btn-gold text-xs font-extrabold">➕ 加入自選</button>
+            </div>
           </div>
           <div id="watchlist-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
           <div id="wl-more-wrap" class="hidden pt-1 text-center">
@@ -1618,6 +1698,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-scr-ep-radar" class="px-2.5 py-1.5 rounded-[3px] bg-[#1a0d12] hover:bg-[#2a121a] border border-[#FF2A5F]/75 text-[#ffd1dc] text-xs font-extrabold font-mono-hud" title="掃描開盤大裂口 + 15m ORB 突破買入位">⚡ 開盤異動 EP 雷達</button>
             <button type="button" id="btn-scr-pace-rvol" class="px-2.5 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#182920] border border-[#C9A24D]/70 text-[#E5C158] text-xs font-extrabold font-mono-hud" title="透過 Cloudflare Worker 即時計算美股盤中時段校正量比 Pace RVOL">同步盤中 Pace RVOL</button>
             <button type="button" id="btn-scr-copy-ai" class="px-2.5 py-1.5 rounded-[3px] bg-amber-500/20 hover:bg-amber-500/30 border border-[#C9A24D]/60 text-amber-200 text-xs font-extrabold">複製 Tier S/A AI_Summary</button>
             <button type="button" id="btn-scr-copy-tv" class="px-2.5 py-1.5 rounded-[3px] bg-[#132019] hover:bg-[#182920] border border-[#243B2E] text-sky-300 text-xs font-bold font-mono-hud">Copy TV List</button>
@@ -1867,7 +1948,7 @@
     </section>
 
     <footer class="text-center text-xs text-slate-500 py-4">
-      TACTICAL WAR ROOM V5.5b · 08 TRADING 小隊 · 僅供個人覆盤參考
+      TACTICAL WAR ROOM V5.6 · 08 TRADING 小隊 · 僅供個人覆盤參考
     </footer>
   </main>
 
@@ -1889,6 +1970,31 @@
       <div id="mod5-body" class="overflow-y-auto hud-scroll pr-1 flex-1">
         <div id="pdf-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- V5.6 Live EP & 15m ORB Scanner Modal -->
+  <div id="live-ep-radar-modal" class="hidden fixed inset-0 z-[10025] bg-black/82 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5">
+    <div class="hud-card hud-corners w-full max-w-5xl max-h-[88vh] flex flex-col p-3.5 sm:p-5 space-y-3 border-[#FF2A5F]/70">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243B2E]">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-xs font-extrabold font-mono-hud">⚡ LIVE EP &amp; ORB</span>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-100">開盤裂口暴升 &amp; 首 15 分鐘突破雷達</h2>
+          <span id="ep-radar-status" class="px-2 py-0.5 rounded bg-[#14221c] text-xs font-bold text-slate-300">準備就緒</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-ep-radar-refresh" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold font-mono-hud">🔄 即時重掃 Massive 全市場</button>
+          <button type="button" id="btn-close-ep-radar" class="px-2.5 py-1 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F]/70 text-[#ffd1dc] text-xs font-extrabold">✕ 關閉</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-hud">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-1.5 text-amber-300 font-bold cursor-pointer"><input id="ep-filter-gap8" type="checkbox" class="accent-amber-400" />只睇裂口 ≥ 8%</label>
+          <label class="flex items-center gap-1.5 text-rose-300 font-bold cursor-pointer"><input id="ep-filter-nodil" type="checkbox" checked class="accent-rose-400" />自動過濾抽水/配股地雷</label>
+        </div>
+        <span class="text-[11px] text-slate-400">盤中 09:45 ET 後效果最準 · 收市後自動顯示最新 EP / 裂口精選</span>
+      </div>
+      <div id="ep-radar-grid" class="overflow-y-auto hud-scroll pr-1 flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 content-start"></div>
     </div>
   </div>
 
@@ -2163,15 +2269,248 @@ var DEFAULT_WEIGHTS = { ratio: 30, t2108: 25, ma: 25, vol: 10, pulse: 10 };
 var WEIGHTS = Object.assign({}, DEFAULT_WEIGHTS);
 try { var sw = localStorage.getItem("hub_v25_weights"); if (sw) WEIGHTS = Object.assign({}, DEFAULT_WEIGHTS, JSON.parse(sw)); } catch (e) {}
 
-var IND_STATE = { ema10: true, ema21: true, ema50: true, ma200: true, avwap: false, rsline: false, volsig: true, bb: false, rsi: false, macd: false };
+var IND_STATE = { ema10: true, ema21: true, ema50: true, ma200: true, avwap: false, rsline: false, volsig: true, bb: false, rsi: false, macd: false, vpvr: true, autosr: true };
 var MASSIVE_PROXY_URL = (function(){ try { return localStorage.getItem('hub_v4_proxy_url') || 'https://massive-proxy.logg1314156.workers.dev'; } catch(e){ return 'https://massive-proxy.logg1314156.workers.dev'; } })();
 var LW_AVWAP = null, LW_RSLINE = null, LAST_BARS = [], LAST_DEC = 2, LAST_IS_FUT = false, LAST_MACD_MAP = {}, LAST_RSI_MAP = {}, LAST_EMA10_MAP = {}, LAST_EMA21_MAP = {}, LAST_EMA50_MAP = {};
 var LW_CHART = null, LW_CANDLE = null, LW_DVOL = null, LW_DVOL_MA = null;
 var LW_EMA10 = null, LW_EMA21 = null, LW_EMA50 = null, LW_MA200 = null, LW_BB_UP = null, LW_BB_LO = null;
 var LW_PRICE_LINES = [];
+var LW_AUTOSR_LINES = [];
 var LW_RSI_CHART = null, LW_RSI_SER = null;
 var LW_MACD_CHART = null, LW_MACD_DIF = null, LW_MACD_SIG = null, LW_MACD_HIST = null;
 var SYNC_LOCK = false;
+
+// ==================== V5.6 PRIVATE WATCHLIST (100% Local to This Device) ====================
+var MY_WL_STORAGE_KEY = "warroom_my_private_wl_v56";
+function loadMyPrivateWatchlist() {
+  try {
+    var arr = JSON.parse(localStorage.getItem(MY_WL_STORAGE_KEY) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function saveMyPrivateWatchlist(arr) {
+  try { localStorage.setItem(MY_WL_STORAGE_KEY, JSON.stringify(arr || [])); } catch (e) {}
+  updateMyWatchlistCountBadge();
+}
+function isInMyWatchlist(sym) {
+  sym = String(sym || "").trim().toUpperCase();
+  return loadMyPrivateWatchlist().some(function(x) { return x && x.ticker === sym; });
+}
+function toggleMyWatchlist(sym, note) {
+  sym = String(sym || "").trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, "");
+  if (!sym) return false;
+  var list = loadMyPrivateWatchlist();
+  var idx = list.findIndex(function(x) { return x && x.ticker === sym; });
+  if (idx !== -1) {
+    list.splice(idx, 1);
+    saveMyPrivateWatchlist(list);
+    updateChartStarButton();
+    return false;
+  }
+  list.unshift({ ticker: sym, added: new Date().toISOString().slice(0, 10), note: String(note || "").slice(0, 80) });
+  saveMyPrivateWatchlist(list);
+  updateChartStarButton();
+  return true;
+}
+function setMyWatchlistNote(sym, note) {
+  sym = String(sym || "").trim().toUpperCase();
+  var list = loadMyPrivateWatchlist();
+  var it = list.find(function(x) { return x && x.ticker === sym; });
+  if (it) { it.note = String(note || "").slice(0, 80); saveMyPrivateWatchlist(list); }
+}
+function updateMyWatchlistCountBadge() {
+  var el = document.getElementById("my-wl-count");
+  if (el) el.textContent = String(loadMyPrivateWatchlist().length);
+}
+function updateChartStarButton() {
+  var btn = document.getElementById("btn-chart-star");
+  if (!btn) return;
+  var on = isInMyWatchlist(ACTIVE_SYMBOL);
+  btn.textContent = on ? "★ 已自選" : "☆ 加自選";
+  btn.className = on
+    ? "px-2 py-0.5 rounded-[2px] bg-[#C9A24D]/25 border border-[#C9A24D] text-xs font-extrabold font-mono-hud text-[#E5C158]"
+    : "px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-extrabold font-mono-hud text-slate-300 hover:text-[#E5C158]";
+}
+function exportMyWatchlistCode() {
+  var list = loadMyPrivateWatchlist();
+  if (!list.length) { showToast("私密自選名單仲係空的"); return ""; }
+  try {
+    var code = "WR56:" + btoa(unescape(encodeURIComponent(JSON.stringify(list))));
+    copyTextSafe(code, "[OK] 已複製同步碼（共 " + list.length + " 隻私密自選），可貼去另一部機");
+    return code;
+  } catch (e) { showToast("產生同步碼失敗"); return ""; }
+}
+function importMyWatchlistCode(raw) {
+  raw = String(raw || "").trim();
+  if (!raw) return;
+  try {
+    var parsed;
+    if (raw.indexOf("WR56:") === 0) {
+      parsed = JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
+    } else if (raw.charAt(0) === "[") {
+      parsed = JSON.parse(raw);
+    } else {
+      parsed = raw.split(/[\s,;]+/).map(function(s) { return { ticker: s.toUpperCase(), added: new Date().toISOString().slice(0, 10), note: "" }; });
+    }
+    if (!Array.isArray(parsed)) throw new Error("格式錯誤");
+    var existing = loadMyPrivateWatchlist();
+    var seen = {};
+    existing.forEach(function(x) { if (x && x.ticker) seen[x.ticker] = true; });
+    var added = 0;
+    parsed.forEach(function(item) {
+      var tk = typeof item === "string" ? item : (item && item.ticker);
+      tk = String(tk || "").trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, "");
+      if (tk && !seen[tk]) {
+        seen[tk] = true;
+        existing.push({ ticker: tk, added: (item && item.added) || new Date().toISOString().slice(0, 10), note: (item && item.note) || "" });
+        added++;
+      }
+    });
+    saveMyPrivateWatchlist(existing);
+    updateChartStarButton();
+    renderWatchlist();
+    showToast("[OK] 已匯入 " + added + " 隻自選股（總數 " + existing.length + " 隻）");
+  } catch (e) {
+    showToast("同步碼格式唔啱，請檢查有冇複製漏字");
+  }
+}
+
+// ==================== V5.6 DILUTION TRAP & LIVE ALERT ENGINE ====================
+var DILUTION_TRAP_RE = /public offering|underwritten offering|registered direct|at-the-market|atm program|atm equity|convertible senior notes|convertible notes|shelf registration|share dilution|secondary offering|going concern|delisting|non-compliance|delayed 10-k|delayed 10-q/i;
+function detectDilutionTrapJs(txt) {
+  if (!txt) return "";
+  var m = String(txt).match(DILUTION_TRAP_RE);
+  return m ? m[0] : "";
+}
+
+var ALERTS_STORAGE_KEY = "warroom_alerts_v56";
+var ALERT_MUTED = (function(){ try { return localStorage.getItem("warroom_alert_mute") === "1"; } catch(e){ return false; } })();
+var ALERT_AUTOGUARD = true;
+var ALERT_LAST_FIRED_MAP = {};
+var ALERT_BANNER_SYM = "";
+
+function loadLiveAlerts() {
+  try { var arr = JSON.parse(localStorage.getItem(ALERTS_STORAGE_KEY) || "[]"); return Array.isArray(arr) ? arr : []; } catch(e) { return []; }
+}
+function saveLiveAlerts(arr) {
+  try { localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(arr || [])); } catch(e) {}
+  renderLiveAlertsPanel();
+}
+function playTacticalAlertBeep() {
+  if (ALERT_MUTED) return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    var ctx = new AC();
+    [0, 0.16].forEach(function(delay, i) {
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = i === 0 ? 880 : 1174;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.14);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.15);
+    });
+  } catch (e) {}
+}
+function showLiveAlertBanner(sym, msg) {
+  ALERT_BANNER_SYM = sym || ACTIVE_SYMBOL;
+  var ban = document.getElementById("live-alert-banner");
+  var txt = document.getElementById("live-alert-banner-text");
+  if (ban && txt) {
+    txt.textContent = msg;
+    ban.classList.remove("hidden");
+  }
+  playTacticalAlertBeep();
+  showToast("🚨 " + msg);
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("08 WAR ROOM 戰術警報：" + ALERT_BANNER_SYM, { body: msg });
+    }
+  } catch (e) {}
+}
+function addLiveAlertRule(sym, dir, price, label) {
+  sym = String(sym || "").trim().toUpperCase();
+  price = Number(price);
+  if (!sym || !(price > 0)) return;
+  var list = loadLiveAlerts();
+  list.unshift({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 6), ticker: sym, dir: dir === "BELOW" ? "BELOW" : "ABOVE", price: +price.toFixed(4), label: label || "", triggeredAt: 0 });
+  saveLiveAlerts(list.slice(0, 40));
+}
+function removeLiveAlertRule(id) {
+  var list = loadLiveAlerts().filter(function(x) { return x.id !== id; });
+  saveLiveAlerts(list);
+}
+function renderLiveAlertsPanel() {
+  var symEl = document.getElementById("alert-cur-sym");
+  if (symEl) symEl.textContent = ACTIVE_SYMBOL;
+  var muteBtn = document.getElementById("btn-alert-mute");
+  if (muteBtn) {
+    muteBtn.textContent = ALERT_MUTED ? "🔇 雷達聲：靜音" : "🔊 雷達聲：開";
+    muteBtn.className = ALERT_MUTED
+      ? "px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[11px] text-slate-400 font-bold"
+      : "px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[11px] text-emerald-300 font-bold";
+  }
+  var box = document.getElementById("alert-active-list");
+  if (!box) return;
+  var list = loadLiveAlerts();
+  if (!list.length) {
+    box.innerHTML = '<span class="text-slate-500">暫無自訂到價警報（可填價位或按「⚡ 一鍵加當前突破+止損」，開住「實時」每 20 秒自動監控）。</span>';
+    return;
+  }
+  box.innerHTML = list.map(function(r) {
+    var isAb = r.dir === "ABOVE";
+    var trig = r.triggeredAt && (Date.now() - r.triggeredAt < 900000);
+    return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border ' + (trig ? "bg-[#1a0d12] border-[#FF2A5F] text-[#ffd1dc] animate-pulse" : (isAb ? "bg-emerald-950/50 border-emerald-600/60 text-emerald-200" : "bg-rose-950/50 border-rose-600/60 text-rose-200")) + '">'
+      + '<button type="button" data-sym="' + r.ticker + '" class="view-candle-btn font-extrabold hover:underline">' + r.ticker + '</button>'
+      + '<span>' + (isAb ? "≥" : "≤") + ' $' + Number(r.price).toFixed(2) + (r.label ? (" (" + r.label + ")") : "") + '</span>'
+      + '<button type="button" data-del-alert="' + r.id + '" class="text-slate-400 hover:text-white ml-0.5">✕</button></span>';
+  }).join("");
+  box.querySelectorAll("[data-del-alert]").forEach(function(b) {
+    b.addEventListener("click", function() { removeLiveAlertRule(b.getAttribute("data-del-alert")); });
+  });
+  bindCandleButtons();
+}
+function evaluateLivePriceForAlerts(sym, price, prevPrice) {
+  if (!(price > 0)) return;
+  sym = String(sym || "").toUpperCase();
+  var now = Date.now();
+  var list = loadLiveAlerts();
+  var changed = false;
+  list.forEach(function(r) {
+    if (r.ticker !== sym) return;
+    if (r.triggeredAt && now - r.triggeredAt < 900000) return;
+    var hit = (r.dir === "ABOVE" && price >= r.price && (!prevPrice || prevPrice < r.price * 1.03))
+      || (r.dir === "BELOW" && price <= r.price && (!prevPrice || prevPrice > r.price * 0.97));
+    if (hit) {
+      r.triggeredAt = now;
+      changed = true;
+      showLiveAlertBanner(sym, sym + " 現價 $" + price.toFixed(2) + " 已" + (r.dir === "ABOVE" ? "升穿目標 " : "跌穿防線 ") + "$" + Number(r.price).toFixed(2) + (r.label ? (" [" + r.label + "]") : ""));
+    }
+  });
+  if (changed) saveLiveAlerts(list);
+
+  // Auto-guard active chart Pivot & Stop when LIVE_POLL_ENABLED
+  if (ALERT_AUTOGUARD && LIVE_POLL_ENABLED && sym === ACTIVE_SYMBOL) {
+    var scr = findScreenerCandidate(sym);
+    var pt = findPaperTrade(sym);
+    var guardLevels = [];
+    if (scr && Number(scr.Pivot_Price) > 0) guardLevels.push({ key: sym + "_PIV", dir: "ABOVE", px: Number(scr.Pivot_Price), lbl: "QM Pivot 突破" });
+    if (scr && Number(scr.Swing_Low_5D) > 0) guardLevels.push({ key: sym + "_STOP", dir: "BELOW", px: Number(scr.Swing_Low_5D), lbl: "5D 止損警告" });
+    if (pt && Number(pt.current_stop) > 0) guardLevels.push({ key: sym + "_PTSTOP", dir: "BELOW", px: Number(pt.current_stop), lbl: "模擬倉移動止損" });
+    guardLevels.forEach(function(g) {
+      if (ALERT_LAST_FIRED_MAP[g.key] && now - ALERT_LAST_FIRED_MAP[g.key] < 900000) return;
+      var trig = (g.dir === "ABOVE" && price >= g.px && prevPrice && prevPrice < g.px)
+        || (g.dir === "BELOW" && price <= g.px && prevPrice && prevPrice > g.px);
+      if (trig) {
+        ALERT_LAST_FIRED_MAP[g.key] = now;
+        showLiveAlertBanner(sym, sym + " $" + price.toFixed(2) + " 觸及 " + g.lbl + " ($" + g.px.toFixed(2) + ")！");
+      }
+    });
+  }
+}
 
 function showToast(msg) {
   var t = document.getElementById("toast-box");
@@ -2400,6 +2739,7 @@ function updateChartRelAndEarningsBadges(symbol, bars, scrRow, ptTrade) {
   }
 
   // V5.5b 52W High distance, RS 60D High, and DCR distribution flag on big chart
+  var wlRow = (CURRENT_REPORT && CURRENT_REPORT.watchlist) ? CURRENT_REPORT.watchlist.find(function(x) { return String(x.ticker || "").toUpperCase() === symbol; }) : null;
   if (bars && bars.length >= 20) {
     var b52 = bars.slice(-252), hi52 = 0;
     for (var h5 = 0; h5 < b52.length; h5++) { if (b52[h5].high > hi52) hi52 = b52[h5].high; }
@@ -2413,6 +2753,14 @@ function updateChartRelAndEarningsBadges(symbol, bars, scrRow, ptTrade) {
     if (rngL > 0) {
       var dcrL = ((lc52.close - lc52.low) / rngL) * 100;
       if (dcrL <= 30) htmlParts.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-rose-950/70 border border-rose-500/60 text-rose-200 font-extrabold">🚩 長上影派貨 (DCR ' + Math.round(dcrL) + '%)</span>');
+    }
+    var cmBar = computeBarSafetyMetrics(bars, spyBars);
+    var hasDilution = !!(wlRow && wlRow.dilution_flag) || !!(scrRow && scrRow.Merger_Pin_Warning) || !!detectDilutionTrapJs((wlRow && wlRow.news) || (scrRow && scrRow.Catalyst_News) || "");
+    if (hasDilution) {
+      htmlParts.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] font-extrabold animate-pulse" title="偵測到配股/增發/融資抽水或合拼風險">💣 抽水/地雷警告</span>');
+    } else if ((wlRow && wlRow.inst_accum) || (cmBar && cmBar.inst_accum)) {
+      var iRatio = (cmBar && cmBar.inst_order_ratio > 1.1) ? cmBar.inst_order_ratio : ((wlRow && wlRow.inst_order_ratio) || 1.7);
+      htmlParts.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-cyan-950/70 border border-cyan-400/70 text-cyan-200 font-extrabold" title="平均單筆金額 ' + Number(iRatio).toFixed(1) + 'x + 企穩真實VWAP">🐋 大戶大單吸貨</span>');
     }
   }
   if (scrRow && scrRow.RS_Lead_High) {
@@ -2562,7 +2910,7 @@ function initCharts() {
     } catch (e) {}
     SYNC_LOCK = false;
   }
-  LW_CHART.timeScale().subscribeVisibleLogicalRangeChange(function(r) { syncRangeFrom(LW_CHART, r); });
+  LW_CHART.timeScale().subscribeVisibleLogicalRangeChange(function(r) { syncRangeFrom(LW_CHART, r); if (typeof scheduleVpvrRedraw === "function") scheduleVpvrRedraw(); });
   LW_RSI_CHART.timeScale().subscribeVisibleLogicalRangeChange(function(r) { syncRangeFrom(LW_RSI_CHART, r); });
   LW_MACD_CHART.timeScale().subscribeVisibleLogicalRangeChange(function(r) { syncRangeFrom(LW_MACD_CHART, r); });
 
@@ -2725,12 +3073,366 @@ function initCharts() {
   });
 }
 
+var VPVR_RAF = null;
+function scheduleVpvrRedraw() {
+  if (VPVR_RAF) cancelAnimationFrame(VPVR_RAF);
+  VPVR_RAF = requestAnimationFrame(function() {
+    VPVR_RAF = null;
+    renderVolumeProfileOverlay();
+  });
+}
+
+function renderVolumeProfileOverlay() {
+  var canvas = document.getElementById("vpvr-overlay-canvas");
+  var badge = document.getElementById("vpvr-zone-badge");
+  var container = document.getElementById("lw-chart-container");
+  if (!canvas || !container) return;
+  var ctx = canvas.getContext("2d");
+  var w = container.clientWidth || 0;
+  var h = container.clientHeight || 0;
+  var tvHidden = document.getElementById("tv-embed-container") ? document.getElementById("tv-embed-container").classList.contains("hidden") : true;
+
+  if (!IND_STATE.vpvr || IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS.length || w < 120 || h < 120) {
+    canvas.width = Math.max(1, w);
+    canvas.height = Math.max(1, h);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (badge) badge.classList.add("hidden");
+    return;
+  }
+
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  var range = null;
+  try { range = LW_CHART.timeScale().getVisibleLogicalRange(); } catch (e) {}
+  var fromIdx = range ? Math.max(0, Math.floor(range.from)) : Math.max(0, LAST_BARS.length - 180);
+  var toIdx = range ? Math.min(LAST_BARS.length - 1, Math.ceil(range.to)) : LAST_BARS.length - 1;
+  var vis = LAST_BARS.slice(fromIdx, toIdx + 1);
+  if (vis.length < 5) {
+    if (badge) badge.classList.add("hidden");
+    return;
+  }
+
+  var minP = Infinity, maxP = -Infinity;
+  for (var i = 0; i < vis.length; i++) {
+    if (vis[i].low < minP) minP = vis[i].low;
+    if (vis[i].high > maxP) maxP = vis[i].high;
+  }
+  if (!(maxP > minP)) return;
+
+  var numBins = 26;
+  var step = (maxP - minP) / numBins;
+  var bins = new Array(numBins).fill(0);
+  var totalVol = 0;
+
+  for (var i = 0; i < vis.length; i++) {
+    var b = vis[i];
+    var v = Number(b.volume || 0) * (LAST_IS_FUT ? 1 : Number(b.close || 1));
+    if (!(v > 0)) continue;
+    totalVol += v;
+    var anchor = Number(b.vw || ((b.high + b.low + b.close) / 3));
+    var aIdx = Math.min(numBins - 1, Math.max(0, Math.floor((anchor - minP) / step)));
+    bins[aIdx] += v * 0.5;
+    var loIdx = Math.min(numBins - 1, Math.max(0, Math.floor((b.low - minP) / step)));
+    var hiIdx = Math.min(numBins - 1, Math.max(0, Math.floor((b.high - minP) / step)));
+    var span = Math.max(1, hiIdx - loIdx + 1);
+    for (var bi = loIdx; bi <= hiIdx; bi++) bins[bi] += (v * 0.5) / span;
+  }
+
+  var maxBinVol = Math.max.apply(null, bins);
+  if (!(maxBinVol > 0)) return;
+  var pocIdx = bins.indexOf(maxBinVol);
+  var pocPrice = minP + (pocIdx + 0.5) * step;
+  var lastClose = Number(LAST_BARS[LAST_BARS.length - 1].close || 0);
+
+  var psW = 64;
+  try {
+    var rightPs = LW_CHART.priceScale("right");
+    if (rightPs && typeof rightPs.width === "function") psW = Math.max(46, Math.min(100, rightPs.width() || 64));
+  } catch (e) {}
+
+  var xRight = w - psW - 3;
+  var maxBarW = Math.max(48, Math.min(148, (w - psW) * 0.23));
+  var pocY = null;
+
+  for (var idx = 0; idx < numBins; idx++) {
+    var bv = bins[idx];
+    if (!(bv > 0)) continue;
+    var pBot = minP + idx * step;
+    var pTop = pBot + step;
+    var yTop = null, yBot = null;
+    try {
+      yTop = LW_CANDLE.priceToCoordinate(pTop);
+      yBot = LW_CANDLE.priceToCoordinate(pBot);
+    } catch (e) {}
+    if (yTop == null || yBot == null || isNaN(yTop) || isNaN(yBot)) continue;
+    if (yBot < 0 || yTop > h - 22) continue;
+
+    var barH = Math.max(2, Math.abs(yBot - yTop) - 1.5);
+    var barW = Math.max(2, (bv / maxBinVol) * maxBarW);
+    var topY = Math.min(yTop, yBot) + 0.5;
+    var midP = (pBot + pTop) * 0.5;
+    var isPoc = idx === pocIdx;
+    var isHeavy = bv >= maxBinVol * 0.65;
+
+    if (isPoc) {
+      pocY = topY + barH * 0.5;
+      ctx.fillStyle = "rgba(229, 193, 88, 0.48)";
+      ctx.strokeStyle = "rgba(229, 193, 88, 0.9)";
+    } else if (isHeavy && midP > lastClose * 1.005) {
+      ctx.fillStyle = "rgba(255, 42, 95, 0.34)";
+      ctx.strokeStyle = "rgba(255, 42, 95, 0.65)";
+    } else if (isHeavy && midP <= lastClose * 1.005) {
+      ctx.fillStyle = "rgba(16, 185, 129, 0.30)";
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.60)";
+    } else {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.20)";
+    }
+    ctx.fillRect(xRight - barW, topY, barW, barH);
+    if (isPoc || isHeavy) {
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(xRight - barW, topY, barW, barH);
+    }
+  }
+
+  // POC Horizontal Reference Line + Label
+  if (pocY != null && pocY > 8 && pocY < h - 28) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(229, 193, 88, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, pocY);
+    ctx.lineTo(xRight, pocY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(7, 12, 9, 0.85)";
+    ctx.fillRect(xRight - maxBarW - 64, pocY - 9, 62, 16);
+    ctx.fillStyle = "#E5C158";
+    ctx.font = "bold 10px monospace";
+    ctx.fillText("POC " + pocPrice.toFixed(LAST_DEC), xRight - maxBarW - 61, pocY + 3);
+    ctx.restore();
+  }
+
+  // Vacuum vs Overhead Crab Wall Badge
+  if (badge && totalVol > 0 && lastClose > 0) {
+    var overheadVol = 0;
+    var wallPrice = null;
+    for (var j = 0; j < numBins; j++) {
+      var mp = minP + (j + 0.5) * step;
+      if (mp > lastClose * 1.006) {
+        overheadVol += bins[j];
+        if (!wallPrice && bins[j] >= maxBinVol * 0.65 && mp <= lastClose * 1.09) wallPrice = mp;
+      }
+    }
+    var overheadShare = overheadVol / totalVol;
+    if (overheadShare <= 0.05) {
+      badge.className = "pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border bg-emerald-950/90 border-emerald-400/80 text-emerald-200";
+      badge.textContent = "🌌 真空無蟹貨區 (POC $" + pocPrice.toFixed(LAST_DEC) + ")";
+      badge.classList.remove("hidden");
+    } else if (wallPrice != null) {
+      var wallDist = ((wallPrice - lastClose) / lastClose) * 100;
+      badge.className = "pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border bg-[#1a0d12]/90 border-[#FF2A5F]/80 text-[#ffd1dc]";
+      badge.textContent = "🧱 上方蟹貨牆 $" + wallPrice.toFixed(LAST_DEC) + " (+" + wallDist.toFixed(1) + "%)";
+      badge.classList.remove("hidden");
+    } else if (pocPrice <= lastClose && ((lastClose - pocPrice) / lastClose) <= 0.06) {
+      badge.className = "pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border bg-[#132019]/90 border-[#C9A24D] text-[#E5C158]";
+      badge.textContent = "🛡️ 腳踏籌碼鐵底 $" + pocPrice.toFixed(LAST_DEC);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+  }
+}
+
+function renderAutoSrLines() {
+  for (var i = 0; i < LW_AUTOSR_LINES.length; i++) {
+    try { LW_CANDLE.removePriceLine(LW_AUTOSR_LINES[i]); } catch (e) {}
+  }
+  LW_AUTOSR_LINES = [];
+  if (!IND_STATE.autosr || !LW_CANDLE || !LAST_BARS || LAST_BARS.length < 15) return;
+
+  var sub = LAST_BARS.slice(-Math.min(130, LAST_BARS.length));
+  var n = sub.length;
+  var lastClose = Number(sub[n - 1].close || 0);
+  if (!(lastClose > 0)) return;
+  var minGapPct = Math.max(0.7, (Number(window.LAST_ADR20) || 2.5) * 0.45);
+
+  var highs = [], lows = [];
+  for (var i = 4; i < n - 3; i++) {
+    var isH = true, isL = true;
+    for (var k = -4; k <= 3; k++) {
+      if (k === 0) continue;
+      if (sub[i + k].high > sub[i].high) isH = false;
+      if (sub[i + k].low < sub[i].low) isL = false;
+    }
+    if (isH) highs.push({ p: sub[i].high, score: (i + 1) * (sub[i].volume || 1) });
+    if (isL) lows.push({ p: sub[i].low, score: (i + 1) * (sub[i].volume || 1) });
+  }
+  // Include 20D/60D key highs/lows
+  var b20 = sub.slice(-Math.min(20, n)), b60 = sub.slice(-Math.min(60, n));
+  var hi20 = Math.max.apply(null, b20.map(function(x) { return x.high; }));
+  var lo20 = Math.min.apply(null, b20.map(function(x) { return x.low; }));
+  var hi60 = Math.max.apply(null, b60.map(function(x) { return x.high; }));
+  var lo60 = Math.min.apply(null, b60.map(function(x) { return x.low; }));
+  highs.push({ p: hi20, score: n * 1e9 });
+  highs.push({ p: hi60, score: n * 8e8 });
+  lows.push({ p: lo20, score: n * 1e9 });
+  lows.push({ p: lo60, score: n * 8e8 });
+
+  function clusterLevels(cands, aboveOnly) {
+    var filtered = cands.filter(function(c) {
+      return aboveOnly ? (c.p > lastClose * 1.005) : (c.p < lastClose * 0.995);
+    }).sort(function(a, b) {
+      return aboveOnly ? (a.p - b.p) : (b.p - a.p);
+    });
+    var chosen = [];
+    for (var i = 0; i < filtered.length; i++) {
+      var cand = filtered[i];
+      var dup = chosen.some(function(x) { return Math.abs((x.p - cand.p) / lastClose) * 100 < minGapPct; });
+      if (!dup) chosen.push(cand);
+      if (chosen.length >= 2) break;
+    }
+    return chosen;
+  }
+
+  var resLvls = clusterLevels(highs, true);
+  var supLvls = clusterLevels(lows, false);
+
+  resLvls.forEach(function(lv, idx) {
+    var dist = ((lv.p - lastClose) / lastClose) * 100;
+    LW_AUTOSR_LINES.push(LW_CANDLE.createPriceLine({
+      price: Number(lv.p),
+      color: idx === 0 ? "#fb7185" : "rgba(251,113,133,0.65)",
+      lineWidth: 1.2,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: "阻力R" + (idx + 1) + " (+" + dist.toFixed(1) + "%)"
+    }));
+  });
+  supLvls.forEach(function(lv, idx) {
+    var dist = ((lv.p - lastClose) / lastClose) * 100;
+    LW_AUTOSR_LINES.push(LW_CANDLE.createPriceLine({
+      price: Number(lv.p),
+      color: idx === 0 ? "#34d399" : "rgba(52,211,153,0.65)",
+      lineWidth: 1.2,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: "支持S" + (idx + 1) + " (" + dist.toFixed(1) + "%)"
+    }));
+  });
+  if (!resLvls.length && hi60 > 0) {
+    LW_AUTOSR_LINES.push(LW_CANDLE.createPriceLine({
+      price: Number(hi60),
+      color: "#22d3ee",
+      lineWidth: 1.2,
+      lineStyle: 3,
+      axisLabelVisible: true,
+      title: "藍天破頂位"
+    }));
+  }
+}
+
+function loadAndRenderPeers(sym) {
+  sym = String(sym || ACTIVE_SYMBOL || "SPY").trim().toUpperCase();
+  var listEl = document.getElementById("chart-peers-list");
+  var srcEl = document.getElementById("chart-peers-source");
+  if (!listEl) return;
+  listEl.innerHTML = '<div class="col-span-full text-slate-400">正在搜尋 ' + sym + ' 同題材兄弟股...</div>';
+
+  // Local peers from Screener / Core30 / Watchlist
+  var localMap = {};
+  var scrRow = findScreenerCandidate(sym);
+  if (scrRow && scrRow.Sister_Tickers) {
+    String(scrRow.Sister_Tickers).split(/[,\s]+/).forEach(function(s) {
+      var tk = s.trim().toUpperCase();
+      if (tk && tk !== sym) localMap[tk] = { ticker: tk, tag: "同主題兄弟股" };
+    });
+  }
+  Object.keys(CORE_30_SUBSECTORS).forEach(function(etf) {
+    var mem = CORE_30_SUBSECTORS[etf] || [];
+    if (etf === sym || mem.indexOf(sym) !== -1) {
+      mem.forEach(function(tk) { if (tk !== sym) localMap[tk] = localMap[tk] || { ticker: tk, tag: etf + " 板塊龍頭" }; });
+    }
+  });
+  var scrList = (SCREENER_DATA && (SCREENER_DATA.candidates || SCREENER_DATA.Candidates)) || [];
+  if (scrRow) {
+    scrList.forEach(function(c) {
+      var tk = String(c.Ticker || "").toUpperCase();
+      if (!tk || tk === sym) return;
+      if ((scrRow.Sub_Industry && c.Sub_Industry === scrRow.Sub_Industry) || (scrRow.Theme_Cluster && c.Theme_Cluster === scrRow.Theme_Cluster)) {
+        localMap[tk] = { ticker: tk, price: Number(c.Price || 0), chg1d: Number(c.Day_Ret_Pct || 0), distPiv: Number(c.Dist_to_Pivot || 99), tag: c.Setup || "同賽道" };
+      }
+    });
+  }
+
+  function renderPeerCards(apiPeers, sourceLabel) {
+    if (srcEl) srcEl.textContent = sourceLabel;
+    var merged = Object.assign({}, localMap);
+    (apiPeers || []).forEach(function(p) {
+      var tk = String(p.ticker || "").toUpperCase();
+      if (!tk || tk === sym) return;
+      merged[tk] = Object.assign(merged[tk] || { ticker: tk }, p, { tag: (merged[tk] && merged[tk].tag) || "Massive 關聯新聞" });
+    });
+    var pool = getMergedWatchlistPool();
+    var arr = Object.keys(merged).slice(0, 8).map(function(tk) {
+      var item = merged[tk];
+      var wl = pool.find(function(x) { return String(x.ticker || "").toUpperCase() === tk; });
+      var sc = findScreenerCandidate(tk);
+      if (item.price == null && wl) item.price = Number(wl.close);
+      if (item.chg1d == null && wl) item.chg1d = Number(wl.chg1d);
+      if (item.distPiv == null && sc && sc.Dist_to_Pivot != null) item.distPiv = Number(sc.Dist_to_Pivot);
+      return item;
+    });
+    if (!arr.length) {
+      listEl.innerHTML = '<div class="col-span-full text-slate-500">暫未找到同題材關聯股。</div>';
+      return;
+    }
+    listEl.innerHTML = arr.map(function(p) {
+      var statusBadge = (p.distPiv != null && p.distPiv <= 3.5)
+        ? '<span class="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">🎯 貼近突破</span>'
+        : ((Number(p.chg1d || 0) >= 3) ? '<span class="px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">🚀 同步領漲</span>' : '<span class="px-1 py-0.5 rounded bg-[#132019] text-slate-400 text-[10px]">觀察整固</span>');
+      return '<button type="button" data-sym="' + p.ticker + '" class="view-candle-btn text-left p-2 rounded-[3px] bg-[#0b1310] hover:bg-[#132019] border border-[#243B2E] hover:border-cyan-400/70 transition space-y-1">'
+        + '<div class="flex items-center justify-between gap-1"><span class="font-extrabold text-white font-mono-hud">' + p.ticker + '</span><span class="text-xs font-bold font-mono-hud ' + pctClass(p.chg1d || 0) + '">' + (p.chg1d != null ? fmtPct(p.chg1d) : '--') + '</span></div>'
+        + '<div class="flex items-center justify-between text-[11px] font-mono-hud text-slate-300"><span>' + (p.price > 0 ? ('$' + Number(p.price).toFixed(2)) : '--') + '</span>' + statusBadge + '</div>'
+        + '<div class="text-[10px] text-slate-400 truncate">' + (p.tag || "") + '</div></button>';
+    }).join("");
+    bindCandleButtons();
+  }
+
+  if (MASSIVE_PROXY_URL) {
+    fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?mode=peers&ticker=" + encodeURIComponent(sym))
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(j) {
+        if (j && Array.isArray(j.peers)) {
+          if (j.dilution_flag) {
+            showToast("⚠️ 注意：" + sym + " 新聞偵測到抽水字眼（" + (j.dilution_reason || "Offering") + "）");
+          }
+          renderPeerCards(j.peers, "Massive Related + 本地題材庫");
+        } else {
+          renderPeerCards([], "本地同主題資料庫");
+        }
+      }).catch(function() { renderPeerCards([], "本地同主題資料庫"); });
+  } else {
+    renderPeerCards([], "本地同主題資料庫");
+  }
+}
+
 function resizeCharts() {
   var c = document.getElementById("lw-chart-container");
   if (!c || !LW_CHART || c.clientWidth <= 0) return;
   LW_CHART.applyOptions({ width: c.clientWidth, height: c.clientHeight || 380 });
   if (LW_RSI_CHART) LW_RSI_CHART.applyOptions({ width: c.clientWidth, height: 105 });
   if (LW_MACD_CHART) LW_MACD_CHART.applyOptions({ width: c.clientWidth, height: 115 });
+  scheduleVpvrRedraw();
 }
 
 function applyIndicatorVisibility() {
@@ -2748,6 +3450,8 @@ function applyIndicatorVisibility() {
     var k = btn.getAttribute("data-ind");
     btn.classList.toggle("ind-btn-on", !!IND_STATE[k]); btn.classList.toggle("ind-btn-off", !IND_STATE[k]);
   });
+  renderAutoSrLines();
+  scheduleVpvrRedraw();
   setTimeout(function() {
     resizeCharts();
     try {
@@ -2942,8 +3646,12 @@ function plotNativeBars(symbol, tf, bars, isReal) {
   updatePositionRuler();
 
   applyIndicatorVisibility();
+  renderAutoSrLines();
   var showCount = (tf === "1D") ? 180 : bars.length;
-  LW_CHART.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - showCount), to: bars.length + 3 });
+  if (!window._v56WasSilent) {
+    LW_CHART.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - showCount), to: bars.length + 3 });
+  }
+  scheduleVpvrRedraw();
 
   var last = bars[bars.length - 1];
   var isFxQuote = isFut && ["6E","6J","6B","6A","6C","6N","6M"].indexOf(symbol) !== -1;
@@ -2957,13 +3665,25 @@ function plotNativeBars(symbol, tf, bars, isReal) {
     document.getElementById("candle-sector-badge").textContent = "QM " + (scrRow.Setup || "") + " · Tier " + (scrRow.Tier || "");
     document.getElementById("candle-etf-compare").innerHTML = 'Pivot <b class="text-emerald-300">$' + scrRow.Pivot_Price + '</b> · 5D Stop <b class="text-rose-300">$' + scrRow.Swing_Low_5D + '</b>';
   } else if (isFut) {
-    
     document.getElementById("candle-sector-badge").textContent = fItem ? fItem.name : "CME/ICE 期貨";
     document.getElementById("candle-etf-compare").innerHTML = (fItem && fItem.cot) ? ('COT 1Y: <b class="text-amber-300">' + fItem.cot.cot_1y + '%</b> · 季節性勝率: <b class="text-emerald-300">' + fItem.seasonality.win_rate + '%</b>') : "";
   } else {
     document.getElementById("candle-sector-badge").textContent = "美股標的";
     document.getElementById("candle-etf-compare").textContent = "";
   }
+
+  updateChartStarButton();
+  renderLiveAlertsPanel();
+  var peersDrawer = document.getElementById("chart-peers-drawer");
+  if (peersDrawer && !peersDrawer.classList.contains("hidden") && !window._v56WasSilent) {
+    loadAndRenderPeers(symbol);
+  }
+  window._lastPolledPriceMap = window._lastPolledPriceMap || {};
+  var prevTickPx = window._lastPolledPriceMap[symbol] || (bars.length > 1 ? bars[bars.length - 2].close : last.close);
+  if (LIVE_POLL_ENABLED && !isFut) {
+    evaluateLivePriceForAlerts(symbol, Number(last.close), Number(prevTickPx));
+  }
+  window._lastPolledPriceMap[symbol] = Number(last.close);
 }
 
 var LIVE_POLL_TIMER = null;
@@ -2980,6 +3700,32 @@ function isUsMarketHoursNow() {
     var mins = hh * 60 + mm;
     return mins >= (9 * 60 + 25) && mins <= (16 * 60 + 5);
   } catch (e) { return false; }
+}
+
+function pollAllCustomAlertsBackground() {
+  if (!MASSIVE_PROXY_URL) return;
+  var list = loadLiveAlerts();
+  if (!list.length) return;
+  var syms = [];
+  list.forEach(function(r) { if (r && r.ticker && r.ticker !== ACTIVE_SYMBOL && syms.indexOf(r.ticker) === -1) syms.push(r.ticker); });
+  if (!syms.length) return;
+  fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?mode=pace&tickers=" + encodeURIComponent(syms.slice(0, 30).join(",")))
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(j) {
+      var res = (j && j.results) ? j.results : j;
+      if (!res || typeof res !== "object") return;
+      window._lastPolledPriceMap = window._lastPolledPriceMap || {};
+      Object.keys(res).forEach(function(k) {
+        var it = res[k];
+        var tk = String((it && it.ticker) || k).toUpperCase();
+        var px = Number((it && (it.price || it.close)) || 0);
+        if (px > 0) {
+          var prev = window._lastPolledPriceMap[tk] || px;
+          evaluateLivePriceForAlerts(tk, px, prev);
+          window._lastPolledPriceMap[tk] = px;
+        }
+      });
+    }).catch(function() {});
 }
 
 function setLivePolling(enable) {
@@ -3005,6 +3751,7 @@ function setLivePolling(enable) {
     LIVE_POLL_TIMER = setInterval(function() {
       if (document.hidden) return;
       renderCandlestick(ACTIVE_SYMBOL, ACTIVE_TF, true);
+      pollAllCustomAlertsBackground();
       if (ACTIVE_MAINTAB === "screener") syncIntradayPaceRvol();
     }, 20000);
   } else {
@@ -3015,7 +3762,9 @@ function setLivePolling(enable) {
 
 function renderCandlestick(symbol, tfOverride, silentRefresh) {
   ACTIVE_SYMBOL = (symbol || "SPY").trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, "") || "SPY";
+  window._v56WasSilent = !!silentRefresh;
   highlightLockedCard(ACTIVE_SYMBOL);
+  updateChartStarButton();
   if (tfOverride) ACTIVE_TF = tfOverride;
   saveUiPrefs();
   document.querySelectorAll(".tf-btn").forEach(function(b) {
@@ -3043,7 +3792,7 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
         mask.classList.add("hidden");
         var bars = j.bars || j[ACTIVE_TF] || j["1D"] || [];
         if (bars.length < 3) throw new Error("暫無分鐘線數據（請確認 Worker 已更新分鐘線模式）");
-        triggerRadarSweep();
+        if (!silentRefresh) triggerRadarSweep();
         plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
         if (!silentRefresh) showToast("已載入 " + ACTIVE_SYMBOL + " " + ACTIVE_TF + " 盤中分鐘線 (" + bars.length + " 根)");
       }).catch(function(e) {
@@ -3054,26 +3803,40 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
   }
 
   var inUni = (SUMMARY.universe_tickers || []).indexOf(ACTIVE_SYMBOL) !== -1;
-  if (!inUni && MASSIVE_PROXY_URL) {
+  var useLiveWorker = (!inUni || (silentRefresh && LIVE_POLL_ENABLED && !isFuturesSymbol(ACTIVE_SYMBOL))) && MASSIVE_PROXY_URL;
+  if (useLiveWorker) {
     document.getElementById("tv-embed-container").classList.add("hidden");
     document.getElementById("lw-chart-container").classList.remove("hidden");
     document.getElementById("indicator-toolbar").classList.remove("hidden");
     var mask = document.getElementById("chart-loading-mask");
     if (!silentRefresh) mask.classList.remove("hidden");
-    fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(ACTIVE_SYMBOL))
+    var tfParam = (ACTIVE_TF === "1H") ? "&tf=1H" : "";
+    fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(ACTIVE_SYMBOL) + tfParam)
       .then(function(r) { if (!r.ok) throw new Error("Worker HTTP " + r.status); return r.json(); })
       .then(function(j) {
         mask.classList.add("hidden");
-        var raw = j["1D"] || [];
+        var raw = (ACTIVE_TF === "1H" && j["1H"] && j["1H"].length >= 5) ? j["1H"] : (j["1D"] || j.bars || []);
         if (raw.length < 5) throw new Error("無數據");
-        CANDLE_CACHE[ACTIVE_SYMBOL] = j;
+        if (ACTIVE_TF !== "1H") CANDLE_CACHE[ACTIVE_SYMBOL] = Object.assign(CANDLE_CACHE[ACTIVE_SYMBOL] || {}, j);
         var bars = (ACTIVE_TF === "1W") ? aggregateWeekly(raw) : raw;
-        triggerRadarSweep();
+        if (!silentRefresh) triggerRadarSweep();
         plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
-        if (!silentRefresh) showToast("已透過 Cloudflare Worker 即時載入 " + ACTIVE_SYMBOL);
+        if (!silentRefresh && !inUni) showToast("已透過 Cloudflare Worker 即時載入 " + ACTIVE_SYMBOL);
       }).catch(function(e) {
         mask.classList.add("hidden");
-        if (!silentRefresh) showToast("Worker 查詢失敗（" + e.message + "），已切換 TradingView");
+        if (inUni) {
+          fetch("./data/candles/" + encodeURIComponent(ACTIVE_SYMBOL) + ".json?t=" + Date.now())
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(payload) {
+              if (!payload) return;
+              CANDLE_CACHE[ACTIVE_SYMBOL] = payload;
+              var raw2 = (ACTIVE_TF === "1H" && payload["1H"] && payload["1H"].length >= 10) ? payload["1H"] : (payload["1D"] || []);
+              var bars2 = (ACTIVE_TF === "1W") ? aggregateWeekly(raw2) : raw2;
+              plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars2, true);
+            }).catch(function() {});
+        } else if (!silentRefresh) {
+          showToast("Worker 查詢失敗（" + e.message + "）");
+        }
       });
     return;
   }
@@ -3089,6 +3852,7 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
     document.getElementById("candle-title").textContent = ACTIVE_SYMBOL + " · TradingView 即時圖";
     document.getElementById("candle-mode-badge").textContent = "Plan A · TradingView";
     document.getElementById("candle-tv-btn").href = tvUrl(ACTIVE_SYMBOL);
+    scheduleVpvrRedraw();
     return;
   }
 
@@ -3107,8 +3871,8 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
     var raw = (ACTIVE_TF === "1H" && payload["1H"] && payload["1H"].length >= 10) ? payload["1H"] : (payload["1D"] || []);
     if (ACTIVE_TF === "1H" && (!payload["1H"] || payload["1H"].length < 10) && !silentRefresh) showToast("此標的暫無 1H 數據，已自動顯示日線");
     var bars = (ACTIVE_TF === "1W") ? aggregateWeekly(raw) : raw;
-    if (bars.length >= 5) triggerRadarSweep();
-        plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
+    if (bars.length >= 5 && !silentRefresh) triggerRadarSweep();
+    plotNativeBars(ACTIVE_SYMBOL, ACTIVE_TF, bars, true);
   }).catch(function(err) {
     mask.classList.add("hidden");
     if (!silentRefresh) { console.error("Chart error:", err); showToast("載入 " + ACTIVE_SYMBOL + " 失敗：" + (err && err.message ? err.message : "請先執行 V3.0 Actions")); }
@@ -4423,6 +5187,7 @@ function renderRrgSvg(animFrameOnly) {
 }
 
 function getMergedWatchlistPool() {
+  updateMyWatchlistCountBadge();
   var base = (CURRENT_REPORT.watchlist || []).map(function(x) { return Object.assign({}, x); });
   var bySym = {};
   base.forEach(function(x) { bySym[String(x.ticker || "").toUpperCase()] = x; });
@@ -4476,6 +5241,46 @@ function getMergedWatchlistPool() {
     bySym[tk] = qmRow;
     base.push(qmRow);
   });
+
+  var spyBars0 = (CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"]) ? CANDLE_CACHE["SPY"]["1D"] : null;
+  loadMyPrivateWatchlist().forEach(function(myItem) {
+    if (!myItem || !myItem.ticker) return;
+    var tk = String(myItem.ticker).toUpperCase();
+    if (bySym[tk]) {
+      bySym[tk].in_my_wl = true;
+      bySym[tk].my_note = myItem.note || "";
+      return;
+    }
+    var cm = WL_METRICS_CACHE[tk];
+    if (!cm && CANDLE_CACHE[tk] && CANDLE_CACHE[tk]["1D"] && CANDLE_CACHE[tk]["1D"].length >= 15) {
+      cm = computeBarSafetyMetrics(CANDLE_CACHE[tk]["1D"], spyBars0);
+      WL_METRICS_CACHE[tk] = cm;
+    }
+    var myRow = {
+      ticker: tk,
+      bucket: "MY_WL",
+      in_my_wl: true,
+      my_note: myItem.note || "",
+      group: "WATCH",
+      is_new: false,
+      sector: "⭐ 私密自選",
+      etf: "SPY",
+      sec_strong: true,
+      alpha20: 0,
+      close: (cm && cm.close) || 0,
+      chg1d: (cm && cm.chg1d) || 0,
+      chg20d: (cm && cm.chg20d) || 0,
+      vol_ratio: 1,
+      dollar_vol_m: (cm && cm.dollar_vol_m) || 0,
+      tightness: 1,
+      dist_high20: 0,
+      stop: (cm && cm.stop) || 0,
+      atr14: (cm && cm.atr14) || 2,
+      news: myItem.note ? ("📝 個人備註：" + myItem.note) : "本機私密自選觀察股（點擊載入最新 5Y 圖與防守指標）"
+    };
+    bySym[tk] = myRow;
+    base.push(myRow);
+  });
   return base;
 }
 
@@ -4492,6 +5297,9 @@ function computeBarSafetyMetrics(bars, spyBars) {
   var s50 = closes.slice(-50), ma50 = s50.reduce(function(a, b) { return a + b; }, 0) / Math.max(1, s50.length);
   var lastB = bars[n - 1], rng = Number(lastB.high) - Number(lastB.low);
   var dcr = rng > 0 ? Math.round(((c - Number(lastB.low)) / rng) * 100) : 50;
+  var chg1d = (n >= 2 && closes[n - 2] > 0) ? (((c - closes[n - 2]) / closes[n - 2]) * 100) : 0;
+  var chg20d = (n >= 21 && closes[n - 21] > 0) ? (((c - closes[n - 21]) / closes[n - 21]) * 100) : 0;
+
   var adrSlice = bars.slice(-20), adrSum = 0, adrCnt = 0;
   for (var a = 0; a < adrSlice.length; a++) {
     if (adrSlice[a].low > 0) { adrSum += ((adrSlice[a].high - adrSlice[a].low) / adrSlice[a].low) * 100; adrCnt++; }
@@ -4522,11 +5330,38 @@ function computeBarSafetyMetrics(bars, spyBars) {
       rs60High = ratios[ratios.length - 1] >= maxR * 0.998;
     }
   }
+
+  // V5.6 Institutional Order Footprint (True Trade Size Surge + True VWAP) & Quiet Pocket Accum fallback
+  var tSizes = [];
+  for (var ti = Math.max(0, n - 21); ti < n; ti++) {
+    var bi = bars[ti];
+    var nTr = Number(bi.n || 0), vSh = Number(bi.volume || 0), pxVw = Number(bi.vw || bi.close || 0);
+    if (nTr > 0 && vSh > 0 && pxVw > 0) tSizes.push((vSh * pxVw) / nTr);
+  }
+  var instOrderRatio = 1.0;
+  if (Number(lastB.n || 0) > 0 && tSizes.length >= 6) {
+    var lastTs = tSizes[tSizes.length - 1];
+    var prevTs = tSizes.slice(0, -1);
+    var avgTs = prevTs.reduce(function(a, b) { return a + b; }, 0) / Math.max(1, prevTs.length);
+    if (avgTs > 0) instOrderRatio = lastTs / avgTs;
+  }
+  var prevVolSlice = bars.slice(Math.max(0, n - 21), n - 1);
+  var avgVol20 = prevVolSlice.reduce(function(a, b) { return a + (Number(b.volume) || 0); }, 0) / Math.max(1, prevVolSlice.length);
+  var lastRngPct = Number(lastB.low) > 0 ? ((rng / Number(lastB.low)) * 100) : adrPct;
+  var aboveTrueVwap = c >= Number(lastB.vw || c);
+  var instAccum = (instOrderRatio >= 1.65 && aboveTrueVwap && dcr >= 55 && chg1d >= -0.5)
+    || (!lastB.n && avgVol20 > 0 && Number(lastB.volume || 0) >= avgVol20 * 1.8 && dcr >= 72 && chg1d > 0 && lastRngPct <= adrPct * 1.45);
+  var low5 = Math.min.apply(null, bars.slice(-5).map(function(x) { return Number(x.low) || c; }));
+
   return {
     above_ema10: c >= e10, above_ema21: c >= e21, above_ma50: c >= ma50,
     dcr: dcr, adr_pct: +adrPct.toFixed(2), ext_ema10_adr: +extEma10Adr.toFixed(2),
     atr_dist50: +atrDist50.toFixed(2), dist_52w_high: dist52 != null ? +dist52.toFixed(1) : null,
-    rs_60d_high: rs60High
+    rs_60d_high: rs60High, inst_order_ratio: +instOrderRatio.toFixed(2),
+    inst_accum: !!instAccum, above_true_vwap: aboveTrueVwap,
+    close: +c.toFixed(2), chg1d: +chg1d.toFixed(2), chg20d: +chg20d.toFixed(2),
+    dollar_vol_m: +((c * (Number(lastB.volume) || 0)) / 1e6).toFixed(1),
+    atr14: +atr14.toFixed(2), stop: +low5.toFixed(2)
   };
 }
 
@@ -4543,8 +5378,17 @@ function buildSafetyChipsHtml(w) {
   var d52 = (w.dist_52w_high != null) ? Number(w.dist_52w_high) : ((cm.dist_52w_high != null) ? Number(cm.dist_52w_high) : (scr && scr.Dist_52W_High != null ? Math.abs(Number(scr.Dist_52W_High)) : null));
   var rsHi = !!(w.rs_60d_high || cm.rs_60d_high || (scr && scr.RS_Lead_High));
   var earnD = (w.days_to_earnings != null) ? Number(w.days_to_earnings) : ((scr && scr.Days_To_Earnings != null && scr.Days_To_Earnings !== "") ? Number(scr.Days_To_Earnings) : null);
+  var hasDilution = !!(w.dilution_flag || (scr && scr.Merger_Pin_Warning) || detectDilutionTrapJs(w.news || (scr && scr.Catalyst_News) || ""));
+  var hasWhale = !hasDilution && !!(w.inst_accum || cm.inst_accum);
 
   var chips = [];
+  if (hasDilution) {
+    chips.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] font-extrabold animate-pulse" title="新聞偵測到增發/配股/融資抽水或合拼 pinned 風險">💣 抽水/地雷</span>');
+  }
+  if (hasWhale) {
+    var iRatio = Number(cm.inst_order_ratio > 1.1 ? cm.inst_order_ratio : (w.inst_order_ratio || 1.7)).toFixed(1);
+    chips.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-cyan-950/75 border border-cyan-400/70 text-cyan-200 font-extrabold" title="平均單筆金額異常放大 (' + iRatio + 'x) 且收穩 VWAP">🐋 大戶大單吸貨</span>');
+  }
   // 1) 均線防守燈
   if (ab50 === false) {
     chips.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-rose-950/80 border border-rose-500/70 text-rose-200 font-extrabold">🚨 破50線</span>');
@@ -4558,7 +5402,7 @@ function buildSafetyChipsHtml(w) {
   // 2) 收盤派貨旗 (DCR)
   if (dcr != null && !isNaN(dcr)) {
     if (dcr <= 30) chips.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-rose-950/75 border border-rose-500/60 text-rose-200 font-extrabold" title="今日收喺全日波幅底部 ' + Math.round(dcr) + '%，小心大戶派貨">🚩 長上影派貨</span>');
-    else if (dcr >= 75 && Number(w.chg1d || 0) > 0) chips.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-emerald-950/50 border border-emerald-700/40 text-emerald-300 font-bold" title="收喺全日高位 ' + Math.round(dcr) + '%">💪 高收強勢</span>');
+    else if (dcr >= 75 && Number((cm.chg1d != null ? cm.chg1d : w.chg1d) || 0) > 0) chips.push('<span class="px-1.5 py-0.5 rounded-[2px] bg-emerald-950/50 border border-emerald-700/40 text-emerald-300 font-bold" title="收喺全日高位 ' + Math.round(dcr) + '%">💪 高收強勢</span>');
   }
   // 3) 過熱防追高
   if ((ext10 != null && ext10 >= 3.0) || (dist50 != null && dist50 >= 4.2)) {
@@ -4584,15 +5428,19 @@ function buildSafetyChipsHtml(w) {
 function getFilteredWatchlist() {
   var q = (document.getElementById("wl-search").value || "").trim().toUpperCase();
   var strongOnly = document.getElementById("wl-strong-sec").checked;
+  var mgr = document.getElementById("my-wl-manager-bar");
+  if (mgr) mgr.classList.toggle("hidden", ACTIVE_BUCKET !== "MY_WL");
   var pins = loadPinnedTickers();
   var list = getMergedWatchlistPool().filter(function(x) {
     var tk = String(x.ticker || "").toUpperCase();
     var isPinned = pins.indexOf(tk) !== -1;
     var bucketOk = true;
-    if (ACTIVE_BUCKET === "PINNED") bucketOk = isPinned;
+    if (ACTIVE_BUCKET === "MY_WL") bucketOk = isInMyWatchlist(tk);
+    else if (ACTIVE_BUCKET === "PINNED") bucketOk = isPinned;
     else if (ACTIVE_BUCKET === "QM_SA") bucketOk = (x.bucket === "QM_SA" || x.qm_tier === "S" || x.qm_tier === "A");
     else if (ACTIVE_BUCKET !== "ALL") bucketOk = (x.bucket === ACTIVE_BUCKET);
-    return bucketOk && (!strongOnly || x.sec_strong) && (!q || tk.indexOf(q) !== -1 || (x.sector || "").toUpperCase().indexOf(q) !== -1 || (x.setup || "").toUpperCase().indexOf(q) !== -1);
+    var secOk = (ACTIVE_BUCKET === "MY_WL") ? true : (!strongOnly || x.sec_strong);
+    return bucketOk && secOk && (!q || tk.indexOf(q) !== -1 || (x.sector || "").toUpperCase().indexOf(q) !== -1 || (x.setup || "").toUpperCase().indexOf(q) !== -1);
   });
   list.sort(function(a, b) {
     var pa = pins.indexOf(String(a.ticker || "").toUpperCase()) !== -1 ? 1 : 0;
@@ -4632,21 +5480,39 @@ function hydrateScreenerMiniCandles(items) {
     var existingRows = minisSum[tk] || minisScr[tk];
     var needMoreBars = !existingRows || existingRows.length < WL_MINI_BARS;
     var needMetrics = !WL_METRICS_CACHE[tk];
-    if (!needMoreBars && !needMetrics) continue;
+    if (!needMoreBars && !needMetrics && Number(rowItem.close || 0) > 0) continue;
     if (CANDLE_CACHE[tk] && CANDLE_CACHE[tk]["1D"] && CANDLE_CACHE[tk]["1D"].length >= 5) {
       var cBars = CANDLE_CACHE[tk]["1D"];
       var built = build120MiniFromDailyBars(cBars);
       minisSum[tk] = built; minisScr[tk] = built;
-      WL_METRICS_CACHE[tk] = computeBarSafetyMetrics(cBars, spyBars);
+      var cm0 = computeBarSafetyMetrics(cBars, spyBars);
+      WL_METRICS_CACHE[tk] = cm0;
       var wlH0 = document.getElementById("wl-mini-" + tk);
       if (wlH0) wlH0.innerHTML = buildMiniCandleSvg(built, 0, 0, WL_MINI_BARS);
       var chipH0 = document.getElementById("wl-chips-" + tk);
       if (chipH0) chipH0.innerHTML = buildSafetyChipsHtml(rowItem);
+      if (cm0) {
+        var pxEl0 = document.getElementById("wl-px-" + tk);
+        if (pxEl0 && !(Number(rowItem.close) > 0)) pxEl0.textContent = "$" + cm0.close.toFixed(2);
+        var stEl0 = document.getElementById("wl-stat-" + tk);
+        if (stEl0 && !(Number(rowItem.close) > 0)) {
+          stEl0.innerHTML = '<span class="' + pctClass(cm0.chg1d) + '">1D ' + fmtPct(cm0.chg1d) + '</span><span class="' + pctClass(cm0.chg20d) + '">20D ' + fmtPct(cm0.chg20d) + '</span><span class="text-slate-300">額 $' + cm0.dollar_vol_m.toFixed(0) + 'M</span>';
+        }
+      }
       continue;
     }
     (function(sym, rObj) {
       fetch("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
         .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(j) {
+          if (j && j["1D"] && j["1D"].length >= 5) return j;
+          if (MASSIVE_PROXY_URL) {
+            return fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym))
+              .then(function(r2) { return r2.ok ? r2.json() : null; })
+              .catch(function() { return null; });
+          }
+          return null;
+        })
         .then(function(j) {
           if (!j || !j["1D"] || j["1D"].length < 5) return;
           CANDLE_CACHE[sym] = j;
@@ -4654,13 +5520,22 @@ function hydrateScreenerMiniCandles(items) {
           var rows = build120MiniFromDailyBars(bars);
           minisSum[sym] = rows; minisScr[sym] = rows;
           var sBarsNow = (CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"]) ? CANDLE_CACHE["SPY"]["1D"] : null;
-          WL_METRICS_CACHE[sym] = computeBarSafetyMetrics(bars, sBarsNow);
+          var cm1 = computeBarSafetyMetrics(bars, sBarsNow);
+          WL_METRICS_CACHE[sym] = cm1;
           var holder = document.getElementById("scr-mini-" + sym);
           if (holder) holder.innerHTML = buildMiniCandleSvg(rows, Number(rObj.Pivot_Price || 0), Number(rObj.Swing_Low_5D || 0), WL_MINI_BARS);
           var wlHolder = document.getElementById("wl-mini-" + sym);
           if (wlHolder) wlHolder.innerHTML = buildMiniCandleSvg(rows, 0, 0, WL_MINI_BARS);
           var chipHolder = document.getElementById("wl-chips-" + sym);
           if (chipHolder) chipHolder.innerHTML = buildSafetyChipsHtml(rObj);
+          if (cm1) {
+            var pxEl = document.getElementById("wl-px-" + sym);
+            if (pxEl && !(Number(rObj.close) > 0)) pxEl.textContent = "$" + cm1.close.toFixed(2);
+            var stEl = document.getElementById("wl-stat-" + sym);
+            if (stEl && !(Number(rObj.close) > 0)) {
+              stEl.innerHTML = '<span class="' + pctClass(cm1.chg1d) + '">1D ' + fmtPct(cm1.chg1d) + '</span><span class="' + pctClass(cm1.chg20d) + '">20D ' + fmtPct(cm1.chg20d) + '</span><span class="text-slate-300">額 $' + cm1.dollar_vol_m.toFixed(0) + 'M</span>';
+            }
+          }
         }).catch(function() {});
     })(tk, rowItem);
   }
@@ -4688,20 +5563,48 @@ function renderWatchlist() {
   var minisSum = SUMMARY.mini_candles || {};
   var minisScr = (SCREENER_DATA && SCREENER_DATA.mini_candles) || {};
   document.getElementById("watchlist-grid").innerHTML = visibleItems.map(function(w) {
-    var bTxt = w.bucket === "EP" ? "💥 EP" : (w.bucket === "RS_LEADER" ? "🚀 TOP RS" : (w.bucket === "QM_SA" ? ("🎯 QM " + (w.qm_tier || "A")) : "🏛️ CORE"));
-    var isPin = pins.indexOf(String(w.ticker || "").toUpperCase()) !== -1;
-    var miniRows = minisSum[w.ticker] || minisScr[w.ticker];
-    var cardBorder = isPin ? "border-[#C9A24D]/80 bg-[#101c16]" : "border-[#22322b] bg-[#0b1310]";
+    var tk = String(w.ticker || "").toUpperCase();
+    var bTxt = w.bucket === "MY_WL" ? "⭐ 自選" : (w.bucket === "EP" ? "💥 EP" : (w.bucket === "RS_LEADER" ? "🚀 TOP RS" : (w.bucket === "QM_SA" ? ("🎯 QM " + (w.qm_tier || "A")) : "🏛️ CORE")));
+    var isPin = pins.indexOf(tk) !== -1;
+    var isStar = isInMyWatchlist(tk);
+    var miniRows = minisSum[tk] || minisScr[tk];
+    var cardBorder = isPin ? "border-[#C9A24D]/80 bg-[#101c16]" : (isStar && ACTIVE_BUCKET === "MY_WL" ? "border-[#C9A24D]/60 bg-[#0d1914]" : "border-[#22322b] bg-[#0b1310]");
+    var pxTxt = Number(w.close || 0) > 0 ? ("$" + Number(w.close).toFixed(2)) : "--";
+    var noteHtml = (ACTIVE_BUCKET === "MY_WL")
+      ? '<div class="flex items-center justify-between gap-1 text-[11px] text-[#E5C158] bg-[#070C09] px-2 py-1 rounded border border-[#243B2E]"><span class="truncate">📝 ' + (w.my_note || "無個人備註") + '</span><button type="button" data-note-sym="' + tk + '" class="note-mywl-btn shrink-0 px-1.5 py-0.5 rounded bg-[#132019] text-slate-200 hover:text-white">改備註</button></div>'
+      : '';
     return '<div class="p-3 rounded-[3px] border ' + cardBorder + ' flex flex-col justify-between gap-2">'
-      + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5"><span class="text-base font-extrabold text-white font-mono-hud">' + w.ticker + '</span><span class="text-xs font-bold text-slate-300 font-mono-hud">$' + Number(w.close).toFixed(2) + '</span>' + (w.is_new ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 text-[10px] font-extrabold">NEW</span>' : '') + (w.qm_tier && w.bucket !== "QM_SA" ? ('<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">QM ' + w.qm_tier + '</span>') : '') + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + (w.sector || "") + ' · REL20 ' + fmtPct(w.alpha20) + '</p></div>'
-      + '<div class="flex items-center gap-1 shrink-0"><button type="button" data-pin="' + w.ticker + '" class="pin-wl-btn px-1.5 py-0.5 rounded text-[11px] font-bold border ' + (isPin ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400 hover:text-white") + '" title="釘選置頂 / Stick">' + (isPin ? "📌 已釘" : "📌") + '</button><span class="px-1.5 py-0.5 rounded bg-[#15221d] text-[10px] font-bold text-amber-300">' + bTxt + '</span></div></div>'
-      + '<button type="button" id="wl-mini-' + w.ticker + '" data-sym="' + w.ticker + '" class="compact-hide view-candle-btn block w-full" title="白:10E · 青:21E · 金:50E">' + buildMiniCandleSvg(miniRows, 0, 0, WL_MINI_BARS) + '</button>'
-      + '<div id="wl-chips-' + w.ticker + '" class="flex flex-wrap gap-1 text-[10px] font-mono-hud">' + buildSafetyChipsHtml(w) + '</div>'
-      + '<div class="flex flex-wrap gap-2 text-[11px] font-semibold font-mono-hud"><span class="' + pctClass(w.chg1d) + '">1D ' + fmtPct(w.chg1d) + '</span><span class="' + pctClass(w.chg20d) + '">20D ' + fmtPct(w.chg20d) + '</span><span class="text-slate-300">額 $' + Number(w.dollar_vol_m || 0).toFixed(0) + 'M</span></div>'
+      + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5"><span class="text-base font-extrabold text-white font-mono-hud">' + tk + '</span><span id="wl-px-' + tk + '" class="text-xs font-bold text-slate-300 font-mono-hud">' + pxTxt + '</span>' + (w.is_new ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 text-[10px] font-extrabold">NEW</span>' : '') + (w.qm_tier && w.bucket !== "QM_SA" ? ('<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">QM ' + w.qm_tier + '</span>') : '') + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + (w.sector || "") + ' · REL20 ' + fmtPct(w.alpha20) + '</p></div>'
+      + '<div class="flex items-center gap-1 shrink-0"><button type="button" data-star="' + tk + '" class="star-mywl-btn px-1.5 py-0.5 rounded text-[11px] font-bold border ' + (isStar ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400 hover:text-white") + '" title="加入/移除本機私密自選">' + (isStar ? "★" : "☆") + '</button><button type="button" data-pin="' + tk + '" class="pin-wl-btn px-1.5 py-0.5 rounded text-[11px] font-bold border ' + (isPin ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400 hover:text-white") + '" title="釘選置頂 / Stick">' + (isPin ? "📌 已釘" : "📌") + '</button><span class="px-1.5 py-0.5 rounded bg-[#15221d] text-[10px] font-bold text-amber-300">' + bTxt + '</span></div></div>'
+      + '<button type="button" id="wl-mini-' + tk + '" data-sym="' + tk + '" class="compact-hide view-candle-btn block w-full" title="白:10E · 青:21E · 金:50E">' + buildMiniCandleSvg(miniRows, 0, 0, WL_MINI_BARS) + '</button>'
+      + '<div id="wl-chips-' + tk + '" class="flex flex-wrap gap-1 text-[10px] font-mono-hud">' + buildSafetyChipsHtml(w) + '</div>'
+      + '<div id="wl-stat-' + tk + '" class="flex flex-wrap gap-2 text-[11px] font-semibold font-mono-hud"><span class="' + pctClass(w.chg1d) + '">1D ' + fmtPct(w.chg1d) + '</span><span class="' + pctClass(w.chg20d) + '">20D ' + fmtPct(w.chg20d) + '</span><span class="text-slate-300">額 $' + Number(w.dollar_vol_m || 0).toFixed(0) + 'M</span></div>'
+      + noteHtml
       + '<p class="compact-hide text-[11px] text-slate-300 bg-[#080e0c] p-2 rounded-lg border border-[#1a2822] line-clamp-2">' + (w.news || "") + '</p>'
-      + '<div class="grid grid-cols-2 gap-1.5"><button type="button" data-sym="' + w.ticker + '" class="view-candle-btn py-1.5 rounded-lg bg-[#16241e] text-amber-300 text-xs font-bold">5Y 大圖</button>'
-      + '<button type="button" data-ticker="' + w.ticker + '" data-entry="' + w.close + '" data-stop="' + w.stop + '" data-atr="' + (w.atr14 || 2) + '" class="send-calc-btn py-1.5 rounded-lg bg-amber-500/20 border border-[#243B2E] text-amber-200 text-xs font-semibold">帶入計算機</button></div></div>';
-  }).join("") || '<p class="text-xs text-slate-500">無符合條件股票。</p>';
+      + '<div class="grid grid-cols-2 gap-1.5"><button type="button" data-sym="' + tk + '" class="view-candle-btn py-1.5 rounded-lg bg-[#16241e] text-amber-300 text-xs font-bold">5Y 大圖</button>'
+      + '<button type="button" data-ticker="' + tk + '" data-entry="' + (w.close || 0) + '" data-stop="' + (w.stop || 0) + '" data-atr="' + (w.atr14 || 2) + '" class="send-calc-btn py-1.5 rounded-lg bg-amber-500/20 border border-[#243B2E] text-amber-200 text-xs font-semibold">帶入計算機</button></div></div>';
+  }).join("") || (ACTIVE_BUCKET === "MY_WL" ? '<p class="text-xs text-slate-400 col-span-full">你嘅私密自選仲係空嘅 — 上面輸入任何美股代號（或喺大圖/卡片撳 ☆）就可以加入，完全只儲喺你部機！</p>' : '<p class="text-xs text-slate-500">無符合條件股票。</p>');
+
+  document.querySelectorAll(".star-mywl-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      var tk = btn.getAttribute("data-star");
+      var added = toggleMyWatchlist(tk);
+      showToast(added ? ("⭐ 已加入本機私密自選：" + tk) : ("已從私密自選移除：" + tk));
+      renderWatchlist();
+    });
+  });
+  document.querySelectorAll(".note-mywl-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      var tk = btn.getAttribute("data-note-sym");
+      var cur = (loadMyPrivateWatchlist().find(function(x){ return x.ticker === tk; }) || {}).note || "";
+      var val = prompt("輸入 " + tk + " 個人備註（只存在你部機）：", cur);
+      if (val !== null) {
+        setMyWatchlistNote(tk, val);
+        renderWatchlist();
+        showToast("已更新 " + tk + " 私密備註");
+      }
+    });
+  });
   document.querySelectorAll(".pin-wl-btn").forEach(function(btn) {
     btn.addEventListener("click", function() {
       var tk = btn.getAttribute("data-pin");
@@ -6469,14 +7372,236 @@ function loadUiPrefs() {
 }
 
 
+// ==================== V5.6 LIVE INTRADAY BREADTH PULSE & LIVE EP / ORB RADAR ====================
+function scanLiveBreadth(silent) {
+  var sumEl = document.getElementById("live-breadth-summary");
+  var btn = document.getElementById("btn-scan-live-breadth");
+  if (!sumEl) return;
+  if (!silent && btn) btn.textContent = "掃描中...";
+
+  function applyEodBreadthFallback(noteSuffix) {
+    var br = (CURRENT_REPORT && CURRENT_REPORT.breadth) || {};
+    var dt = (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "--";
+    var up4 = br.up4 != null ? br.up4 : "--";
+    var dn4 = br.dn4 != null ? br.dn4 : "--";
+    var t21 = br.t2108 != null ? (Number(br.t2108).toFixed(1) + "%") : "--";
+    sumEl.innerHTML = '<span class="text-slate-400">[收市基準 ' + dt + ']</span> '
+      + '<span class="text-emerald-300 font-bold">升4%+: ' + up4 + '</span> · '
+      + '<span class="text-rose-300 font-bold">跌4%+: ' + dn4 + '</span> · '
+      + '<span class="text-amber-300 font-bold">T2108: ' + t21 + '</span> '
+      + (noteSuffix ? ('<span class="text-[11px] text-slate-400">' + noteSuffix + '</span>') : '');
+  }
+
+  if (!MASSIVE_PROXY_URL) {
+    if (btn) btn.textContent = "⚡ 掃描盤中實時市寬";
+    applyEodBreadthFallback("（請先設定 Cloudflare Worker PROXY）");
+    return;
+  }
+
+  fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?mode=live_breadth")
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(j) {
+      if (btn) btn.textContent = "⚡ 掃描盤中實時市寬";
+      if (!j || j.mode !== "live_breadth") {
+        applyEodBreadthFallback(silent ? "" : "（請更新新版 Worker v6 即支援全市場實時掃描）");
+        if (!silent) showToast("Worker 尚未升級 v6，已顯示最新收市市寬");
+        return;
+      }
+      var topSecHtml = (j.sectors_ranked || []).slice(0, 3).map(function(s) {
+        return '<span class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] ' + pctClass(s.chg1d) + '">' + s.ticker + ' ' + fmtPct(s.chg1d) + '</span>';
+      }).join(" ");
+      var actionTag = (j.up4 > j.dn4 * 1.5 && j.up4 >= 80)
+        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-extrabold">🟢 買盤主導可進攻</span>'
+        : (j.dn4 > j.up4 * 1.3 ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-extrabold">🔴 沽壓湧現勿追高</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">🟡 盤中分化揀龍頭</span>');
+      sumEl.innerHTML = '<span class="' + (j.is_open ? "text-emerald-300 font-bold" : "text-slate-400") + '">[' + (j.is_open ? "LIVE " : "快照 ") + (j.et_time || "") + ']</span> '
+        + '<span class="text-emerald-300 font-extrabold">升4%+: ' + j.up4 + '</span> · '
+        + '<span class="text-rose-300 font-extrabold">跌4%+: ' + j.dn4 + '</span> · '
+        + '<span class="text-slate-200 font-bold">漲跌比 ' + j.adv_dec_ratio + 'x</span> '
+        + actionTag + ' ' + topSecHtml;
+      if (!silent) showToast("已更新全市場實時脈搏（" + (j.total_active || 0) + " 隻活躍普通股）");
+    })
+    .catch(function() {
+      if (btn) btn.textContent = "⚡ 掃描盤中實時市寬";
+      applyEodBreadthFallback(silent ? "" : "（連線逾時，顯示收市基準）");
+    });
+}
+
+var LIVE_EP_ITEMS = [];
+function openLiveEpRadar() {
+  var morePanel = document.getElementById("more-menu-panel");
+  if (morePanel) morePanel.classList.add("hidden");
+  var mod = document.getElementById("live-ep-radar-modal");
+  if (mod) mod.classList.remove("hidden");
+  if (!LIVE_EP_ITEMS.length) scanLiveEpRadar();
+  else renderLiveEpRadar();
+}
+
+function buildFallbackEpItems() {
+  var list = [];
+  var seen = {};
+  var scrArr = (SCREENER_DATA && (SCREENER_DATA.candidates || SCREENER_DATA.Candidates)) || [];
+  scrArr.forEach(function(c) {
+    var tk = String(c.Ticker || "").toUpperCase();
+    if (!tk || seen[tk]) return;
+    var isEp = c.Is_Post_EP || c.Stockbee_Quiet_EP || c.Delayed_EP || Number(c.Gap_Pct || 0) >= 5 || Number(c.Day_Ret_Pct || 0) >= 6 || Number(c.EP_Gain_Pct || 0) >= 6;
+    if (!isEp) return;
+    seen[tk] = true;
+    list.push({
+      ticker: tk,
+      price: Number(c.Price || 0),
+      chg1d: Number(c.Day_Ret_Pct || 0),
+      gap_pct: Number(c.Gap_Pct || c.EP_Gain_Pct || c.Day_Ret_Pct || 0),
+      dollar_vol_m: Number(c.DollarVol_M || 0),
+      pace_rvol: Number(c.RelVol || 1),
+      vwap: Number(c.EP_Midpoint || c.Price || 0),
+      above_vwap: true,
+      orb_high: Number(c.Tactical_Pivot || c.EP_Day_High || c.Pivot_Price || 0),
+      orb_low: Number(c.EP_Day_Low || c.Swing_Low_5D || 0),
+      news_title: c.Catalyst_News || c.AI_Summary || (c.Setup || "QM EP Candidate"),
+      dilution_flag: !!detectDilutionTrapJs(c.Catalyst_News || "") || !!c.Merger_Pin_Warning,
+      dilution_reason: detectDilutionTrapJs(c.Catalyst_News || "") || (c.Merger_Pin_Warning ? "Merger" : ""),
+      sentiment: ""
+    });
+  });
+  ((CURRENT_REPORT && CURRENT_REPORT.watchlist) || []).forEach(function(w) {
+    var tk = String(w.ticker || "").toUpperCase();
+    if (!tk || seen[tk] || (w.bucket !== "EP" && Number(w.chg1d || 0) < 6)) return;
+    seen[tk] = true;
+    list.push({
+      ticker: tk,
+      price: Number(w.close || 0),
+      chg1d: Number(w.chg1d || 0),
+      gap_pct: Number(w.chg1d || 0),
+      dollar_vol_m: Number(w.dollar_vol_m || 0),
+      pace_rvol: Number(w.vol_ratio || 1),
+      vwap: Number(w.true_vwap || w.close || 0),
+      above_vwap: true,
+      orb_high: Number(w.close || 0),
+      orb_low: Number(w.stop || 0),
+      news_title: w.news || "",
+      dilution_flag: !!w.dilution_flag || !!detectDilutionTrapJs(w.news || ""),
+      dilution_reason: w.dilution_reason || detectDilutionTrapJs(w.news || ""),
+      sentiment: w.news_sentiment || ""
+    });
+  });
+  return list.slice(0, 18);
+}
+
+function scanLiveEpRadar() {
+  var stEl = document.getElementById("ep-radar-status");
+  var btn = document.getElementById("btn-ep-radar-refresh");
+  if (stEl) stEl.textContent = "掃描 Massive 全場升幅榜...";
+  if (btn) btn.textContent = "掃描中...";
+
+  if (!MASSIVE_PROXY_URL) {
+    LIVE_EP_ITEMS = buildFallbackEpItems();
+    if (stEl) stEl.textContent = "📋 最新收市 EP 精選（請先設定 Worker 網址）";
+    if (btn) btn.textContent = "🔄 即時重掃 Massive 全市場";
+    renderLiveEpRadar();
+    return;
+  }
+
+  fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?mode=live_ep")
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(j) {
+      if (btn) btn.textContent = "🔄 即時重掃 Massive 全市場";
+      if (j && j.mode === "live_ep" && Array.isArray(j.items) && j.items.length) {
+        LIVE_EP_ITEMS = j.items;
+        if (stEl) stEl.textContent = (j.is_open ? "🟢 盤中實時 " : "🕒 快照 ") + (j.et_date || "") + " · " + j.items.length + " 隻強異動";
+        renderLiveEpRadar();
+        return;
+      }
+      LIVE_EP_ITEMS = buildFallbackEpItems();
+      if (stEl) stEl.textContent = "📋 最新收市 EP 精選（開市 09:45 ET 後重掃即出盤中 15m ORB）";
+      renderLiveEpRadar();
+    })
+    .catch(function() {
+      if (btn) btn.textContent = "🔄 即時重掃 Massive 全市場";
+      LIVE_EP_ITEMS = buildFallbackEpItems();
+      if (stEl) stEl.textContent = "📋 收市 EP 後備清單（請確認 Worker 已更新 v6）";
+      renderLiveEpRadar();
+    });
+}
+
+function renderLiveEpRadar() {
+  var grid = document.getElementById("ep-radar-grid");
+  if (!grid) return;
+  var gap8Only = document.getElementById("ep-filter-gap8") && document.getElementById("ep-filter-gap8").checked;
+  var noDilOnly = document.getElementById("ep-filter-nodil") && document.getElementById("ep-filter-nodil").checked;
+  var list = (LIVE_EP_ITEMS || []).filter(function(it) {
+    if (gap8Only && Number(it.gap_pct || 0) < 8 && Number(it.chg1d || 0) < 8) return false;
+    if (noDilOnly && it.dilution_flag) return false;
+    return true;
+  });
+  if (!list.length) {
+    grid.innerHTML = '<div class="col-span-full p-4 rounded bg-[#080e0c] border border-[#243B2E] text-xs text-slate-400">暫無符合條件的開盤裂口異動股（可試取消「只睇裂口 ≥ 8%」）。</div>';
+    return;
+  }
+  grid.innerHTML = list.map(function(it) {
+    var tk = String(it.ticker || "").toUpperCase();
+    var isStar = isInMyWatchlist(tk);
+    var dilBadge = it.dilution_flag ? '<span class="px-1.5 py-0.5 rounded bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-[10px] font-extrabold animate-pulse">💣 抽水雷</span>' : '';
+    var sentBadge = it.sentiment === "positive" ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">新聞偏利好</span>' : '';
+    var vwapTxt = it.vwap > 0 ? ('$' + Number(it.vwap).toFixed(2) + (it.above_vwap ? ' ✓企上' : ' ⚠低過')) : '--';
+    return '<div class="p-3 rounded-[3px] bg-[#0b1310] border ' + (it.dilution_flag ? "border-[#FF2A5F]/70" : "border-[#243B2E]") + ' flex flex-col justify-between gap-2">'
+      + '<div class="flex items-start justify-between gap-2">'
+      + '<div><div class="flex flex-wrap items-center gap-1.5"><span class="text-base font-extrabold text-white font-mono-hud">' + tk + '</span><span class="text-xs font-bold text-slate-200 font-mono-hud">$' + Number(it.price || 0).toFixed(2) + '</span><span class="text-xs font-extrabold font-mono-hud text-emerald-400">' + fmtPct(it.chg1d || 0) + '</span></div>'
+      + '<div class="flex flex-wrap gap-1 mt-1 text-[10px] font-mono-hud"><span class="px-1.5 py-0.5 rounded bg-[#132019] text-[#E5C158] font-bold">裂口 ' + fmtPct(it.gap_pct || 0) + '</span><span class="px-1.5 py-0.5 rounded bg-[#132019] text-sky-300 font-bold">量比 ' + (it.pace_rvol != null ? (Number(it.pace_rvol).toFixed(1) + 'x') : '--') + '</span><span class="px-1.5 py-0.5 rounded bg-[#132019] text-slate-300">額 $' + Number(it.dollar_vol_m || 0).toFixed(1) + 'M</span>' + dilBadge + sentBadge + '</div></div>'
+      + '<button type="button" data-epstar="' + tk + '" class="ep-star-btn px-2 py-0.5 rounded text-xs font-bold border ' + (isStar ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400") + '">' + (isStar ? "★" : "☆") + '</button></div>'
+      + '<div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono-hud bg-[#070C09] p-2 rounded border border-[#1a2822]">'
+      + '<div><div class="text-[10px] text-slate-400">15m 突破買位</div><div class="font-extrabold text-emerald-300">' + (it.orb_high > 0 ? ('$' + Number(it.orb_high).toFixed(2)) : '--') + '</div></div>'
+      + '<div><div class="text-[10px] text-slate-400">首段防守止損</div><div class="font-extrabold text-rose-300">' + (it.orb_low > 0 ? ('$' + Number(it.orb_low).toFixed(2)) : '--') + '</div></div>'
+      + '<div><div class="text-[10px] text-slate-400">VWAP 生命線</div><div class="font-bold text-slate-200">' + vwapTxt + '</div></div></div>'
+      + '<p class="text-[11px] text-slate-300 line-clamp-2">' + (it.news_title || "暫無最新異動標題，以首 15 分鐘價量為準") + '</p>'
+      + '<div class="grid grid-cols-2 gap-1.5"><button type="button" data-epsym="' + tk + '" data-ephi="' + (it.orb_high || 0) + '" data-eplo="' + (it.orb_low || 0) + '" class="ep-open-chart-btn py-1.5 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/60 text-[#E5C158] text-xs font-extrabold">📈 ' + (isUsMarketHoursNow() ? "5m 突破圖" : "1D 大圖") + '</button>'
+      + '<a href="' + tvUrl(tk) + '" target="_blank" rel="noopener noreferrer" class="py-1.5 rounded bg-[#0c1411] border border-[#243B2E] text-sky-300 text-xs font-bold text-center">TradingView ↗</a></div></div>';
+  }).join("");
+
+  grid.querySelectorAll(".ep-star-btn").forEach(function(b) {
+    b.addEventListener("click", function() {
+      var tk = b.getAttribute("data-epstar");
+      var added = toggleMyWatchlist(tk);
+      showToast(added ? ("⭐ 已加入本機私密自選：" + tk) : ("已從私密自選移除：" + tk));
+      renderLiveEpRadar();
+      renderWatchlist();
+    });
+  });
+  grid.querySelectorAll(".ep-open-chart-btn").forEach(function(b) {
+    b.addEventListener("click", function() {
+      var tk = b.getAttribute("data-epsym");
+      var hi = Number(b.getAttribute("data-ephi") || 0);
+      var lo = Number(b.getAttribute("data-eplo") || 0);
+      var mod = document.getElementById("live-ep-radar-modal");
+      if (mod) mod.classList.add("hidden");
+      var targetTf = isUsMarketHoursNow() ? "5m" : "1D";
+      renderCandlestick(tk, targetTf);
+      openMobileChartSheet(tk);
+      if (hi > 0 && lo > 0) {
+        setTimeout(function() {
+          document.getElementById("ruler-entry").value = hi.toFixed(2);
+          document.getElementById("ruler-stop").value = lo.toFixed(2);
+          updatePositionRuler();
+        }, 450);
+      }
+    });
+  });
+}
+
 function bindEventsOnce() {
   if (window._v3Bound) return;
   window._v3Bound = true;
   window.addEventListener("resize", resizeCharts);
   document.addEventListener("keydown", function(ev) {
     if (ev.key === "Escape") {
+      var epMod = document.getElementById("live-ep-radar-modal");
+      if (epMod && !epMod.classList.contains("hidden")) { epMod.classList.add("hidden"); return; }
       var pdfMod = document.getElementById("pdf-archive-modal");
       if (pdfMod && !pdfMod.classList.contains("hidden")) { pdfMod.classList.add("hidden"); return; }
+      var peersD = document.getElementById("chart-peers-drawer");
+      if (peersD && !peersD.classList.contains("hidden")) { peersD.classList.add("hidden"); return; }
+      var alertP = document.getElementById("chart-alert-panel");
+      if (alertP && !alertP.classList.contains("hidden")) { alertP.classList.add("hidden"); return; }
       if (DRAW_MODE) { setDrawMode(null); return; }
       if (IS_FULLSCREEN) { toggleFullscreen(); return; }
     }
@@ -6490,6 +7615,7 @@ function bindEventsOnce() {
       if (LW_CHART) {
         LW_CHART.priceScale("right").applyOptions({ autoScale: true });
         if (LAST_BARS.length) LW_CHART.timeScale().setVisibleLogicalRange({ from: Math.max(0, LAST_BARS.length - 180), to: LAST_BARS.length + 5 });
+        scheduleVpvrRedraw();
       }
       return;
     }
@@ -6543,6 +7669,7 @@ function bindEventsOnce() {
     if (!r) return;
     var span = Math.max(10, (r.to - r.from) * factor);
     LW_CHART.timeScale().setVisibleLogicalRange({ from: r.to - span, to: r.to });
+    scheduleVpvrRedraw();
   }
   document.getElementById("btn-chart-zin").addEventListener("click", function() { zoomChartBy(0.72); });
   document.getElementById("btn-chart-zout").addEventListener("click", function() { zoomChartBy(1.38); });
@@ -6551,17 +7678,19 @@ function bindEventsOnce() {
     if (LW_CHART) LW_CHART.priceScale("right").applyOptions({ mode: IS_LOG_SCALE ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal });
     this.classList.toggle("text-[#E5C158]", IS_LOG_SCALE);
     this.classList.toggle("text-slate-400", !IS_LOG_SCALE);
+    scheduleVpvrRedraw();
     showToast(IS_LOG_SCALE ? "已切換對數坐標 (Log Scale)" : "已切換線性坐標 (Linear)");
   });
   document.getElementById("btn-chart-auto").addEventListener("click", function() {
     if (!LW_CHART) return;
     LW_CHART.priceScale("right").applyOptions({ autoScale: true });
     if (LAST_BARS.length) LW_CHART.timeScale().setVisibleLogicalRange({ from: Math.max(0, LAST_BARS.length - 180), to: LAST_BARS.length + 5 });
+    scheduleVpvrRedraw();
     showToast("已重設圖表自動縮放 (Auto)");
   });
   document.getElementById("btn-live-poll").addEventListener("click", function() {
     setLivePolling(!LIVE_POLL_ENABLED);
-    showToast(LIVE_POLL_ENABLED ? "已開啟盤中每 20 秒自動刷新" : "已關閉自動刷新");
+    showToast(LIVE_POLL_ENABLED ? "已開啟盤中每 20 秒自動刷新（含到價警報）" : "已關閉自動刷新");
   });
   document.getElementById("btn-cockpit-toggle").addEventListener("click", function() { COCKPIT_SPLIT_ON = !COCKPIT_SPLIT_ON; applyCockpitLayout(); });
   ["ruler-risk","ruler-entry","ruler-stop"].forEach(function(id) {
@@ -6582,6 +7711,7 @@ function bindEventsOnce() {
   });
   var chartContainerEl = document.getElementById("lw-chart-container");
   if (chartContainerEl) {
+    chartContainerEl.addEventListener("wheel", function() { if (IND_STATE.vpvr) scheduleVpvrRedraw(); }, { passive: true });
     chartContainerEl.addEventListener("pointerdown", function(ev) {
       if (!ev.shiftKey || !LW_CANDLE || !LAST_BARS.length) return;
       var rect = chartContainerEl.getBoundingClientRect();
@@ -6592,6 +7722,7 @@ function bindEventsOnce() {
       MEASURE_START = { time: LAST_BARS[idx].time, value: Number(px.toFixed(LAST_DEC)) };
     });
     chartContainerEl.addEventListener("pointerup", function(ev) {
+      if (IND_STATE.vpvr) scheduleVpvrRedraw();
       if (!ev.shiftKey || !MEASURE_START || !LW_CANDLE || !LAST_BARS.length) return;
       var rect = chartContainerEl.getBoundingClientRect();
       var y = ev.clientY - rect.top;
@@ -7108,6 +8239,158 @@ function initV54Ui() {
       setTimeout(resizeCharts, 60);
     });
   }
+
+  // 10. V5.6 Big Chart: Private Watchlist Star, Sympathy Peers Drawer, Live 20s Alert Panel & Banner
+  var chartStarBtn = document.getElementById("btn-chart-star");
+  if (chartStarBtn) {
+    chartStarBtn.addEventListener("click", function() {
+      var added = toggleMyWatchlist(ACTIVE_SYMBOL);
+      renderWatchlist();
+      showToast(added ? ("⭐ 已加入本機私密自選：" + ACTIVE_SYMBOL) : ("已從私密自選移除：" + ACTIVE_SYMBOL));
+    });
+  }
+  var peersBtn = document.getElementById("btn-chart-peers");
+  var peersDrawer = document.getElementById("chart-peers-drawer");
+  var closePeersBtn = document.getElementById("btn-close-peers");
+  if (peersBtn && peersDrawer) {
+    peersBtn.addEventListener("click", function() {
+      var nowHidden = peersDrawer.classList.toggle("hidden");
+      if (!nowHidden) loadAndRenderPeers(ACTIVE_SYMBOL);
+      setTimeout(resizeCharts, 60);
+    });
+  }
+  if (closePeersBtn && peersDrawer) {
+    closePeersBtn.addEventListener("click", function() { peersDrawer.classList.add("hidden"); setTimeout(resizeCharts, 60); });
+  }
+
+  var alertBtn = document.getElementById("btn-chart-alert");
+  var alertPanel = document.getElementById("chart-alert-panel");
+  var closeAlertBtn = document.getElementById("btn-close-alert");
+  if (alertBtn && alertPanel) {
+    alertBtn.addEventListener("click", function() {
+      var nowHidden = alertPanel.classList.toggle("hidden");
+      if (!nowHidden) renderLiveAlertsPanel();
+      setTimeout(resizeCharts, 60);
+    });
+  }
+  if (closeAlertBtn && alertPanel) {
+    closeAlertBtn.addEventListener("click", function() { alertPanel.classList.add("hidden"); setTimeout(resizeCharts, 60); });
+  }
+  var muteBtn = document.getElementById("btn-alert-mute");
+  if (muteBtn) {
+    muteBtn.addEventListener("click", function() {
+      ALERT_MUTED = !ALERT_MUTED;
+      try { localStorage.setItem("warroom_alert_mute", ALERT_MUTED ? "1" : "0"); } catch (e) {}
+      renderLiveAlertsPanel();
+      if (!ALERT_MUTED) playTacticalAlertBeep();
+    });
+  }
+  var permBtn = document.getElementById("btn-alert-perm");
+  if (permBtn) {
+    permBtn.addEventListener("click", function() {
+      if (!("Notification" in window)) { showToast("此瀏覽器不支援系統桌面通知"); return; }
+      Notification.requestPermission().then(function(res) {
+        showToast(res === "granted" ? "已允許戰術桌面到價通知！" : "未能取得通知權限，將會繼續以頂部閃燈 + 聲音提示");
+      });
+    });
+  }
+  var autoGuardEl = document.getElementById("chk-alert-autoguard");
+  if (autoGuardEl) {
+    autoGuardEl.addEventListener("change", function() { ALERT_AUTOGUARD = !!autoGuardEl.checked; });
+  }
+  var addAlertBtn = document.getElementById("btn-alert-add");
+  if (addAlertBtn) {
+    addAlertBtn.addEventListener("click", function() {
+      var dir = document.getElementById("alert-cond-dir").value || "ABOVE";
+      var px = Number(document.getElementById("alert-cond-price").value || 0);
+      if (!(px > 0)) { showToast("請先輸入有效目標價位"); return; }
+      addLiveAlertRule(ACTIVE_SYMBOL, dir, px, "自訂");
+      document.getElementById("alert-cond-price").value = "";
+      if (!LIVE_POLL_ENABLED) setLivePolling(true);
+      showToast("🔔 已加入 " + ACTIVE_SYMBOL + (dir === "ABOVE" ? " ≥ $" : " ≤ $") + px.toFixed(2) + " 實時警報（已開 20s 監控）");
+    });
+  }
+  var quickPivBtn = document.getElementById("btn-alert-quick-piv");
+  if (quickPivBtn) {
+    quickPivBtn.addEventListener("click", function() {
+      var ent = Number(document.getElementById("ruler-entry").value || 0);
+      var stp = Number(document.getElementById("ruler-stop").value || 0);
+      var added = 0;
+      if (ent > 0) { addLiveAlertRule(ACTIVE_SYMBOL, "ABOVE", ent, "突破買位"); added++; }
+      if (stp > 0) { addLiveAlertRule(ACTIVE_SYMBOL, "BELOW", stp, "止損防線"); added++; }
+      if (!added) { showToast("目前無法讀取突破/止損價位"); return; }
+      if (!LIVE_POLL_ENABLED) setLivePolling(true);
+      showToast("⚡ 已一鍵監控 " + ACTIVE_SYMBOL + " 突破 ($" + ent.toFixed(2) + ") + 止損 ($" + stp.toFixed(2) + ")");
+    });
+  }
+  var bannerJump = document.getElementById("btn-banner-jump-chart");
+  var bannerDismiss = document.getElementById("btn-banner-dismiss");
+  var alertBanner = document.getElementById("live-alert-banner");
+  if (bannerJump) {
+    bannerJump.addEventListener("click", function() {
+      if (ALERT_BANNER_SYM) { renderCandlestick(ALERT_BANNER_SYM, ACTIVE_TF); openMobileChartSheet(ALERT_BANNER_SYM); }
+      if (alertBanner) alertBanner.classList.add("hidden");
+    });
+  }
+  if (bannerDismiss && alertBanner) {
+    bannerDismiss.addEventListener("click", function() { alertBanner.classList.add("hidden"); });
+  }
+
+  // 11. V5.6 Private Watchlist Manager Bar Controls
+  function addFromPrivateInput() {
+    var inp = document.getElementById("my-wl-add-input");
+    if (!inp) return;
+    var tokens = String(inp.value || "").trim().toUpperCase().split(/[\s,;]+/).filter(Boolean);
+    if (!tokens.length) return;
+    var existing = loadMyPrivateWatchlist();
+    var seen = {};
+    existing.forEach(function(x) { if (x && x.ticker) seen[x.ticker] = true; });
+    var cnt = 0;
+    tokens.forEach(function(rawTk) {
+      var tk = rawTk.replace(/[^A-Z0-9.\-]/g, "");
+      if (tk && !seen[tk]) {
+        seen[tk] = true;
+        existing.unshift({ ticker: tk, added: new Date().toISOString().slice(0, 10), note: "" });
+        cnt++;
+      }
+    });
+    saveMyPrivateWatchlist(existing);
+    updateChartStarButton();
+    inp.value = "";
+    renderWatchlist();
+    showToast(cnt > 0 ? ("⭐ 已加入 " + cnt + " 隻本機私密自選") : "相關代號已喺私密自選入面");
+  }
+  var myAddBtn = document.getElementById("btn-my-wl-add");
+  var myAddInp = document.getElementById("my-wl-add-input");
+  if (myAddBtn) myAddBtn.addEventListener("click", addFromPrivateInput);
+  if (myAddInp) myAddInp.addEventListener("keydown", function(ev) { if (ev.key === "Enter") addFromPrivateInput(); });
+  var myExpBtn = document.getElementById("btn-my-wl-export");
+  var myImpBtn = document.getElementById("btn-my-wl-import");
+  if (myExpBtn) myExpBtn.addEventListener("click", exportMyWatchlistCode);
+  if (myImpBtn) {
+    myImpBtn.addEventListener("click", function() {
+      var raw = prompt("貼上你喺另一部機複製嘅 WR56:... 同步碼（或直接輸入多個股票代號）：", "");
+      if (raw) importMyWatchlistCode(raw);
+    });
+  }
+
+  // 12. V5.6 Live Intraday Breadth Pulse & Live EP / ORB Radar Modal
+  var scanBreadthBtn = document.getElementById("btn-scan-live-breadth");
+  if (scanBreadthBtn) scanBreadthBtn.addEventListener("click", function() { scanLiveBreadth(false); });
+
+  ["btn-open-ep-radar", "btn-scr-ep-radar", "btn-more-ep-radar"].forEach(function(id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener("click", openLiveEpRadar);
+  });
+  var closeEpBtn = document.getElementById("btn-close-ep-radar");
+  var epModal = document.getElementById("live-ep-radar-modal");
+  var epRefBtn = document.getElementById("btn-ep-radar-refresh");
+  if (closeEpBtn && epModal) closeEpBtn.addEventListener("click", function() { epModal.classList.add("hidden"); });
+  if (epModal) epModal.addEventListener("click", function(ev) { if (ev.target === epModal) epModal.classList.add("hidden"); });
+  if (epRefBtn) epRefBtn.addEventListener("click", scanLiveEpRadar);
+  var epG8 = document.getElementById("ep-filter-gap8"), epNoDil = document.getElementById("ep-filter-nodil");
+  if (epG8) epG8.addEventListener("change", renderLiveEpRadar);
+  if (epNoDil) epNoDil.addEventListener("change", renderLiveEpRadar);
 }
 
 function finalizeBoot(dataObj, isLive) {
@@ -7139,6 +8422,8 @@ function finalizeBoot(dataObj, isLive) {
   initCharts();
   setChartTouchLock(true);
   applyDateReport(startDate);
+  updateMyWatchlistCountBadge();
+  scanLiveBreadth(true);
   renderVerdict30sCard();
   fetch("./data/industry_zh.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.industries){Object.assign(INDUSTRY_ZH_MAP,j.industries);if(j.sectors)Object.assign(SECTOR_ZH_MAP,j.sectors);renderIndustryAndThemes();renderVerdict30sCard();}}).catch(function(){});
   fetch("./data/paper_trade.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){PAPER_DATA=j;renderVerdict30sCard();}}).catch(function(){});
