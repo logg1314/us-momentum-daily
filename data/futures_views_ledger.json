@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06",
+  "updated_at": "2026-12-07",
   "views": [
     {
       "id": "ES-TRAP-WATCH",
@@ -11,11 +11,11 @@
       "trigger_level": 7335.0,
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 7480.0,
-      "status": "TRIGGERED",
-      "status_reason": "現價 7305 已達觸發條件（7335），劇本正式生效推進中。正值轉倉期 OI 訊號失真，唔好盲追。",
+      "status": "HOLDS",
+      "status_reason": "現價 7223 已達觸發條件（7335），劇本正式生效推進中。正值轉倉期 OI 訊號失真，唔好盲追。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-06",
-      "last_price": 7305.0
+      "last_checked": "2026-12-07",
+      "last_price": 7223.0
     },
     {
       "id": "NQ-COVER-FADE",
@@ -27,11 +27,11 @@
       "trigger_level": 25000.0,
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 26500.0,
-      "status": "INVALIDATED",
-      "status_reason": "收市價 26937.8 已突破失效位 26500，原劇本正式作廢。正值轉倉期 OI 訊號失真，唔好盲追。",
+      "status": "DORMANT",
+      "status_reason": "現價 26476.2 離觸發位 25000 尚遠，繼續休眠等待極端機會。正值轉倉期 OI 訊號失真，唔好盲追。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-06",
-      "last_price": 26937.75
+      "last_checked": "2026-12-07",
+      "last_price": 26476.25
     },
     {
       "id": "GC-LONG-MOM",
@@ -44,10 +44,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 3500.0,
       "status": "HOLDS",
-      "status_reason": "現價 3783.3 已達觸發條件（3700），劇本正式生效推進中。盤後流向：🟢 真新多進場。",
+      "status_reason": "現價 3811.7 已達觸發條件（3700），劇本正式生效推進中。盤後流向：🟢 真新多進場。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-06",
-      "last_price": 3783.3
+      "last_checked": "2026-12-07",
+      "last_price": 3811.7
     },
     {
       "id": "CL-COT-BOTTOM",
@@ -59,11 +59,11 @@
       "trigger_level": 85.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 75.0,
-      "status": "WITHDRAWN",
-      "status_reason": "CME 出現強勢對手盤（🔴 真新空壓盤，OI +13,211），主動撤回原劇本避險。盤後流向：🔴 真新空壓盤。",
+      "status": "WATCH",
+      "status_reason": "現價 81.2 逼近觸發位 85（約 1.2x ATR），進入重點待命區。正值轉倉期 OI 訊號失真，唔好盲追。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-06",
-      "last_price": 83.15
+      "last_checked": "2026-12-07",
+      "last_price": 81.2
     },
     {
       "id": "ZN-RATES-ROLL",
@@ -75,10 +75,11 @@
       "trigger_level": 112.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 106.0,
-      "status": "WATCH",
-      "status_reason": "轉倉期 OI 波動失真，加上臨近宏觀數據公佈，暫不提前押注。",
+      "status": "DORMANT",
+      "status_reason": "現價 106.078 離觸發位 112 尚遠，繼續休眠等待極端機會。正值轉倉期 OI 訊號失真，唔好盲追。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-06"
+      "last_checked": "2026-12-07",
+      "last_price": 106.078
     },
     {
       "id": "MBT-CROWD-FEAR",
@@ -90,10 +91,11 @@
       "trigger_level": 55150.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 46500.0,
-      "status": "DORMANT",
-      "status_reason": "散戶情緒偏恐慌具潛在反向支撐，但未見日線明確收回轉強前保持空倉觀望。",
+      "status": "WITHDRAWN",
+      "status_reason": "CME 出現強勢對手盤（🔴 真新空壓盤，OI +11,179），主動撤回原劇本避險。盤後流向：🔴 真新空壓盤。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-06"
+      "last_checked": "2026-12-07",
+      "last_price": 48035.0
     }
   ]
 }
