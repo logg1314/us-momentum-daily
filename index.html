@@ -1829,6 +1829,7 @@
             <button type="button" data-scrtab="ALL" class="scrtab-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">全部候選</button>
             <button type="button" data-scrtab="WEINSTEIN" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Weinstein Early S2</button>
             <button type="button" data-scrtab="LAUNCHPAD" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">QM Launchpad</button>
+            <button type="button" data-scrtab="MARTIN" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Martin Luk Pullback</button>
             <button type="button" data-scrtab="QUIET_EP" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Stockbee Quiet EP</button>
             <button type="button" data-scrtab="DELAYED_EP" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Delayed EP</button>
           </div>
@@ -1936,6 +1937,18 @@
             <span class="text-[10px] font-mono-hud text-slate-400">樣本 &lt; 20 單標註「樣本不足」</span>
           </div>
           <div id="pt-scorecard-v2" class="overflow-x-auto"></div>
+        </div>
+
+        <!-- Phase G: Shadow Exit A/B/C Comparison Card (Parallel Simulation Only) -->
+        <div class="glass-card p-4 border border-[#243B2E] bg-[#0A120E]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-sm font-extrabold text-[#E5C158]">離場系統影子對照實驗 (Shadow Exit A / B / C Comparison)</h3>
+              <p class="text-[11px] text-slate-400">平行模擬不干擾主帳：A 現行 2R+10EMA · B QM經典 3-5D部分平倉+10SMA · C Martin 9EMA/Day21EMA</p>
+            </div>
+            <span id="pt-shadow-meta" class="text-[10px] font-mono-hud text-slate-400">Paper Lab v3.4 Parallel Track</span>
+          </div>
+          <div id="pt-shadow-exit-box" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
         </div>
 
         <!-- 市寬環境戰績歸因卡 (Stockbee r5d < 1.0 鎖倉期 vs >= 1.0 解鎖期) -->
@@ -3729,6 +3742,14 @@ function plotNativeBars(symbol, tf, bars, isReal) {
     }
     if (Number(scrRow.Base_Low) > 0 && Number(scrRow.Base_Low) !== Number(scrRow.Swing_Low_5D)) {
       LW_PRICE_LINES.push(LW_CANDLE.createPriceLine({ price: Number(scrRow.Base_Low), color: "#fb923c", lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: "Base Low" }));
+    }
+    if (Number(scrRow.Zone_Low) > 0 && Number(scrRow.Zone_High) > 0) {
+      LW_PRICE_LINES.push(LW_CANDLE.createPriceLine({ price: Number(scrRow.Zone_Low), color: "#38bdf8", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "Zone Low" }));
+      LW_PRICE_LINES.push(LW_CANDLE.createPriceLine({ price: Number(scrRow.Zone_High), color: "#38bdf8", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "Zone High" }));
+    }
+    var epAvVal = Number(scrRow.EP_Open_AVWAP || scrRow.EP_AVWAP_Price || 0);
+    if (epAvVal > 0) {
+      LW_PRICE_LINES.push(LW_CANDLE.createPriceLine({ price: epAvVal, color: "#a78bfa", lineWidth: 1.2, lineStyle: 3, axisLabelVisible: true, title: "EP Open AVWAP" }));
     }
   }
   if (bars && bars.length > 0) {
@@ -6375,6 +6396,7 @@ function getFilteredScreenerList() {
 
     if (ACTIVE_SCRTAB === "WEINSTEIN" && !(track.indexOf("WEINSTEIN") !== -1 || r.Weinstein_Early_S2 === true || style.indexOf("EARLY_STAGE2") !== -1)) return false;
     if (ACTIVE_SCRTAB === "LAUNCHPAD" && !(track.indexOf("LAUNCHPAD") !== -1 || r.QM_Launchpad === true || setup.indexOf("FLAG") !== -1)) return false;
+    if (ACTIVE_SCRTAB === "MARTIN" && !(track.indexOf("MARTIN") !== -1 || r.Martin_Luk_Pullback === true || setup.indexOf("ML_") === 0)) return false;
     if (ACTIVE_SCRTAB === "QUIET_EP" && !(track.indexOf("QUIET") !== -1 || r.Stockbee_Quiet_EP === true)) return false;
     if (ACTIVE_SCRTAB === "DELAYED_EP" && !(track.indexOf("DELAYED") !== -1 || r.Is_Post_EP === true || String(r.Is_Post_EP).toUpperCase() === "TRUE")) return false;
     if (ACTIVE_SCR_THEME !== "ALL" && (r.Theme || "") !== ACTIVE_SCR_THEME) return false;
@@ -6444,19 +6466,34 @@ function renderScreenerTab() {
     var st5 = Number(r.Hard_Stop_Price || r.Swing_Low_5D || 0);
     var bl = Number(r.Base_Low || 0);
     var maxChase = Number(r.Max_Chase_Limit || 0);
-    var epAvwap = Number(r.EP_AVWAP_Price || 0);
+    var epAvwap = Number(r.EP_Open_AVWAP || r.EP_AVWAP_Price || 0);
     var trackLbl = r.Primary_Track || r.Setup || "";
+    var ordType = String(r.Entry_Order_Type || "BUY_STOP").toUpperCase();
+    var zLo = Number(r.Zone_Low || 0);
+    var zHi = Number(r.Zone_High || 0);
+    var recRiskMult = Number(r.Recommended_Risk_Mult || 1.0);
+    var wStage = String(r.Weekly_Stage || "");
+    var confCnt = Number(r.Confluence_Count || 0);
+    var isTrendSurf = (r.Trend_Surf === true || String(r.Trend_Surf).toUpperCase() === "TRUE");
+    var hasBinary = Boolean(r.Binary_Event_Flag);
+    var paceObj = PACE_RVOL_MAP[tk];
+    var lodDist = (paceObj && paceObj.dist_lod_pct != null) ? Number(paceObj.dist_lod_pct) : null;
 
     return '<div data-card-sym="' + tk + '" class="target-card p-3 rounded-[3px] border border-[#243B2E] bg-[#0C1510] flex flex-col justify-between gap-2">'
       + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5">'
       + '<span class="text-base font-extrabold text-white font-mono-hud">' + tk + '</span>'
       + '<span class="text-xs font-bold text-slate-200">$' + Number(r.Price || 0).toFixed(2) + '</span>'
       + '<span class="px-1.5 py-0.5 rounded border text-[10px] font-extrabold ' + (tierColors[tier] || tierColors.C) + '">Tier ' + tier + ' · ' + r.Score + '</span>'
+      + (wStage ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-200 text-[10px] font-mono-hud font-bold">W-Stage ' + wStage + '</span>' : '')
+      + (confCnt >= 2 ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-bold">Confluence ' + confCnt + 'x</span>' : '')
+      + (isTrendSurf ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">Trend Surf · 等回踩</span>' : '')
+      + (hasBinary ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/60 text-rose-200 text-[10px] font-extrabold">⚠️ BINARY 0.5x</span>' : '')
       + (r._confluence ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 text-[10px] font-extrabold">共振</span>' : '')
       + (isIn ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 text-[10px] font-bold">ID</span>' : '')
       + (isNr7 ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 text-[10px] font-bold">NR7</span>' : '')
       + (isExt ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px] font-bold">[WARN] EXT</span>' : '')
-      + (PACE_RVOL_MAP[tk] ? '<span class="px-1.5 py-0.5 rounded-[2px] font-mono-hud text-[10px] font-extrabold ' + (PACE_RVOL_MAP[tk].pace_rvol >= 1.5 ? 'bg-[#C9A24D]/25 border border-[#C9A24D] text-[#E5C158]' : 'bg-[#132019] border border-[#243B2E] text-slate-300') + '">PACE ' + Number(PACE_RVOL_MAP[tk].pace_rvol).toFixed(2) + 'x</span>' : '')
+      + (paceObj ? '<span class="px-1.5 py-0.5 rounded-[2px] font-mono-hud text-[10px] font-extrabold ' + (paceObj.pace_rvol >= 1.5 ? 'bg-[#C9A24D]/25 border border-[#C9A24D] text-[#E5C158]' : 'bg-[#132019] border border-[#243B2E] text-slate-300') + '">PACE ' + Number(paceObj.pace_rvol).toFixed(2) + 'x</span>' : '')
+      + (lodDist !== null ? '<span class="px-1.5 py-0.5 rounded-[2px] font-mono-hud text-[10px] font-bold ' + (lodDist <= 3.0 ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200' : 'bg-rose-500/20 border border-rose-500/50 text-rose-200') + '">LoD +' + lodDist.toFixed(1) + '%</span>' : '')
       + (r.Industry_Quadrant === "LEADER" ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🏆主線</span>' : (r.Industry_Quadrant === "FALSE_STRENGTH" ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">⚠️假強勢</span>' : (r.Industry_Quadrant === "EARLY_TURN" ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">🌱轉勢</span>' : '')))
       + (r.Group_RS_Rank ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-mono-hud font-bold">GrpRS ' + r.Group_RS_Rank + '</span>' : '')
       + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + trackLbl + ' · ' + (r.Sub_Industry || r.Industry || r.Theme || "") + (r.Theme_Cluster ? (' <span class="text-emerald-300">[' + r.Theme_Cluster + ']</span>') : '') + '</p></div>'
@@ -6464,7 +6501,7 @@ function renderScreenerTab() {
       + '<button type="button" id="scr-mini-' + tk + '" data-sym="' + tk + '" class="compact-hide view-candle-btn block w-full" title="白: 10EMA · 青: 20EMA · 綠虛線: Buy Stop · 紅虛線: Hard Stop">' + buildMiniCandleSvg(minis[tk], pv, st5) + '</button>'
       + '<div class="grid grid-cols-3 gap-1 text-[10px] font-bold bg-[#080e0c] p-2 rounded-lg border border-[#1a2822]">'
       + '<div>RS 3M/1M: <span class="text-white">' + r.RSRating + '/' + r.RS_1M + '</span></div>'
-      + '<div>BuyStop: <span class="text-emerald-300">$' + pv.toFixed(2) + '</span></div>'
+      + (ordType === "RECLAIM_ZONE" && zLo > 0 ? '<div>ReclaimZone: <span class="text-sky-300">$' + zLo.toFixed(2) + '–$' + (zHi > 0 ? zHi.toFixed(2) : zLo.toFixed(2)) + '</span></div>' : '<div>BuyStop: <span class="text-emerald-300">$' + pv.toFixed(2) + '</span></div>')
       + '<div>HardStop: <span class="text-rose-300">$' + st5.toFixed(2) + ' (' + r.Stop_5D_Pct + '%)</span></div>'
       + (maxChase > 0 ? '<div>MaxChase: <span class="text-amber-200">$' + maxChase.toFixed(2) + '</span></div>' : '<div>VCP: <span class="text-amber-200">' + r.VCP_Ratio + '</span></div>')
       + (epAvwap > 0 ? '<div>EP AVWAP: <span class="text-sky-300">$' + epAvwap.toFixed(2) + '</span></div>' : '<div>量縮: <span class="text-sky-300">' + r.Vol_Dryup_Ratio + '</span></div>')
@@ -6474,7 +6511,7 @@ function renderScreenerTab() {
       + '<button type="button" data-sym="' + tk + '" class="view-candle-btn py-1.5 rounded-lg bg-[#16241e] text-amber-300 text-xs font-bold">5Y 帶線圖</button>'
       + '<button type="button" data-ticker="' + tk + '" data-entry="' + (pv > 0 ? pv : r.Price) + '" data-stop="' + (st5 > 0 ? st5 : bl) + '" data-atr="' + (r.ATR20 || 2) + '" class="send-calc-btn py-1.5 rounded-lg bg-amber-500/20 border border-[#243B2E] text-amber-200 text-xs font-semibold">帶入計算機</button>'
       + '<button type="button" data-aisum="' + encodeURIComponent(r.AI_Summary || "") + '" class="copy-aisum-btn py-1.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">複製摘要</button></div>'
-      + '<button type="button" data-tk="' + tk + '" data-setup="' + encodeURIComponent(trackLbl) + '" data-tier="' + tier + '" data-pv="' + pv + '" data-st="' + (st5 > 0 ? st5 : bl) + '" class="gen-paper-order-btn w-full py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/40 text-emerald-200 text-[11px] font-bold">一鍵生成 Paper Trade 開倉指令</button></div>';
+      + '<button type="button" data-tk="' + tk + '" data-setup="' + encodeURIComponent(trackLbl) + '" data-tier="' + tier + '" data-pv="' + pv + '" data-st="' + (st5 > 0 ? st5 : bl) + '" data-order-type="' + ordType + '" data-zone-low="' + zLo + '" data-zone-high="' + zHi + '" data-risk-mult="' + recRiskMult + '" class="gen-paper-order-btn w-full py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/40 text-emerald-200 text-[11px] font-bold">一鍵生成 Paper Trade 開倉指令' + (recRiskMult < 1.0 ? (' (' + recRiskMult + 'x Risk)') : '') + '</button></div>';
   }).join("") || '<p class="col-span-full text-xs text-slate-500">無符合篩選條件嘅 QM 候選股。</p>';
 
   applyCardStagger("screener-cards-grid");
@@ -6491,15 +6528,25 @@ function renderScreenerTab() {
       var tier = b.getAttribute("data-tier") || "S";
       var pv = Number(b.getAttribute("data-pv") || 0);
       var st = Number(b.getAttribute("data-st") || 0);
+      var ordType = String(b.getAttribute("data-order-type") || "BUY_STOP").toUpperCase();
+      var zLo = Number(b.getAttribute("data-zone-low") || 0);
+      var zHi = Number(b.getAttribute("data-zone-high") || 0);
+      var cardMult = Number(b.getAttribute("data-risk-mult") || 1.0);
+      var dialMult = Number((PAPER_DATA && PAPER_DATA.exposure_dial && PAPER_DATA.exposure_dial.recommended_risk_mult) || 1.0);
+      var effMult = Math.min(cardMult > 0 ? cardMult : 1.0, dialMult > 0 ? dialMult : 1.0);
       var acctEq = Number((PAPER_DATA && PAPER_DATA.account && PAPER_DATA.account.live_equity) || 100000);
-      var riskBudget = Math.round(acctEq * (LAST_SUGGESTED_RISK / 100));
+      var riskBudget = Math.round(acctEq * (LAST_SUGGESTED_RISK / 100) * effMult);
       var rps = Math.max(0.05, pv - st);
       var rawSh = Math.floor(riskBudget / rps);
       var capSh = pv > 0 ? Math.floor((acctEq * 0.20) / pv) : rawSh;
       var sh = (capSh > 0 && rawSh > capSh) ? capSh : rawSh;
       var t2r = +(pv + 2 * rps).toFixed(2);
       var capTag = (capSh > 0 && rawSh > capSh) ? " [20%上限]" : "";
-      var cmd = "開倉指令 | Ticker: " + tk + " | Setup: " + setup + " | Tier: " + tier + " | BUY_STOP: " + pv.toFixed(2) + " | Stop: " + st.toFixed(2) + " | Shares: " + sh + capTag + " | Risk: $" + Math.round(sh * rps) + " | 2R Target: " + t2r;
+      var multTag = (effMult < 1.0) ? (" [" + effMult + "x減半]") : "";
+      var entryLabel = (ordType === "RECLAIM_ZONE" && zLo > 0 && zHi > 0)
+        ? ("RECLAIM_ZONE: " + zLo.toFixed(2) + "-" + zHi.toFixed(2) + " (Ref " + pv.toFixed(2) + ")")
+        : (ordType + ": " + pv.toFixed(2));
+      var cmd = "開倉指令 | Ticker: " + tk + " | Setup: " + setup + " | Tier: " + tier + " | " + entryLabel + " | Stop: " + st.toFixed(2) + " | Shares: " + sh + capTag + multTag + " | Risk: $" + Math.round(sh * rps) + " | 2R Target: " + t2r;
       copyTextSafe(cmd, "[OK] 已生成並複製 " + tk + " Paper Trade 開倉指令！");
     });
   });
@@ -6968,8 +7015,15 @@ function renderPaperTab() {
     var adrP = Number(p.adr20_pct || 4.0);
     var maxChase = Number(p.max_chase_price || (p.trigger_price * (1 + 0.5 * adrP / 100)));
     var isGapWide = (String(p.gap_status || p.sync_status || "").toUpperCase() === "SKIPPED_GAP_TOO_WIDE");
+    var pAction = String(p.action || "BUY_STOP").toUpperCase();
+    var pZLo = Number(p.zone_low || 0), pZHi = Number(p.zone_high || 0);
+    var pOrdText = (pAction === "RECLAIM_ZONE" && pZLo > 0 && pZHi > 0)
+      ? ("RECLAIM_ZONE $" + pZLo.toFixed(2) + "–$" + pZHi.toFixed(2))
+      : (pAction + " @ $" + Number(p.trigger_price || 0).toFixed(2));
+    var pRiskMult = Number(p.recommended_risk_mult || 1.0);
     return '<div class="p-2.5 rounded-[3px] border text-xs flex items-center justify-between gap-2 ' + (isGapWide ? 'bg-[#1a0d12] border-[#FF2A5F]/80 opacity-85' : 'bg-[#0d1714] border-[#243B2E]') + '">'
-      + '<div><div class="flex flex-wrap items-center gap-1.5"><span class="font-extrabold text-white font-mono-hud">' + p.ticker + '</span> <span class="text-sky-300 font-bold font-mono-hud">BUY_STOP @ $' + Number(p.trigger_price || 0).toFixed(2) + '</span>'
+      + '<div><div class="flex flex-wrap items-center gap-1.5"><span class="font-extrabold text-white font-mono-hud">' + p.ticker + '</span> <span class="text-sky-300 font-bold font-mono-hud">' + pOrdText + '</span>'
+      + (pRiskMult < 1.0 ? '<span class="px-1.5 py-0.5 rounded-[2px] bg-rose-500/25 border border-rose-400/60 text-rose-200 text-[9px] font-bold">' + pRiskMult + 'x Risk</span>' : '')
       + (isGapWide ? '<span class="px-1.5 py-0.5 rounded-[2px] bg-[#FF2A5F]/25 border border-[#FF2A5F] text-[#ffd1dc] text-[9px] font-extrabold font-mono-hud">SKIPPED_GAP_TOO_WIDE</span>' : '<span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[#E5C158] text-[9px] font-mono-hud">MAX CHASE $' + maxChase.toFixed(2) + '</span>')
       + (p.earnings_warning ? '<span class="px-1.5 py-0.5 rounded-[2px] bg-amber-500/25 border border-amber-400 text-amber-200 text-[9px] font-bold">📅 ' + p.earnings_warning + '</span>' : '')
       + '</div><p class="text-[10px] text-slate-400 font-mono-hud mt-0.5">止損 $' + Number(p.stop_loss || 0).toFixed(2) + ' · ' + p.shares + ' 股 ($' + Number(p.risk_usd || 0).toFixed(0) + ') · 2R $' + Number(p.partial_2r_target || 0).toFixed(2) + ' · +0.5×ADR上限</p></div>'
@@ -6977,6 +7031,35 @@ function renderPaperTab() {
   }).join("");
 
   fetchLivePendingOrders();
+
+  // Phase G: Shadow Exit A/B/C Comparison Box
+  var shBox = document.getElementById("pt-shadow-exit-box");
+  if (shBox) {
+    var shData = d.shadow_exit_comparison || {};
+    var shVars = shData.variants || {};
+    var shSpecs = [
+      { key: "A_Current_2R_10EMA", title: "A · 現行基準", sub: "2R 半倉 + 10EMA", cls: "border-[#243B2E] bg-[#0d1714]" },
+      { key: "B_QM_Classic_3to5D_10SMA", title: "B · QM 經典", sub: "3-5D 半倉 + 10SMA", cls: "border-sky-500/40 bg-[#0c161d]" },
+      { key: "C_Martin_9EMA_Core", title: "C · Martin Core", sub: "9EMA + Day1-21 EMA", cls: "border-emerald-500/40 bg-[#0b1812]" }
+    ];
+    var shMetaEl = document.getElementById("pt-shadow-meta");
+    if (shMetaEl && shData.as_of_us_date) shMetaEl.textContent = "As of " + shData.as_of_us_date + " · Parallel Track";
+    shBox.innerHTML = shSpecs.map(function(sp) {
+      var st = shVars[sp.key] || {};
+      var cl = Number(st.closed || 0);
+      var wr = (st.win_rate_pct != null) ? (Number(st.win_rate_pct).toFixed(1) + "%") : "--";
+      var avgR = (st.avg_r != null) ? ((Number(st.avg_r) >= 0 ? "+" : "") + Number(st.avg_r).toFixed(2) + "R") : "--";
+      var totR = (st.total_r != null) ? ((Number(st.total_r) >= 0 ? "+" : "") + Number(st.total_r).toFixed(2) + "R") : "0.00R";
+      return '<div class="p-2.5 rounded-[3px] border ' + sp.cls + ' font-mono-hud">'
+        + '<div class="flex items-center justify-between gap-1"><span class="text-xs font-extrabold text-white">' + sp.title + '</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-[#080e0c] border border-[#243B2E] text-slate-300">' + cl + ' 已平</span></div>'
+        + '<p class="text-[10px] text-slate-400 mt-0.5">' + sp.sub + '</p>'
+        + '<div class="grid grid-cols-3 gap-1 mt-1.5 text-[11px]">'
+        + '<div><span class="text-[9px] text-slate-400 block">勝率</span><b class="text-white">' + wr + '</b></div>'
+        + '<div><span class="text-[9px] text-slate-400 block">平均 R</span><b class="' + pctClass(Number(st.avg_r || 0)) + '">' + avgR + '</b></div>'
+        + '<div><span class="text-[9px] text-slate-400 block">累計 R</span><b class="' + pctClass(Number(st.total_r || 0)) + '">' + totR + '</b></div>'
+        + '</div></div>';
+    }).join("");
+  }
 
   // Control Group (PASS / WATCH)
   var ctrl = d.control_group || [];
@@ -8575,18 +8658,20 @@ function bindEventsOnce() {
     }
     var list = getFilteredScreenerList();
     if (list.length) {
-      var w = [], l = [], q = [], d = [], o = [];
+      var w = [], l = [], m = [], q = [], d = [], o = [];
       list.forEach(function(r) {
         var tk = String(r.Ticker || "").toUpperCase();
         var tr = String(r.Primary_Track || r.Setup || "").toUpperCase();
         if (tr.indexOf("WEINSTEIN") !== -1 || r.Weinstein_Early_S2 === true) w.push(tk);
         else if (tr.indexOf("LAUNCHPAD") !== -1 || r.QM_Launchpad === true) l.push(tk);
+        else if (tr.indexOf("MARTIN") !== -1 || r.Martin_Luk_Pullback === true || tr.indexOf("ML_") === 0) m.push(tk);
         else if (tr.indexOf("QUIET") !== -1 || r.Stockbee_Quiet_EP === true) q.push(tk);
         else if (tr.indexOf("DELAYED") !== -1 || r.Is_Post_EP === true) d.push(tk);
         else o.push(tk);
       });
       pushSec("Weinstein Early S2", w);
       pushSec("QM Launchpad", l);
+      pushSec("Martin Luk Pullback", m);
       pushSec("Stockbee Quiet EP", q);
       pushSec("Delayed EP", d);
       pushSec("Other Candidates", o);

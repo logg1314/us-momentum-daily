@@ -1913,6 +1913,11 @@ def load_paper_trade_sources():
             ledger = fetch_github_repo_csv(SCREENER_REPO, "data/ledger/trade_ledger.csv", SCREENER_TOKEN)
             snapshots = fetch_github_repo_csv(SCREENER_REPO, "data/ledger/daily_snapshots.csv", SCREENER_TOKEN)
             control = fetch_github_repo_csv(SCREENER_REPO, "data/ledger/control_pass.csv", SCREENER_TOKEN)
+            shadow_exits = {}
+            try:
+                shadow_exits = fetch_github_repo_json(SCREENER_REPO, "data/ledger/shadow_exits_latest.json", SCREENER_TOKEN) or {}
+            except Exception:
+                shadow_exits = {}
             if ledger or snapshots:
                 pending = []
                 if PAPER_SHEET_ID:
@@ -1928,11 +1933,12 @@ def load_paper_trade_sources():
                     except Exception:
                         pass
                 return {
-                    "source": "qm-screener-auto (Paper Lab v3.3) + Command Sheet",
+                    "source": "qm-screener-auto (Paper Lab v3.4) + Command Sheet",
                     "ledger": ledger,
                     "pending": pending,
                     "control": control,
                     "snapshots": snapshots,
+                    "shadow_exit_comparison": shadow_exits,
                 }
         except Exception as e:
             print(f"WARN [Screener Repo Paper Ledger]: {e}")
@@ -2179,6 +2185,10 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
             "ticker": tk,
             "setup_tag": p.get("setup_tag", ""),
             "tier": p.get("screener_tier") or p.get("tier") or "",
+            "action": str(p.get("action") or p.get("entry_order_type") or "BUY_STOP").upper(),
+            "zone_low": safe_float(p.get("zone_low")),
+            "zone_high": safe_float(p.get("zone_high")),
+            "recommended_risk_mult": safe_float(p.get("recommended_risk_mult"), 1.0),
             "trigger_price": trig,
             "stop_loss": safe_float(p.get("stop_loss")),
             "shares": int(safe_float(p.get("shares"))),
@@ -2266,6 +2276,8 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
         "pending_orders": active_pending,
         "control_group": ctrl_out,
         "equity_curve": curve,
+        "shadow_exit_comparison": raw.get("shadow_exit_comparison") or {},
+        "leader_lists": raw.get("leader_lists") or {},
         "breadth_regime_split": build_breadth_regime_split(enriched_trades, breadth_history),
         "attribution": {
             "by_regime": fin_b(regime_buckets),
@@ -2467,6 +2479,10 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
             "stop_loss": safe_float(p.get("stop_loss")),
             "shares": int(safe_float(p.get("shares"))),
             "risk_usd": safe_float(p.get("risk_usd")),
+            "action": str(p.get("action") or p.get("entry_order_type") or "BUY_STOP").upper(),
+            "zone_low": safe_float(p.get("zone_low")),
+            "zone_high": safe_float(p.get("zone_high")),
+            "recommended_risk_mult": safe_float(p.get("recommended_risk_mult"), 1.0),
             "partial_2r_target": safe_float(p.get("partial_2r_target")),
             "adr20_pct": adr20,
             "max_chase_price": max_chase,
@@ -2802,20 +2818,34 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
         ms_v = safe_float(mom_share, 0.0)
         mom_zone = "WASHOUT_WATCH" if ms_v <= 6.3 else ("BELOW_MEDIAN" if ms_v < 15.4 else ("HEALTHY" if ms_v < 31.1 else "OVERHEATED"))
 
+    leader_lists = (screener_data or {}).get("leader_lists") or ((screener_data or {}).get("market_regime") or {}).get("leader_lists") or paper_data.get("leader_lists") or {}
+
     equity_brake = False
+    loss_streak = 0
+    for t in reversed(closed_trades):
+        if safe_float(t.get("realized_r"), 0.0) < 0:
+            loss_streak += 1
+        else:
+            break
     brake_reason = ""
     if len(closed_trades) >= 4:
         r_vals = [safe_float(t.get("realized_r"), 0.0) for t in closed_trades[-10:]]
-        if len(r_vals) >= 4 and all(x < 0 for x in r_vals[-4:]):
+        stop_cnt = sum(1 for t in closed_trades[-10:] if "STOP" in str(t.get("exit_reason") or "").upper() or safe_float(t.get("realized_r"), 0.0) < 0)
+        if loss_streak >= 4:
             equity_brake = True
-            brake_reason = "連輸 4 單觸發資金曲線剎車"
+            brake_reason = f"連輸 {loss_streak} 單觸發資金曲線減半剎車 (0.5x)"
         elif len(r_vals) >= 10:
             wr10 = sum(1 for x in r_vals if x > 0) / len(r_vals)
-            if wr10 < 0.30:
+            if stop_cnt / len(r_vals) > 0.70 or wr10 < 0.30:
                 equity_brake = True
-                brake_reason = f"近 10 單勝率 {wr10*100:.0f}% < 30%，降一級"
+                brake_reason = f"近 10 單勝率 {wr10*100:.0f}% (止損 {stop_cnt}/10)，降一級"
     if equity_brake and dial_idx > 0:
         dial_idx -= 1
+    leader_brake = bool(leader_lists.get("contracting"))
+    if leader_brake and dial_idx > 0:
+        dial_idx -= 1
+    if leader_brake:
+        brake_reason = (brake_reason + "；" if brake_reason else "") + f"領頭股名單 5D 收縮 {leader_lists.get('delta_5d_pct', '')}% 降一級"
     if confirm_brake:
         brake_reason = (brake_reason + "；" if brake_reason else "") + f"Dual Breadth 背離 ({c_status}) 降一級"
 
@@ -2830,6 +2860,9 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
         "spy_above_ema21": above_ema21,
         "spy_above_ma50": above_ma50,
         "equity_brake": equity_brake,
+        "leader_brake": leader_brake,
+        "loss_streak": loss_streak,
+        "recommended_risk_mult": 0.5 if loss_streak >= 4 else 1.0,
         "confirm_brake": confirm_brake,
         "confirm_status": c_status,
         "mom_share": mom_share,
@@ -2882,6 +2915,14 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
     paper_data["exposure_dial"] = exposure_dial
     paper_data["setup_scorecard_v2"] = scorecard_v2
     paper_data["upcoming_macro"] = upcoming_macro
+    paper_data["leader_lists"] = leader_lists
+    if not paper_data.get("shadow_exit_comparison") and SCREENER_REPO and SCREENER_TOKEN:
+        try:
+            paper_data["shadow_exit_comparison"] = fetch_github_repo_json(SCREENER_REPO, "data/ledger/shadow_exits_latest.json", SCREENER_TOKEN) or {}
+        except Exception:
+            paper_data["shadow_exit_comparison"] = {}
+    else:
+        paper_data["shadow_exit_comparison"] = paper_data.get("shadow_exit_comparison") or {}
     return paper_data
 
 
@@ -3277,7 +3318,7 @@ def main():
         _tv_sec("Pending Orders", [p.get("ticker") for p in (paper_data.get("pending_orders") or [])])
     if screener_data:
         cands = screener_data.get("candidates") or screener_data.get("Candidates") or []
-        t_w, t_l, t_q, t_d, t_o = [], [], [], [], []
+        t_w, t_l, t_m, t_q, t_d, t_o = [], [], [], [], [], []
         for r in cands:
             tk = str(r.get("Ticker") or "").upper()
             if not tk:
@@ -3287,6 +3328,8 @@ def main():
                 t_w.append(tk)
             elif "LAUNCHPAD" in tr or r.get("QM_Launchpad") is True:
                 t_l.append(tk)
+            elif "MARTIN" in tr or r.get("Martin_Luk_Pullback") is True or tr.startswith("ML_"):
+                t_m.append(tk)
             elif "QUIET" in tr or r.get("Stockbee_Quiet_EP") is True:
                 t_q.append(tk)
             elif "DELAYED" in tr or r.get("Is_Post_EP") is True:
@@ -3295,6 +3338,7 @@ def main():
                 t_o.append(tk)
         _tv_sec("Weinstein Early S2", t_w)
         _tv_sec("QM Launchpad", t_l)
+        _tv_sec("Martin Luk Pullback", t_m)
         _tv_sec("Stockbee Quiet EP", t_q)
         _tv_sec("Delayed EP", t_d)
         _tv_sec("Other Candidates", t_o)
