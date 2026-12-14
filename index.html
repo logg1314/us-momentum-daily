@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V5.7 · 08 TRADING 小隊動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V5.8 · 08 TRADING 小隊動能戰情終端</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -849,10 +849,39 @@
       animation: cgWarnDrift 2.6s ease-in-out infinite;
     }
 
+    .g08-poly-top { clip-path: polygon(0 0, 100% 0, 100% 72%, 78% 100%, 22% 100%, 0 72%); }
+    .g08-poly-bl  { clip-path: polygon(0 0, 76% 0, 100% 34%, 100% 100%, 0 100%); }
+    .g08-poly-br  { clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%, 0 34%); }
+    .g08-rail-title { border-top: 2px solid #1E5E5A; border-bottom: 2px solid #1E5E5A; padding: 2px 0; }
+    .g08-hazard-hdr {
+      background: repeating-linear-gradient(-45deg, #331804 0px, #331804 6px, #0a0b09 6px, #0a0b09 12px);
+    }
+    .g08-text-red {
+      text-shadow: 0 0 3px #050706, 1px 1px 0 #050706, -1px -1px 0 #050706, 1px -1px 0 #050706, -1px 1px 0 #050706;
+    }
+    @keyframes g08HaltPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); opacity: 1; }
+      50%      { box-shadow: 0 0 2px rgba(239, 68, 68, 0.2); opacity: 0.65; }
+    }
+    @keyframes g08EmgBlink {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.45; }
+    }
+    @keyframes g08ConduitGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.75)); }
+      50%      { filter: drop-shadow(0 0 1px rgba(245, 158, 11, 0.25)); }
+    }
+    .g08-stamp-halt   { animation: g08HaltPulse 1.15s ease-in-out infinite; }
+    .g08-emg-blink    { animation: g08EmgBlink 0.75s ease-in-out infinite; }
+    .g08-conduit-glow { animation: g08ConduitGlow 2.2s ease-in-out infinite; }
+    .g08-mono-core    { transition: transform 0.14s ease, filter 0.14s ease; }
+    .g08-mono-core:hover { transform: scale(1.02); filter: brightness(1.08); }
+
     @media (prefers-reduced-motion: reduce) {
       #blast-gate-overlay { display: none !important; }
       .monoeye-visor-orb { animation: none !important; left: 12px; }
-      .rrg-radar-sweep, .cg-missile, .cg-blast-ring, .cg-target-pulse, .cg-sonar-ring, .cg-thrust-streak, .cg-warn-drift { animation: none !important; }
+      .rrg-radar-sweep, .cg-missile, .cg-blast-ring, .cg-target-pulse, .cg-sonar-ring, .cg-thrust-streak, .cg-warn-drift,
+      .g08-stamp-halt, .g08-emg-blink, .g08-conduit-glow { animation: none !important; }
     }
 
   </style>
@@ -933,7 +962,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V5.7</span>
+              <span class="hud-gold-text font-bold text-xs">V5.8</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TRADING 小隊</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
@@ -943,6 +972,7 @@
         <div class="flex flex-wrap items-center gap-1.5 relative">
           <select id="date-selector" class="hud-input px-2 py-1 text-xs font-bold font-mono-hud min-w-0 max-w-full"></select>
           <span id="regime-pill" class="px-2.5 py-1 rounded-[2px] text-xs font-bold font-mono-hud bg-[#132019] border border-[#243B2E] text-slate-300 whitespace-nowrap">載入中</span>
+          <button type="button" id="hdr-gate-pill" class="px-2 py-1 rounded-[2px] text-xs font-extrabold font-mono-hud bg-[#132019] border border-[#EA8C1E]/70 text-[#EA8C1E] whitespace-nowrap hover:brightness-110" title="點擊跳轉至 GATE-08 三核開倉審議台">GATE: --</button>
           <button type="button" id="btn-live-poll" class="inline-flex items-center gap-1 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud" title="美股開市時段每 20 秒自動更新">
             <span id="live-poll-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
             <span id="live-poll-lbl">實時：關</span>
@@ -1340,6 +1370,159 @@
         </div>
 
         <div id="mod1-body" class="space-y-4">
+          <!-- V5.8 GATE-08 三核開倉審議系統 (Simple + Pro 均預設可見) -->
+          <div id="tricore-gate-console" class="rounded-[3px] bg-[#060908] border border-[#243B2E] p-2.5 sm:p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs font-mono-hud">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#EA8C1E]/70 text-[#EA8C1E] font-extrabold">GATE-08 三核開倉審議</span>
+                <span id="g08-date-badge" class="text-[11px] text-slate-300 font-bold">同步中...</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1">
+                <button type="button" id="g08-btn-mode" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 font-bold" title="切換：v2.4 分軌模式 vs Kelileo 嚴格模式">模式: v2.4 分軌</button>
+                <button type="button" id="g08-btn-dur" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 font-bold" title="切換動畫速度：12秒 → 30秒劇場 → 4秒快速 → 0秒開市直出">⏱ 12秒</button>
+                <button type="button" id="g08-btn-bgm" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 font-bold" title="開啟/靜音：Web Audio 戰術音效或本機自載 MP3">🔇 靜音</button>
+                <label for="g08-audio-input" id="g08-btn-load-audio" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-amber-200 font-bold cursor-pointer" title="揀選本機 MP3/OGG 存落瀏覽器 IndexedDB（絕不上傳）">🎵 自載MP3</label>
+                <input id="g08-audio-input" type="file" accept="audio/*" class="hidden" />
+                <button type="button" id="g08-btn-clear-audio" class="hidden px-1.5 py-1 rounded-[2px] bg-[#1a0d12] border border-rose-500/50 text-rose-200 font-bold" title="清除本機自載音檔">✕清音檔</button>
+                <button type="button" id="g08-btn-skip" class="hidden px-2 py-1 rounded-[2px] border border-[#EA8C1E] bg-[#0B0F0D] text-[#EA8C1E] font-bold">⏭ 跳過</button>
+                <button type="button" id="g08-btn-replay" class="px-2.5 py-1 rounded-[2px] bg-[#EA8C1E] text-[#050706] font-extrabold">⚡ 重播</button>
+              </div>
+            </div>
+
+            <audio id="g08-custom-bgm" preload="auto"></audio>
+
+            <div id="g08-console" class="relative w-full h-[348px] sm:h-[364px] rounded border-2 border-[#EA8C1E] bg-[#050706] p-2.5 flex flex-col justify-between overflow-hidden select-none text-xs font-mono-hud">
+              <div class="pointer-events-none absolute inset-0 opacity-15 z-10" style="background: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255,255,255,0.08) 3px);"></div>
+
+              <div class="relative flex-1 min-h-0">
+                <svg viewBox="0 0 600 280" preserveAspectRatio="none" class="pointer-events-none absolute inset-0 w-full h-full z-10">
+                  <g class="g08-conduit-glow">
+                    <line x1="395" y1="185" x2="340" y2="95" stroke="#EA8C1E" stroke-width="6" />
+                    <line x1="260" y1="95"  x2="205" y2="185" stroke="#EA8C1E" stroke-width="6" />
+                    <line x1="370" y1="228" x2="230" y2="228" stroke="#EA8C1E" stroke-width="6" />
+                  </g>
+                  <line id="g08-pipe-12-trail" x1="388" y1="174" x2="388" y2="174" stroke="#FF1E1A" stroke-width="6" stroke-linecap="round" opacity="0" />
+                  <line id="g08-pipe-12-head"  x1="388" y1="174" x2="388" y2="174" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0" />
+                  <line id="g08-pipe-23-trail" x1="248" y1="115" x2="248" y2="115" stroke="#FF1E1A" stroke-width="6" stroke-linecap="round" opacity="0" />
+                  <line id="g08-pipe-23-head"  x1="248" y1="115" x2="248" y2="115" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0" />
+                  <line id="g08-pipe-13-trail" x1="365" y1="228" x2="235" y2="228" stroke="#FF1E1A" stroke-width="6" stroke-linecap="round" opacity="0" />
+                </svg>
+
+                <!-- Left Telemetry -->
+                <div class="absolute left-0 top-0 w-[31%] z-10 space-y-0.5">
+                  <div class="g08-rail-title text-center text-base sm:text-xl font-black tracking-[0.28em] text-[#EA8C1E] leading-tight">審 議</div>
+                  <div class="text-xs text-[#EA8C1E] leading-tight space-y-0.5 pl-0.5 pt-0.5">
+                    <div class="font-bold">CODE:<span id="g08-tel-code">--</span> · POOL:<span id="g08-tel-pool">--</span></div>
+                    <div id="g08-tel-g4">AUX_G4:正常</div>
+                    <div id="g08-tel-trans" class="text-amber-200 font-bold truncate">D-1 → D0</div>
+                    <div class="pt-0.5">
+                      <span id="g08-tel-track" class="inline-block max-w-full truncate rounded-sm bg-[#27272A] text-[#A1A1AA] font-extrabold px-1.5 py-0.5 leading-none">AUDIO: MUTED</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Verdict / Live Scan Telemetry -->
+                <div class="absolute right-0 top-0 w-[31%] z-10 flex flex-col items-end space-y-1.5">
+                  <div class="g08-rail-title w-full text-center text-base sm:text-xl font-black tracking-[0.28em] text-[#EA8C1E] leading-tight">決 議</div>
+
+                  <div id="g08-live-progress" class="hidden w-full text-right text-xs leading-tight space-y-1">
+                    <div id="g08-prog-status" class="font-black text-[#EA8C1E] tracking-wide">SCANNING :STATUS</div>
+                    <div class="flex items-center justify-end gap-1">
+                      <div id="g08-prog-bar" class="flex items-center gap-[2px] border border-[#EA8C1E] bg-[#050706] px-1 py-0.5">
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                        <span class="g08-prog-seg w-1.5 h-2.5 bg-[#EA8C1E]/20"></span>
+                      </div>
+                      <span class="text-[#EA8C1E] hidden sm:inline">:PROG</span>
+                    </div>
+                    <div class="flex items-center justify-end gap-1.5 text-[#EA8C1E]">
+                      <span id="g08-prog-pct" class="font-black tabular-nums text-amber-200">0%</span>
+                      <span>:TOTAL</span>
+                    </div>
+                    <div class="flex items-center justify-end gap-1.5 text-[#EA8C1E]">
+                      <span id="g08-prog-rem" class="font-black tabular-nums text-amber-200">00:12</span>
+                      <span class="hidden sm:inline">:REMAINING</span>
+                      <span class="sm:hidden">:REM</span>
+                    </div>
+                  </div>
+
+                  <div id="g08-verdict-outer" class="border-2 border-[#29A8DF] p-0.5 bg-[#050706]/90">
+                    <div id="g08-verdict-inner" class="border border-[#29A8DF] px-2.5 py-1 text-center">
+                      <div id="g08-verdict-kanji" class="text-lg sm:text-2xl font-black tracking-[0.2em] text-[#29A8DF] leading-none">審 議</div>
+                      <div id="g08-verdict-sub" class="text-xs font-bold text-sky-200 mt-1 leading-tight">初始化中...</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Center Hub -->
+                <div class="pointer-events-none absolute left-1/2 top-[53%] -translate-x-1/2 -translate-y-1/2 z-10 text-center">
+                  <div class="px-1.5 py-0.5 bg-[#050706]/90 text-[#EA8C1E] font-black tracking-widest text-xs sm:text-sm">GATE-08</div>
+                </div>
+
+                <!-- TOP MONOLITH: BREADTH • 2 (Gate 1) -->
+                <button type="button" data-core="g1" class="g08-mono-core absolute left-1/2 -translate-x-1/2 top-0 w-[34%] h-[126px] z-20 p-[2px] g08-poly-top bg-[#EA8C1E] cursor-pointer text-center">
+                  <div id="g08-core-g1-fill" class="relative overflow-hidden w-full h-full g08-poly-top bg-[#29A8DF] flex flex-col items-center justify-center px-1 pb-2">
+                    <canvas id="g08-cvs-g1" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+                    <div class="relative z-10 flex flex-col items-center">
+                      <div id="g08-core-g1-title" class="text-xs sm:text-sm font-black tracking-wider text-[#050706] leading-tight">BREADTH · 2</div>
+                      <div id="g08-core-g1-val" class="text-xs font-extrabold text-[#050706] mt-1">--</div>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- BOTTOM-LEFT MONOLITH: PORTFOLIO • 3 (Gate 3) -->
+                <button type="button" data-core="g3" class="g08-mono-core absolute left-0 bottom-1 w-[40%] h-[126px] z-20 p-[2px] g08-poly-bl bg-[#EA8C1E] cursor-pointer text-left">
+                  <div id="g08-core-g3-fill" class="relative overflow-hidden w-full h-full g08-poly-bl bg-[#29A8DF] flex flex-col items-center justify-center px-2 pt-2">
+                    <canvas id="g08-cvs-g3" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+                    <div class="relative z-10 flex flex-col items-center text-center">
+                      <div id="g08-core-g3-title" class="text-xs sm:text-sm font-black tracking-wider text-[#050706] leading-tight">PORTFOLIO · 3</div>
+                      <div id="g08-core-g3-val" class="text-xs font-extrabold text-[#050706] mt-1">私密 0/0 潛水</div>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- BOTTOM-RIGHT MONOLITH: MOMENTUM • 1 (Gate 2) -->
+                <button type="button" data-core="g2" class="g08-mono-core absolute right-0 bottom-1 w-[40%] h-[126px] z-20 p-[2px] g08-poly-br bg-[#EA8C1E] cursor-pointer text-right">
+                  <div id="g08-core-g2-fill" class="relative overflow-hidden w-full h-full g08-poly-br bg-[#29A8DF] flex flex-col items-center justify-center px-2 pt-2">
+                    <canvas id="g08-cvs-g2" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+                    <div class="relative z-10 flex flex-col items-center text-center">
+                      <div id="g08-core-g2-title" class="text-xs sm:text-sm font-black tracking-wider text-[#050706] leading-tight">MOMENTUM · 1</div>
+                      <div id="g08-core-g2-val" class="text-xs font-extrabold text-[#050706] mt-1">--</div>
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Bottom Status Rail -->
+              <div class="relative z-10 h-[32px] mt-1 border-t border-[#EA8C1E] bg-[#0B0F0D] px-2 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[#EA8C1E] font-bold shrink-0">rule:</span>
+                  <span id="g08-verdict-bar" class="text-amber-200 truncate">點任何一核可查看明細，或於 PORTFOLIO·3 自檢私密持倉</span>
+                </div>
+                <span class="text-slate-400 shrink-0 hidden sm:inline">點擊三核查看明細</span>
+              </div>
+
+              <!-- Centered Hazard-Striped Core Inspection Modal -->
+              <div id="g08-modal" class="hidden absolute inset-x-4 sm:inset-x-10 top-5 bottom-5 z-30 bg-[#070908]/95 border-2 border-[#EA8C1E] shadow-2xl flex flex-col">
+                <div class="g08-hazard-hdr px-3 py-1.5 border-b border-[#EA8C1E] flex items-center justify-between">
+                  <span id="g08-modal-name" class="text-xs sm:text-sm font-black tracking-wider text-[#EA8C1E]">CORE DETAIL</span>
+                  <button type="button" id="g08-modal-close" class="px-1.5 text-xs font-black text-[#EA8C1E] hover:text-white">✕</button>
+                </div>
+                <div class="flex-1 p-3 flex flex-col items-center justify-center text-center space-y-2.5 overflow-hidden">
+                  <div id="g08-modal-stamp" class="border-2 border-[#EF4444] px-4 py-1 text-base font-black tracking-[0.25em] text-[#EF4444]">拒 絶</div>
+                  <div id="g08-modal-body" class="w-full text-xs text-amber-100 leading-relaxed space-y-2"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Regime & Multi-Agent Context Board (Pro Mode) -->
           <div id="regime-agent-board" class="pro-only rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 font-mono-hud space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -6456,6 +6639,7 @@ function renderScreenerTab() {
   var items = getFilteredScreenerList();
   var minis = SCREENER_DATA.mini_candles || {};
   var tierColors = { S: "bg-amber-500/25 border-amber-400 text-amber-200", A: "bg-emerald-500/25 border-emerald-400 text-emerald-200", B: "bg-sky-500/20 border-sky-400/50 text-sky-200", C: "bg-slate-800 border-slate-600 text-slate-300" };
+  var g08D = window.getGate08Decision ? window.getGate08Decision() : null;
 
   document.getElementById("screener-cards-grid").innerHTML = items.map(function(r) {
     var tk = (r.Ticker || "").toUpperCase(), tier = (r.Tier || "B").toUpperCase();
@@ -6478,6 +6662,18 @@ function renderScreenerTab() {
     var hasBinary = Boolean(r.Binary_Event_Flag);
     var paceObj = PACE_RVOL_MAP[tk];
     var lodDist = (paceObj && paceObj.dist_lod_pct != null) ? Number(paceObj.dist_lod_pct) : null;
+    var g08Badge = "";
+    if (g08D) {
+      if (g08D.verdictKey === "HARD_LOCK") {
+        g08Badge = '<span class="px-1.5 py-0.5 rounded bg-rose-600/30 border border-rose-400 text-rose-200 text-[10px] font-extrabold">⛔ GATE鎖倉(0單)</span>';
+      } else if (g08D.verdictKey === "RESTRICTED") {
+        g08Badge = (ordType === "RECLAIM_ZONE")
+          ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400 text-amber-200 text-[10px] font-extrabold">⚠️ GATE限≤0.25%</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/70 text-rose-200 text-[10px] font-extrabold">🚫 GATE禁追突破</span>';
+      } else if (g08D.verdictKey === "PORTFOLIO_BRAKE") {
+        g08Badge = '<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 border border-yellow-400/60 text-yellow-200 text-[10px] font-extrabold">🟡 倉位煞車</span>';
+      }
+    }
 
     return '<div data-card-sym="' + tk + '" class="target-card p-3 rounded-[3px] border border-[#243B2E] bg-[#0C1510] flex flex-col justify-between gap-2">'
       + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5">'
@@ -6496,6 +6692,7 @@ function renderScreenerTab() {
       + (lodDist !== null ? '<span class="px-1.5 py-0.5 rounded-[2px] font-mono-hud text-[10px] font-bold ' + (lodDist <= 3.0 ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200' : 'bg-rose-500/20 border border-rose-500/50 text-rose-200') + '">LoD +' + lodDist.toFixed(1) + '%</span>' : '')
       + (r.Industry_Quadrant === "LEADER" ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🏆主線</span>' : (r.Industry_Quadrant === "FALSE_STRENGTH" ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">⚠️假強勢</span>' : (r.Industry_Quadrant === "EARLY_TURN" ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">🌱轉勢</span>' : '')))
       + (r.Group_RS_Rank ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-mono-hud font-bold">GrpRS ' + r.Group_RS_Rank + '</span>' : '')
+      + g08Badge
       + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + trackLbl + ' · ' + (r.Sub_Industry || r.Industry || r.Theme || "") + (r.Theme_Cluster ? (' <span class="text-emerald-300">[' + r.Theme_Cluster + ']</span>') : '') + '</p></div>'
       + '<a href="' + tvUrl(tk) + '" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] font-extrabold shrink-0">TV↗</a></div>'
       + '<button type="button" id="scr-mini-' + tk + '" data-sym="' + tk + '" class="compact-hide view-candle-btn block w-full" title="白: 10EMA · 青: 20EMA · 綠虛線: Buy Stop · 紅虛線: Hard Stop">' + buildMiniCandleSvg(minis[tk], pv, st5) + '</button>'
@@ -6934,18 +7131,26 @@ function renderPaperTab() {
     }
   }
 
-  // V5.2 Advisory Exposure Dial
+  // V5.2 Advisory Exposure Dial + V5.8 GATE-08 Decision
   var dial = d.exposure_dial || null;
   var dialEl = document.getElementById("pt-dial-box");
   if (dialEl) {
+    var g08P = window.getGate08Decision ? window.getGate08Decision() : null;
+    var g08Line = "";
+    if (g08P) {
+      var gClr = g08P.verdictKey === "HARD_LOCK" ? "text-rose-300" : (g08P.verdictKey === "RESTRICTED" ? "text-amber-300" : (g08P.verdictKey === "PORTFOLIO_BRAKE" ? "text-yellow-300" : "text-sky-300"));
+      var ordPerm = (g08P.buyStopAllowed ? "BUY_STOP ✓" : "BUY_STOP ✕") + " · " + (g08P.reclaimAllowed ? "RECLAIM ✓" : "RECLAIM ✕");
+      g08Line = '<div class="mt-1 pt-1 border-t border-[#243B2E] text-[10px] font-bold ' + gClr + '">GATE-08: ' + g08P.kanji.replace(/\s+/g, "") + ' (' + g08P.sub + ') · ' + ordPerm + '</div>';
+    }
     if (dial) {
       var dCol = dial.dial_pct >= 75 ? "text-emerald-300" : (dial.dial_pct >= 50 ? "text-sky-300" : (dial.dial_pct >= 25 ? "text-amber-300" : "text-rose-400"));
       dialEl.innerHTML = '<div class="flex items-baseline justify-between"><span class="text-xl font-extrabold font-mono-hud ' + dCol + '">' + dial.dial_pct + '%</span><span class="text-[10px] text-slate-400">建議單筆 ' + dial.risk_per_trade_pct + '%</span></div>'
         + '<div class="text-[10px] text-slate-400">最大總倉 ' + dial.max_gross_pct + '% · Regime ' + dial.regime_score + (dial.mom_share != null ? (' · 動力股 ' + dial.mom_share + '%') : '') + '</div>'
         + (dial.confirm_status && dial.confirm_status !== "ALIGNED" ? ('<div class="text-[10px] ' + (dial.confirm_brake ? 'text-rose-300 font-bold' : 'text-emerald-300 font-bold') + '">Dual確認: ' + dial.confirm_status + '</div>') : '')
-        + ((dial.equity_brake || dial.confirm_brake) ? ('<div class="text-[10px] text-rose-300 font-bold">🛑 ' + dial.brake_reason + '</div>') : '<div class="text-[10px] text-slate-500">僅供建議（未強制覆寫 0.25R）</div>');
+        + ((dial.equity_brake || dial.confirm_brake || dial.leader_brake) ? ('<div class="text-[10px] text-rose-300 font-bold">🛑 ' + dial.brake_reason + '</div>') : '<div class="text-[10px] text-slate-500">僅供建議（未強制覆寫 0.25R）</div>')
+        + g08Line;
     } else {
-      dialEl.innerHTML = '<p class="text-slate-500">等待 V5.1 數據同步...</p>';
+      dialEl.innerHTML = '<p class="text-slate-500">等待 V5.1 數據同步...</p>' + g08Line;
     }
   }
 
@@ -7894,6 +8099,7 @@ function applyDateReport(dateKey) {
     + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">>200MA 佔比</p><p class="text-xl font-extrabold text-sky-300">' + (br.pct_above200 != null ? (Number(br.pct_above200).toFixed(1) + '%') : '—') + '</p></div>'
     + '<div class="p-2.5 rounded-[3px] bg-[#0b1310] border border-[#22322b]"><p class="text-[11px] text-slate-400 font-semibold">52週淨新高</p><p class="text-xl font-extrabold ' + pctClass(br.net_nhnl) + '">' + (br.net_nhnl != null ? ((br.net_nhnl >= 0 ? "+" : "") + br.net_nhnl) : '—') + '</p></div>';
   renderDualBreadthPanel();
+  if (window.renderGate08ForReport) window.renderGate08ForReport(CURRENT_REPORT, true);
 
   // Macro Strip
   var ms = CURRENT_REPORT.macro_strip || [];
@@ -9073,8 +9279,8 @@ function finalizeBoot(dataObj, isLive) {
   scanLiveBreadth(true);
   renderVerdict30sCard();
   fetch("./data/industry_zh.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.industries){Object.assign(INDUSTRY_ZH_MAP,j.industries);if(j.sectors)Object.assign(SECTOR_ZH_MAP,j.sectors);renderIndustryAndThemes();renderVerdict30sCard();}}).catch(function(){});
-  fetch("./data/paper_trade.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){PAPER_DATA=j;renderVerdict30sCard();}}).catch(function(){});
-  fetch("./data/screener.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){SCREENER_DATA=j;renderWatchlist();renderVerdict30sCard();}}).catch(function(){});
+  fetch("./data/paper_trade.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){PAPER_DATA=j;renderVerdict30sCard();if(window.g08RefreshAsyncData)window.g08RefreshAsyncData();}}).catch(function(){});
+  fetch("./data/screener.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){SCREENER_DATA=j;renderWatchlist();renderVerdict30sCard();if(window.g08RefreshAsyncData)window.g08RefreshAsyncData();}}).catch(function(){});
   fetch("./data/ticker_meta.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){TICKER_META=j;if(LAST_BARS.length)updateChartRelAndEarningsBadges(ACTIVE_SYMBOL,LAST_BARS,findScreenerCandidate(ACTIVE_SYMBOL),findPaperTrade(ACTIVE_SYMBOL));}}).catch(function(){});
   if (isUsMarketHoursNow()) setLivePolling(true);
   if (savedPrefs && savedPrefs.tab && savedPrefs.tab !== "equities") switchMainTab(savedPrefs.tab);
@@ -9105,6 +9311,1055 @@ function triggerBlastGateOpen() {
     ov.classList.add("gate-done");
   }, 2350);
 }
+
+// ========================================================================================
+// V5.8 GATE-08 Tri-Core Deliberation Console (Connected Dijkstra Flood + Conduit + BGM)
+// ========================================================================================
+(function() {
+  var LS_G3 = "wr_gate3_private_v58";
+  var LS_G3_PREV = "wr_gate3_prev_v58";
+  var LS_DUR = "wr_gate08_dur_v58";
+  var LS_MODE = "wr_gate08_mode_v58";
+  var IDB_NAME = "wr_gate08_audio_db";
+  var IDB_STORE = "tracks";
+  var IDB_KEY = "custom_bgm";
+
+  var SCAN_ORDER = ["g2", "g1", "g3"];
+  var DURATIONS = [12000, 30000, 4000, 0];
+  var DUR_LABELS = ["⏱ 12秒", "⏱ 30秒", "⏱ 4秒", "⚡ 0秒直出"];
+  var GRID_COLS = 26;
+  var GRID_ROWS = 16;
+
+  var Pipe12 = { x1: 388, y1: 174, x2: 352, y2: 115 };
+  var Pipe23 = { x1: 248, y1: 115, x2: 212, y2: 174 };
+
+  var durIdx = 0;
+  var ruleMode = "v24";
+  try {
+    var savedD = Number(localStorage.getItem(LS_DUR));
+    var foundIdx = DURATIONS.indexOf(savedD);
+    if (foundIdx >= 0) durIdx = foundIdx;
+    var savedM = localStorage.getItem(LS_MODE);
+    if (savedM === "strict" || savedM === "v24") ruleMode = savedM;
+  } catch (e) {}
+
+  var g3State = { open: 0, underwater: 0 };
+  var g3PrevClosed = false;
+  try {
+    var rawG3 = JSON.parse(localStorage.getItem(LS_G3) || "null");
+    if (rawG3 && typeof rawG3.open === "number") {
+      g3State = { open: Math.max(0, rawG3.open), underwater: Math.max(0, Math.min(rawG3.open, rawG3.underwater || 0)) };
+    }
+    var rawPrev = JSON.parse(localStorage.getItem(LS_G3_PREV) || "null");
+    if (rawPrev && typeof rawPrev.closed === "boolean") g3PrevClosed = rawPrev.closed;
+  } catch (e) {}
+
+  var g08Data = null;
+  var animRaf = null;
+  var animStart = 0;
+  var isAnimating = false;
+  var fadeTimer = null;
+  var bgmOn = false;
+  var customAudioUrl = null;
+  var customAudioName = "";
+  var audioCtx = null;
+  var synthTimer = null;
+  var lastPulseTs = 0;
+  var phaseCueMask = {};
+  var CORE_WAVES = null;
+
+  function g08Rng(seed) {
+    var a = seed >>> 0;
+    return function() {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function distPtSeg(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len2 = dx * dx + dy * dy;
+    if (len2 === 0) return Math.hypot(px - x1, py - y1);
+    var t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function g08BuildConnectedWave(seed, startC, startR) {
+    var rnd = g08Rng(seed);
+    var N = GRID_COLS * GRID_ROWS;
+    var costs = new Float64Array(N);
+    var v1EndC = startC > 13 ? 2 : GRID_COLS - 3;
+    var v1EndR = startR > 8 ? 2 : GRID_ROWS - 3;
+    var v2EndC = Math.round(GRID_COLS * (0.2 + rnd() * 0.4));
+    var v2EndR = startR > 8 ? GRID_ROWS - 2 : 2;
+    for (var r = 0; r < GRID_ROWS; r++) {
+      for (var c = 0; c < GRID_COLS; c++) {
+        var idx = r * GRID_COLS + c;
+        var baseCost = 0.22 + 0.78 * rnd();
+        if (distPtSeg(c, r, startC, startR, v1EndC, v1EndR) < 1.35 || distPtSeg(c, r, startC, startR, v2EndC, v2EndR) < 1.25) {
+          baseCost *= 0.55;
+        }
+        costs[idx] = baseCost;
+      }
+    }
+    var dist = new Float64Array(N);
+    var visited = new Uint8Array(N);
+    for (var i = 0; i < N; i++) dist[i] = 1e9;
+    dist[startR * GRID_COLS + startC] = 0;
+    var nbrs = [[-1,0,1.0],[1,0,1.0],[0,-1,1.0],[0,1,1.0],[-1,-1,1.42],[1,-1,1.42],[-1,1,1.42],[1,1,1.42]];
+    for (var step = 0; step < N; step++) {
+      var u = -1, best = 1e9;
+      for (var j = 0; j < N; j++) {
+        if (!visited[j] && dist[j] < best) { best = dist[j]; u = j; }
+      }
+      if (u === -1 || best >= 1e9) break;
+      visited[u] = 1;
+      var uc = u % GRID_COLS, ur = Math.floor(u / GRID_COLS);
+      for (var k = 0; k < nbrs.length; k++) {
+        var nc = uc + nbrs[k][0], nr = ur + nbrs[k][1];
+        if (nc < 0 || nc >= GRID_COLS || nr < 0 || nr >= GRID_ROWS) continue;
+        var v = nr * GRID_COLS + nc;
+        var alt = dist[u] + nbrs[k][2] * costs[v];
+        if (alt < dist[v]) dist[v] = alt;
+      }
+    }
+    var maxD = 0.001;
+    for (var m = 0; m < N; m++) if (dist[m] > maxD && dist[m] < 1e8) maxD = dist[m];
+    var cells = [];
+    for (var rr = 0; rr < GRID_ROWS; rr++) {
+      for (var cc = 0; cc < GRID_COLS; cc++) {
+        var ci = rr * GRID_COLS + cc;
+        cells.push({ idx: ci, c: cc, r: rr, wave: dist[ci] / maxD });
+      }
+    }
+    return cells;
+  }
+
+  function ensureWaves() {
+    if (!CORE_WAVES) {
+      CORE_WAVES = {
+        g2: g08BuildConnectedWave(1072, 23, 13),
+        g1: g08BuildConnectedWave(2089, 23, 13),
+        g3: g08BuildConnectedWave(3197, 23, 2)
+      };
+    }
+  }
+
+  // IndexedDB helpers for browser-local MP3 storage
+  function g08OpenIdb(cb) {
+    try {
+      if (!window.indexedDB) return cb(null);
+      var req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function(ev) {
+        var db = ev.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = function(ev) { cb(ev.target.result); };
+      req.onerror = function() { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function g08SaveAudioToDb(name, blob) {
+    g08OpenIdb(function(db) {
+      if (!db) return;
+      try {
+        var tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put({ name: name, blob: blob }, IDB_KEY);
+      } catch (e) {}
+    });
+  }
+  function g08LoadAudioFromDb(cb) {
+    g08OpenIdb(function(db) {
+      if (!db) return cb(null);
+      try {
+        var tx = db.transaction(IDB_STORE, "readonly");
+        var req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = function() { cb(req.result || null); };
+        req.onerror = function() { cb(null); };
+      } catch (e) { cb(null); }
+    });
+  }
+  function g08DeleteAudioFromDb() {
+    g08OpenIdb(function(db) {
+      if (!db) return;
+      try {
+        var tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete(IDB_KEY);
+      } catch (e) {}
+    });
+  }
+
+  function extractGate08Data(report) {
+    var src = (report && report.trading_system_gates) || null;
+    if ((!src || !src.gate1_breadth) && SCREENER_DATA && SCREENER_DATA.trading_system_gates && SCREENER_DATA.trading_system_gates.gate1_breadth) {
+      if (!report || !SCREENER_DATA.last_us_bar_date || SCREENER_DATA.last_us_bar_date === report.trade_date) {
+        src = SCREENER_DATA.trading_system_gates;
+      }
+    }
+    if ((!src || !src.gate1_breadth) && SUMMARY && SUMMARY.trading_system_gates && SUMMARY.trading_system_gates.gate1_breadth) {
+      if (!report || SUMMARY.trading_system_gates.as_of_date === report.trade_date) {
+        src = SUMMARY.trading_system_gates;
+      }
+    }
+
+    var map = (SUMMARY && SUMMARY.reports_by_date) || {};
+    var tradeDate = (report && report.trade_date) || (src && src.as_of_date) || "--";
+    var sortedKeys = Object.keys(map).sort();
+    var prevRep = null;
+    for (var i = sortedKeys.length - 1; i >= 0; i--) {
+      if (sortedKeys[i] < tradeDate) { prevRep = map[sortedKeys[i]]; break; }
+    }
+
+    var g1 = null, g2 = null, g4 = null, liqN = 2600, r5 = 1.0, refG3 = { open_positions: 0, underwater_positions: 0, closed: false }, sourceLbl = "REAL_DATA";
+    if (src && src.gate1_breadth) {
+      g1 = src.gate1_breadth;
+      g2 = src.gate2_momentum_crash || {};
+      g4 = src.gate4_cap_divergence || {};
+      liqN = Number(src.liquid_universe_count || 2600);
+      refG3 = src.gate3_paper_lab_ref || refG3;
+      sourceLbl = src.source === "fallback_estimated" ? "ESTIMATED" : "V2.5_ENGINE";
+    } else {
+      sourceLbl = "ESTIMATED";
+      var br = (report && report.breadth) || {};
+      var bdB = (br.dual && br.dual.B) || {};
+      liqN = Number(bdB.n || 2600);
+      var netNhnl = Number(bdB.nhnl != null ? bdB.nhnl : (br.net_nhnl || 0));
+      var nhV = bdB.nh != null ? Number(bdB.nh) : Math.max(0, netNhnl);
+      var nlV = bdB.nl != null ? Number(bdB.nl) : Math.max(0, -netNhnl);
+      var netPct = Number(((nhV - nlV) / Math.max(1, liqN) * 100).toFixed(2));
+      g1 = { nh_52w: nhV, nl_52w: nlV, net_pct: netPct, closed: netPct < -2.0, extreme_closed: netPct < -4.0, closed_since: netPct < -2.0 ? tradeDate : null, history_60d: [] };
+      var dualHist = (SUMMARY && SUMMARY.breadth_history) || [];
+      if (dualHist.length) {
+        g1.history_60d = dualHist.map(function(h) {
+          var nn = h.b_nhnl != null ? Number(h.b_nhnl) : Number(h.nhnl || 0);
+          return [h.full_date || h.date, Number((nn / Math.max(1, liqN) * 100).toFixed(2))];
+        });
+      }
+      g2 = { top10_median_ret21: null, all_median_ret21: null, top10_vs_all_median_pct: null, percentile_3y: null, history_days: 0, threshold_pctile: 5, p5_threshold_spread_pct: null, closed: false };
+      g4 = { mean_reversion_closed: false, spy_close: null, spy_sma200: null, iwm_close: null, iwm_sma200: null };
+    }
+
+    r5 = Number((report && report.breadth && report.breadth.ratio5d) || (SUMMARY && SUMMARY.breadth_dual && SUMMARY.breadth_dual.A && SUMMARY.breadth_dual.A.r5) || 1.0);
+    if (PAPER_DATA && Array.isArray(PAPER_DATA.trades)) {
+      var op = PAPER_DATA.trades.filter(function(t) { return t.status === "OPEN"; });
+      var uw = op.filter(function(t) { return Number(t.last_close || 0) > 0 && Number(t.fill_price || 0) > 0 && Number(t.last_close) < Number(t.fill_price); });
+      refG3 = { open_positions: op.length, underwater_positions: uw.length, closed: op.length >= 4 && (uw.length / op.length) >= 0.5 };
+    }
+
+    // Resolve prev_day for D-1 -> D0 continuity
+    var pDay = (src && src.prev_day) || null;
+    if (!pDay && prevRep) {
+      var pGates = prevRep.trading_system_gates;
+      if (pGates && pGates.gate1_breadth) {
+        pDay = {
+          as_of_date: prevRep.trade_date,
+          g1_closed: !!pGates.gate1_breadth.closed,
+          g1_net_pct: pGates.gate1_breadth.net_pct,
+          g2_closed: !!(pGates.gate2_momentum_crash && pGates.gate2_momentum_crash.closed),
+          g2_pctile: pGates.gate2_momentum_crash ? pGates.gate2_momentum_crash.percentile_3y : null
+        };
+      } else {
+        var pBr = prevRep.breadth || {};
+        var pBdB = (pBr.dual && pBr.dual.B) || {};
+        var pN = Number(pBdB.n || 2600);
+        var pNhnl = pBdB.nhnl != null ? pBdB.nhnl : pBr.net_nhnl;
+        var pNet = pNhnl != null ? Number((Number(pNhnl) / Math.max(1, pN) * 100).toFixed(2)) : null;
+        pDay = { as_of_date: prevRep.trade_date, g1_closed: pNet !== null && pNet < -2.0, g1_net_pct: pNet, g2_closed: false, g2_pctile: null };
+      }
+    }
+
+    return {
+      tradeDate: tradeDate,
+      code: tradeDate.replace(/-/g, "").slice(-4) || "508",
+      liqN: liqN,
+      sourceLbl: sourceLbl,
+      r5: r5,
+      g1: g1,
+      g2: g2,
+      g4: g4,
+      refG3: refG3,
+      prev: {
+        date: pDay ? pDay.as_of_date : "",
+        g1: !!(pDay && pDay.g1_closed),
+        g1Net: pDay ? pDay.g1_net_pct : null,
+        g2: !!(pDay && pDay.g2_closed),
+        g3: !!g3PrevClosed
+      }
+    };
+  }
+
+  function g08ComputeDecision() {
+    var d = g08Data || extractGate08Data(CURRENT_REPORT);
+    var g1 = d.g1 || {}, g2 = d.g2 || {}, g4 = d.g4 || {};
+    var g1Net = Number(g1.net_pct != null ? g1.net_pct : 0);
+    var g1Closed = Boolean(g1.closed != null ? g1.closed : (g1Net < -2.0));
+    var g1Extreme = Boolean(g1.extreme_closed != null ? g1.extreme_closed : (g1Net < -4.0));
+    var g2Closed = Boolean(g2.closed);
+    var g3Closed = g3State.open >= 4 && (g3State.underwater / g3State.open) >= 0.5;
+    var g4Closed = Boolean(g4.mean_reversion_closed);
+    var closedCnt = (g1Closed ? 1 : 0) + (g2Closed ? 1 : 0) + (g3Closed ? 1 : 0);
+
+    var verdictKey = "OPEN";
+    var kanji = "承 認";
+    var sub = "0.50–0.75% 進攻";
+    var color = "#29A8DF";
+    var subCls = "text-sky-200";
+    var pulse = false;
+    var ruleText = "三核全過：五軌按體制正常部署 BUY_STOP / RECLAIM_ZONE";
+
+    if (closedCnt >= 2 || g2Closed || (g1Closed && (ruleMode === "strict" || g1Extreme))) {
+      verdictKey = "HARD_LOCK";
+      kanji = "拒 絶";
+      sub = closedCnt >= 3 ? "三核全封 · 0單" : (closedCnt >= 2 ? "雙核封殺 · 0單" : (g2Closed ? "動量崩潰 · 0單" : (g1Extreme ? "極端破底 · 0單" : "嚴格落閘 · 0單")));
+      color = "#EF4444";
+      subCls = "text-rose-200";
+      pulse = true;
+      ruleText = closedCnt >= 2
+        ? "雙重/多重封殺 (HARD LOCK)：100% 停手並取消所有未觸發掛單！"
+        : (g2Closed ? "Momentum Crash 警報：機構集中拋售領頭股，五軌全停！" : "Gate 1 極端破底 / 嚴格模式落閘 (< -4% 或嚴格)：0 新單保本");
+    } else if (g1Closed && ruleMode === "v24") {
+      verdictKey = "RESTRICTED";
+      kanji = "制 限";
+      sub = "禁追突破 · 回踩≤0.25%";
+      color = "#F59E0B";
+      subCls = "text-amber-200";
+      ruleText = d.r5 >= 1.5
+        ? "Gate 1 (-2%~-4%) 且 5D Ratio=" + d.r5.toFixed(2) + "≥1.5：停追 BUY_STOP；僅 Tier S RECLAIM ≤0.25%"
+        : "Gate 1 (-2%~-4%)：全停 BUY_STOP；5D Ratio=" + d.r5.toFixed(2) + "<1.5 建議觀望";
+    } else if (g3Closed) {
+      verdictKey = "PORTFOLIO_BRAKE";
+      kanji = "警 戒";
+      sub = "倉位煞車 · 清舊倉";
+      color = "#EAB308";
+      subCls = "text-yellow-200";
+      ruleText = "僅 Gate 3 關閉：大市未壞但私密倉 " + g3State.underwater + "/" + g3State.open + " 潛水，先汰弱留強！";
+    }
+
+    var buyStopAllowed = verdictKey === "OPEN";
+    var reclaimAllowed = (verdictKey === "OPEN") || (verdictKey === "RESTRICTED" && d.r5 >= 1.5);
+    return {
+      d: d, mode: ruleMode,
+      g1Closed: g1Closed, g1Extreme: g1Extreme, g2Closed: g2Closed, g3Closed: g3Closed, g4Closed: g4Closed,
+      g3Open: g3State.open, g3Underwater: g3State.underwater,
+      verdictKey: verdictKey, kanji: kanji, sub: sub, color: color, subCls: subCls, pulse: pulse, ruleText: ruleText,
+      buyStopAllowed: buyStopAllowed, reclaimAllowed: reclaimAllowed
+    };
+  }
+
+  window.getGate08Decision = g08ComputeDecision;
+
+  function coreValText(id, res) {
+    var d = res.d;
+    if (id === "g1") {
+      var np = Number(d.g1.net_pct != null ? d.g1.net_pct : 0);
+      return (np >= 0 ? "+" : "") + np.toFixed(2) + "%";
+    }
+    if (id === "g2") {
+      if (d.g2.percentile_3y == null) return "待回補 (3Y)";
+      var sp = Number(d.g2.top10_vs_all_median_pct || 0);
+      return "P" + Math.round(d.g2.percentile_3y) + " (" + (sp >= 0 ? "+" : "") + sp.toFixed(2) + "%)";
+    }
+    return "私密 " + g3State.underwater + "/" + g3State.open + " 潛水";
+  }
+
+  function coreClosed(id, res) {
+    if (id === "g1") return res.g1Closed;
+    if (id === "g2") return res.g2Closed;
+    return res.g3Closed;
+  }
+
+  function syncCanvasSize(canvas) {
+    var w = canvas.clientWidth || 220;
+    var h = canvas.clientHeight || 126;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    return { w: canvas.width, h: canvas.height };
+  }
+
+  function drawWaveCore(id, redLevel, edgeKind, tick) {
+    ensureWaves();
+    var canvas = document.getElementById("g08-cvs-" + id);
+    if (!canvas) return;
+    var sz = syncCanvasSize(canvas);
+    var ctx = canvas.getContext("2d");
+    var w = sz.w, h = sz.h;
+    ctx.fillStyle = "#29A8DF";
+    ctx.fillRect(0, 0, w, h);
+    if (redLevel <= 0.002) return;
+    if (redLevel >= 0.995 && edgeKind === "settled") {
+      ctx.fillStyle = "#E61D18";
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    var cells = CORE_WAVES[id];
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var x0 = Math.floor(cell.c * w / GRID_COLS);
+      var x1 = Math.ceil((cell.c + 1) * w / GRID_COLS);
+      var y0 = Math.floor(cell.r * h / GRID_ROWS);
+      var y1 = Math.ceil((cell.r + 1) * h / GRID_ROWS);
+      var cw = x1 - x0, ch = y1 - y0;
+      if (cell.wave <= redLevel) {
+        if (cell.wave > redLevel - 0.11) {
+          if (edgeKind === "firewall") ctx.fillStyle = ((cell.idx + tick) % 2 === 0) ? "#E0F2FE" : "#38BDF8";
+          else if (edgeKind === "retreat") ctx.fillStyle = ((cell.idx + tick) % 2 === 0) ? "#7DD3FC" : "#38BDF8";
+          else if (edgeKind === "invade") ctx.fillStyle = ((cell.idx * 17 + tick) % 3 === 0) ? "#070B1A" : "#FF1E1A";
+          else ctx.fillStyle = "#E61D18";
+        } else {
+          ctx.fillStyle = (edgeKind !== "settled" && ((cell.idx * 37 + tick) % 31 === 0)) ? "#070B1A" : (edgeKind === "settled" ? "#E61D18" : "#EE1C16");
+        }
+        ctx.fillRect(x0, y0, cw, ch);
+      } else if (edgeKind === "invade" && cell.wave <= redLevel + 0.045 && ((cell.idx * 13 + tick) % 5 === 0)) {
+        ctx.fillStyle = ((cell.idx + tick) % 2 === 0) ? "#070B1A" : "#FF1E1A";
+        ctx.fillRect(x0, y0, cw, ch);
+      }
+    }
+  }
+
+  function styleCore(id, state, valText) {
+    var fill = document.getElementById("g08-core-" + id + "-fill");
+    var title = document.getElementById("g08-core-" + id + "-title");
+    var val = document.getElementById("g08-core-" + id + "-val");
+    if (!fill || !title || !val) return;
+    var outer = fill.parentElement;
+    if (state === "red") {
+      outer.style.backgroundColor = "#EF4444";
+      fill.style.backgroundColor = "#E61D18";
+      title.className = "text-xs sm:text-sm font-black tracking-wider text-white g08-text-red leading-tight";
+      val.className = "text-xs font-extrabold text-white g08-text-red mt-1";
+    } else if (state === "invading") {
+      outer.style.backgroundColor = "#F97316";
+      fill.style.backgroundColor = "#29A8DF";
+      title.className = "text-xs sm:text-sm font-black tracking-wider text-white g08-text-red leading-tight";
+      val.className = "text-xs font-extrabold text-white g08-text-red mt-1";
+    } else if (state === "firewall") {
+      outer.style.backgroundColor = "#38BDF8";
+      fill.style.backgroundColor = "#29A8DF";
+      title.className = "text-xs sm:text-sm font-black tracking-wider text-white g08-text-red leading-tight";
+      val.className = "text-xs font-extrabold text-sky-100 g08-text-red mt-1";
+    } else {
+      outer.style.backgroundColor = "#EA8C1E";
+      fill.style.backgroundColor = "#29A8DF";
+      title.className = "text-xs sm:text-sm font-black tracking-wider text-[#050706] leading-tight";
+      val.className = "text-xs font-extrabold text-[#050706] mt-1";
+    }
+    val.textContent = valText;
+  }
+
+  function setPipeBeam(trailId, headId, geom, u, color) {
+    var trail = document.getElementById(trailId);
+    var head = document.getElementById(headId);
+    if (!trail || !head) return;
+    if (u <= 0) { trail.setAttribute("opacity", "0"); head.setAttribute("opacity", "0"); return; }
+    var hx = geom.x1 + (geom.x2 - geom.x1) * u;
+    var hy = geom.y1 + (geom.y2 - geom.y1) * u;
+    var ts = Math.max(0, u - 0.25);
+    var bx = geom.x1 + (geom.x2 - geom.x1) * ts;
+    var by = geom.y1 + (geom.y2 - geom.y1) * ts;
+    trail.setAttribute("x1", geom.x1); trail.setAttribute("y1", geom.y1);
+    trail.setAttribute("x2", hx.toFixed(1)); trail.setAttribute("y2", hy.toFixed(1));
+    trail.setAttribute("stroke", color); trail.setAttribute("opacity", "0.95");
+    head.setAttribute("x1", bx.toFixed(1)); head.setAttribute("y1", by.toFixed(1));
+    head.setAttribute("x2", hx.toFixed(1)); head.setAttribute("y2", hy.toFixed(1));
+    head.setAttribute("stroke", color === "#38BDF8" ? "#E0F2FE" : "#FFFBEB");
+    head.setAttribute("opacity", u < 0.99 ? "1" : "0");
+  }
+
+  function updateSettledPipes(g2C, g1C, g3C) {
+    setPipeBeam("g08-pipe-12-trail", "g08-pipe-12-head", Pipe12, (g2C && g1C) ? 1 : 0, "#FF1E1A");
+    setPipeBeam("g08-pipe-23-trail", "g08-pipe-23-head", Pipe23, (g1C && g3C) ? 1 : 0, "#FF1E1A");
+    var p13 = document.getElementById("g08-pipe-13-trail");
+    if (p13) p13.setAttribute("opacity", (g2C && g3C) ? "0.9" : "0");
+  }
+
+  function updateHeaderPill(res) {
+    var pill = document.getElementById("hdr-gate-pill");
+    if (!pill) return;
+    var kShort = res.kanji.replace(/\s+/g, "");
+    pill.textContent = "GATE: " + kShort;
+    if (res.verdictKey === "HARD_LOCK") {
+      pill.className = "px-2 py-1 rounded-[2px] text-xs font-extrabold font-mono-hud bg-[#2a0a0e] border border-[#EF4444] text-[#FCA5A5] whitespace-nowrap animate-pulse";
+    } else if (res.verdictKey === "RESTRICTED") {
+      pill.className = "px-2 py-1 rounded-[2px] text-xs font-extrabold font-mono-hud bg-[#2b1a04] border border-[#F59E0B] text-[#FCD34D] whitespace-nowrap";
+    } else if (res.verdictKey === "PORTFOLIO_BRAKE") {
+      pill.className = "px-2 py-1 rounded-[2px] text-xs font-extrabold font-mono-hud bg-[#262105] border border-[#EAB308] text-[#FDE047] whitespace-nowrap";
+    } else {
+      pill.className = "px-2 py-1 rounded-[2px] text-xs font-extrabold font-mono-hud bg-[#08202c] border border-[#29A8DF] text-[#7DD3FC] whitespace-nowrap";
+    }
+    pill.title = res.ruleText;
+  }
+
+  function updateTelemetry(res) {
+    var d = res.d;
+    var elCode = document.getElementById("g08-tel-code");
+    var elPool = document.getElementById("g08-tel-pool");
+    var elG4 = document.getElementById("g08-tel-g4");
+    var elTrans = document.getElementById("g08-tel-trans");
+    var elBadge = document.getElementById("g08-date-badge");
+    if (elCode) elCode.textContent = d.code;
+    if (elPool) elPool.textContent = Number(d.liqN || 2600).toLocaleString();
+    if (elG4) {
+      elG4.textContent = res.g4Closed ? "AUX_G4:分歧!" : "AUX_G4:正常";
+      elG4.className = res.g4Closed ? "text-amber-300 font-bold" : "text-[#EA8C1E]";
+    }
+    if (elTrans) {
+      var prevAny = d.prev.g2 || d.prev.g1 || d.prev.g3;
+      var currAny = res.g2Closed || res.g1Closed || res.g3Closed;
+      var pTxt = prevAny ? "紅閘" : "藍開";
+      var cTxt = currAny ? "紅鎖" : "全開";
+      elTrans.textContent = (d.prev.date ? d.prev.date.slice(5) : "D-1") + "(" + pTxt + ")→" + (d.tradeDate ? d.tradeDate.slice(5) : "D0") + "(" + cTxt + ")";
+    }
+    if (elBadge) elBadge.textContent = d.tradeDate + " · " + d.sourceLbl;
+  }
+
+  function updateTrackBadge() {
+    var tr = document.getElementById("g08-tel-track");
+    var clrBtn = document.getElementById("g08-btn-clear-audio");
+    if (clrBtn) clrBtn.classList.toggle("hidden", !customAudioUrl);
+    if (!tr) return;
+    if (!bgmOn) {
+      tr.textContent = customAudioUrl ? "MUTED:" + customAudioName : "AUDIO: MUTED";
+      tr.style.backgroundColor = "#27272A";
+      tr.style.color = "#A1A1AA";
+    } else if (customAudioUrl) {
+      tr.textContent = "♪ " + customAudioName;
+      tr.style.backgroundColor = "#EA8C1E";
+      tr.style.color = "#050706";
+    } else {
+      tr.textContent = "SYNTH: GATE-08";
+      tr.style.backgroundColor = "#EA8C1E";
+      tr.style.color = "#050706";
+    }
+  }
+
+  function fmtMMSS(ms) {
+    var sec = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function ensureAudioCtx() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(function(){});
+    return audioCtx;
+  }
+
+  function playSynthTone(freq, durSec, type, vol) {
+    if (!bgmOn || customAudioUrl) return;
+    var ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || "square";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol || 0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + durSec + 0.02);
+    } catch (e) {}
+  }
+
+  function stopAudioSmooth() {
+    if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    var audioEl = document.getElementById("g08-custom-bgm");
+    if (customAudioUrl && audioEl && !audioEl.paused) {
+      var sv = audioEl.volume || 0.85;
+      fadeTimer = setInterval(function() {
+        sv = Math.max(0, sv - 0.15);
+        audioEl.volume = sv;
+        if (sv <= 0.01) {
+          clearInterval(fadeTimer); fadeTimer = null;
+          audioEl.pause(); audioEl.volume = 0.85;
+        }
+      }, 40);
+    }
+  }
+
+  function startAudioForAnim() {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+    if (!bgmOn) return;
+    var audioEl = document.getElementById("g08-custom-bgm");
+    if (customAudioUrl && audioEl) {
+      try {
+        audioEl.volume = 0.85; audioEl.currentTime = 0;
+        audioEl.play().catch(function(){});
+      } catch (e) {}
+    } else {
+      ensureAudioCtx();
+      playSynthTone(440, 0.08, "triangle", 0.045);
+      synthTimer = setInterval(function() {
+        if (!isAnimating || !bgmOn || customAudioUrl) {
+          clearInterval(synthTimer); synthTimer = null; return;
+        }
+        playSynthTone(105, 0.06, "triangle", 0.03);
+      }, 460);
+    }
+  }
+
+  function renderSettled() {
+    isAnimating = false;
+    if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+    var res = g08ComputeDecision();
+    updateTelemetry(res);
+    updateHeaderPill(res);
+
+    SCAN_ORDER.forEach(function(id) {
+      var closed = coreClosed(id, res);
+      drawWaveCore(id, closed ? 1 : 0, "settled", 0);
+      styleCore(id, closed ? "red" : "blue", coreValText(id, res));
+    });
+    updateSettledPipes(res.g2Closed, res.g1Closed, res.g3Closed);
+
+    var lp = document.getElementById("g08-live-progress");
+    var sk = document.getElementById("g08-btn-skip");
+    var outer = document.getElementById("g08-verdict-outer");
+    var inner = document.getElementById("g08-verdict-inner");
+    var kanji = document.getElementById("g08-verdict-kanji");
+    var sub = document.getElementById("g08-verdict-sub");
+    var bar = document.getElementById("g08-verdict-bar");
+    if (lp) lp.classList.add("hidden");
+    if (sk) sk.classList.add("hidden");
+    if (outer && inner && kanji && sub) {
+      outer.classList.remove("hidden");
+      outer.style.borderColor = res.color;
+      inner.style.borderColor = res.color;
+      outer.classList.toggle("g08-stamp-halt", !!res.pulse);
+      kanji.textContent = res.kanji;
+      kanji.style.color = res.color;
+      sub.textContent = res.sub;
+      sub.className = "text-xs font-bold mt-1 leading-tight " + res.subCls;
+    }
+    if (bar) bar.textContent = res.ruleText;
+  }
+
+  function updateProgressUI(statusText, statusColor, blink, progRatio, totalRatio, remMs) {
+    var statusEl = document.getElementById("g08-prog-status");
+    if (statusEl) {
+      statusEl.textContent = statusText + " :STATUS";
+      statusEl.style.color = statusColor;
+      statusEl.className = "font-black tracking-wide " + (blink ? "g08-emg-blink" : "");
+    }
+    var segs = document.querySelectorAll("#g08-prog-bar .g08-prog-seg");
+    var filled = Math.min(10, Math.round(progRatio * 10));
+    for (var i = 0; i < segs.length; i++) {
+      segs[i].style.backgroundColor = i < filled ? statusColor : "rgba(234,140,30,0.18)";
+    }
+    var pctEl = document.getElementById("g08-prog-pct");
+    var remEl = document.getElementById("g08-prog-rem");
+    if (pctEl) pctEl.textContent = Math.round(totalRatio * 100) + "%";
+    if (remEl) remEl.textContent = fmtMMSS(remMs);
+  }
+
+  function getPipeStyle(srcClosed, dstPrevClosed, dstCurrClosed) {
+    if (dstPrevClosed && !dstCurrClosed) return { color: "#38BDF8", label: "PURGE >>", tone: "#38BDF8" };
+    if (srcClosed || dstCurrClosed)      return { color: "#FF1E1A", label: "BREACH >>", tone: "#EF4444" };
+    return { color: "#F97316", label: "PROBE >>", tone: "#F97316" };
+  }
+
+  function paintCoreByTransition(coreId, prevClosed, currClosed, p, tick, res, now) {
+    var redLevel = 0, edgeKind = "settled", valText = "", appState = "blue";
+    var statusLabel = "SCANNING", statusColor = "#EA8C1E", blink = false;
+    if (!prevClosed && currClosed) {
+      redLevel = p; edgeKind = "invade"; appState = p > 0.48 ? "red" : "invading";
+      valText = "LOCK " + Math.round(p * 100) + "%"; statusLabel = "EMERGENCY"; statusColor = "#EF4444"; blink = true;
+      if (now - lastPulseTs > 320) { lastPulseTs = now; playSynthTone(165 + Math.round(p * 85), 0.04, "square", 0.025); }
+    } else if (prevClosed && !currClosed) {
+      redLevel = 1 - p; edgeKind = "retreat"; appState = redLevel > 0.45 ? "invading" : "blue";
+      valText = "CLEAR " + Math.round(p * 100) + "%"; statusLabel = "PURGING"; statusColor = "#38BDF8";
+      if (now - lastPulseTs > 340) { lastPulseTs = now; playSynthTone(360 + Math.round(p * 200), 0.04, "triangle", 0.025); }
+    } else if (prevClosed && currClosed) {
+      if (p < 0.40) { redLevel = 1 - 0.26 * (p / 0.40); edgeKind = "retreat"; }
+      else { redLevel = 0.74 + 0.26 * ((p - 0.40) / 0.60); edgeKind = "invade"; }
+      appState = "red"; valText = "HELD " + Math.round(redLevel * 100) + "%"; statusLabel = "EMERGENCY"; statusColor = "#EF4444"; blink = true;
+      if (now - lastPulseTs > 320) { lastPulseTs = now; playSynthTone(150 + Math.round(redLevel * 70), 0.045, "square", 0.025); }
+    } else {
+      if (p < 0.48) {
+        redLevel = 0.46 * (p / 0.48); edgeKind = "invade"; appState = "invading";
+        valText = "BREACH? " + Math.round(redLevel * 100) + "%"; statusLabel = "INTRUSION"; statusColor = "#F97316";
+        if (now - lastPulseTs > 300) { lastPulseTs = now; playSynthTone(240 + Math.round(p * 140), 0.035, "sawtooth", 0.02); }
+      } else if (p < 0.60) {
+        redLevel = 0.46; edgeKind = "firewall"; appState = "firewall";
+        valText = "FIREWALL!"; statusLabel = "BLOCKED"; statusColor = "#38BDF8";
+        if (!phaseCueMask[coreId + "_fw"]) {
+          phaseCueMask[coreId + "_fw"] = true;
+          playSynthTone(587, 0.06, "triangle", 0.04);
+          setTimeout(function() { playSynthTone(880, 0.09, "triangle", 0.04); }, 65);
+        }
+      } else {
+        var rp = (p - 0.60) / 0.40;
+        redLevel = 0.46 * (1 - rp); edgeKind = "retreat"; appState = redLevel > 0.14 ? "invading" : "blue";
+        valText = "REPEL " + Math.round(rp * 100) + "%"; statusLabel = "REPELLED"; statusColor = "#38BDF8";
+      }
+    }
+    drawWaveCore(coreId, redLevel, edgeKind, tick);
+    styleCore(coreId, appState, valText);
+    return { statusLabel: statusLabel, statusColor: statusColor, blink: blink };
+  }
+
+  function paintSettledCore(id, closed, valText) {
+    drawWaveCore(id, closed ? 1 : 0, "settled", 0);
+    styleCore(id, closed ? "red" : "blue", valText);
+  }
+
+  function runDeliberationAnim() {
+    if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+    var res = g08ComputeDecision();
+    var d = res.d;
+    updateTelemetry(res);
+    updateHeaderPill(res);
+
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var totalMs = DURATIONS[durIdx];
+    if (totalMs === 0 || reducedMotion) {
+      stopAudioSmooth();
+      renderSettled();
+      return;
+    }
+
+    var outer = document.getElementById("g08-verdict-outer");
+    var lp = document.getElementById("g08-live-progress");
+    var sk = document.getElementById("g08-btn-skip");
+    var bar = document.getElementById("g08-verdict-bar");
+    if (outer) { outer.classList.add("hidden"); outer.classList.remove("g08-stamp-halt"); }
+    if (lp) lp.classList.remove("hidden");
+    if (sk) sk.classList.remove("hidden");
+    if (bar) bar.textContent = "連貫導管傳導審議中（" + (d.prev.date || "昨日") + " → " + d.tradeDate + "）...";
+
+    isAnimating = true;
+    phaseCueMask = {};
+    lastPulseTs = 0;
+    animStart = performance.now();
+    startAudioForAnim();
+
+    function frame(now) {
+      if (!isAnimating) return;
+      var curRes = g08ComputeDecision();
+      var cd = curRes.d;
+      var elapsed = now - animStart;
+      if (elapsed >= totalMs) {
+        stopAudioSmooth();
+        playSynthTone(curRes.kanji === "拒 絶" ? 196 : 587, 0.26, "triangle", 0.045);
+        renderSettled();
+        return;
+      }
+      var u = elapsed / totalMs;
+      var tick = Math.floor(elapsed / 85);
+      var remMs = totalMs - elapsed;
+      var c2Curr = curRes.g2Closed, c1Curr = curRes.g1Closed, c3Curr = curRes.g3Closed;
+      var c2Prev = cd.prev.g2, c1Prev = cd.prev.g1, c3Prev = cd.prev.g3;
+      var p13 = document.getElementById("g08-pipe-13-trail");
+
+      if (u < 0.28) {
+        var p0 = u / 0.28;
+        var ui0 = paintCoreByTransition("g2", c2Prev, c2Curr, p0, tick, curRes, now);
+        paintSettledCore("g1", c1Prev, c1Prev ? "昨日紅區" : "WAIT...");
+        paintSettledCore("g3", c3Prev, c3Prev ? "昨日紅區" : "WAIT...");
+        setPipeBeam("g08-pipe-12-trail", "g08-pipe-12-head", Pipe12, 0, "#EA8C1E");
+        setPipeBeam("g08-pipe-23-trail", "g08-pipe-23-head", Pipe23, 0, "#EA8C1E");
+        if (p13) p13.setAttribute("opacity", "0");
+        updateProgressUI(ui0.statusLabel, ui0.statusColor, ui0.blink, p0, u, remMs);
+      } else if (u < 0.34) {
+        var up1 = (u - 0.28) / 0.06;
+        if (!phaseCueMask.pipe12) { phaseCueMask.pipe12 = true; playSynthTone(c2Curr ? 220 : 523, 0.10, "square", 0.035); }
+        paintSettledCore("g2", c2Curr, coreValText("g2", curRes));
+        paintSettledCore("g1", c1Prev, c1Prev ? "昨日紅區" : "INBOUND");
+        paintSettledCore("g3", c3Prev, c3Prev ? "昨日紅區" : "WAIT...");
+        var ps12 = getPipeStyle(c2Curr, c1Prev, c1Curr);
+        setPipeBeam("g08-pipe-12-trail", "g08-pipe-12-head", Pipe12, up1, ps12.color);
+        setPipeBeam("g08-pipe-23-trail", "g08-pipe-23-head", Pipe23, 0, "#EA8C1E");
+        if (p13) p13.setAttribute("opacity", "0");
+        updateProgressUI(ps12.label, ps12.tone, ps12.tone === "#EF4444", up1, u, remMs);
+      } else if (u < 0.62) {
+        var p2 = (u - 0.34) / 0.28;
+        paintSettledCore("g2", c2Curr, coreValText("g2", curRes));
+        var ui2 = paintCoreByTransition("g1", c1Prev, c1Curr, p2, tick, curRes, now);
+        paintSettledCore("g3", c3Prev, c3Prev ? "昨日紅區" : "WAIT...");
+        setPipeBeam("g08-pipe-12-trail", "g08-pipe-12-head", Pipe12, (c2Curr && c1Curr) ? 1 : 0, "#FF1E1A");
+        setPipeBeam("g08-pipe-23-trail", "g08-pipe-23-head", Pipe23, 0, "#EA8C1E");
+        if (p13) p13.setAttribute("opacity", "0");
+        updateProgressUI(ui2.statusLabel, ui2.statusColor, ui2.blink, p2, u, remMs);
+      } else if (u < 0.68) {
+        var up3 = (u - 0.62) / 0.06;
+        if (!phaseCueMask.pipe23) { phaseCueMask.pipe23 = true; playSynthTone(c1Curr ? 220 : 523, 0.10, "square", 0.035); }
+        paintSettledCore("g2", c2Curr, coreValText("g2", curRes));
+        paintSettledCore("g1", c1Curr, coreValText("g1", curRes));
+        paintSettledCore("g3", c3Prev, c3Prev ? "昨日紅區" : "INBOUND");
+        setPipeBeam("g08-pipe-12-trail", "g08-pipe-12-head", Pipe12, (c2Curr && c1Curr) ? 1 : 0, "#FF1E1A");
+        var ps23 = getPipeStyle(c1Curr, c3Prev, c3Curr);
+        setPipeBeam("g08-pipe-23-trail", "g08-pipe-23-head", Pipe23, up3, ps23.color);
+        if (p13) p13.setAttribute("opacity", (c2Curr && c3Curr) ? (0.4 + 0.5 * up3).toFixed(2) : "0");
+        updateProgressUI(ps23.label, ps23.tone, ps23.tone === "#EF4444", up3, u, remMs);
+      } else {
+        var p4 = Math.min(1, (u - 0.68) / 0.32);
+        paintSettledCore("g2", c2Curr, coreValText("g2", curRes));
+        paintSettledCore("g1", c1Curr, coreValText("g1", curRes));
+        var ui4 = paintCoreByTransition("g3", c3Prev, c3Curr, p4, tick, curRes, now);
+        setPipeBeam("g08-pipe-12-trail", "g08-pipe-12-head", Pipe12, (c2Curr && c1Curr) ? 1 : 0, "#FF1E1A");
+        setPipeBeam("g08-pipe-23-trail", "g08-pipe-23-head", Pipe23, (c1Curr && c3Curr) ? 1 : 0, "#FF1E1A");
+        if (p13) p13.setAttribute("opacity", (c2Curr && c3Curr) ? "0.9" : "0");
+        updateProgressUI(ui4.statusLabel, ui4.statusColor, ui4.blink, p4, u, remMs);
+      }
+      animRaf = requestAnimationFrame(frame);
+    }
+    animRaf = requestAnimationFrame(frame);
+  }
+
+  function openCoreModal(core) {
+    if (isAnimating) { stopAudioSmooth(); renderSettled(); }
+    var res = g08ComputeDecision();
+    var d = res.d;
+    var modal = document.getElementById("g08-modal");
+    var hdr = document.getElementById("g08-modal-name");
+    var stamp = document.getElementById("g08-modal-stamp");
+    var body = document.getElementById("g08-modal-body");
+    if (!modal || !hdr || !stamp || !body) return;
+
+    var isClosed = coreClosed(core, res);
+    stamp.textContent = isClosed ? "拒 絶" : "承 認";
+    stamp.style.borderColor = isClosed ? "#EF4444" : "#29A8DF";
+    stamp.style.color = isClosed ? "#EF4444" : "#29A8DF";
+
+    if (core === "g1") {
+      hdr.textContent = "BREADTH · 2 // Gate 1 市寬 52W 淨新高破底核";
+      var h60 = (d.g1.history_60d || []).slice(-24);
+      var bars = h60.map(function(pt) {
+        var v = Number(pt[1] || 0);
+        var h = Math.max(4, Math.min(28, Math.round(Math.abs(v) * 4.2)));
+        var col = v >= 0 ? "#10B981" : (v < -2.0 ? "#EF4444" : "#F59E0B");
+        return '<div class="w-2 rounded-t" style="height:' + h + 'px;background:' + col + '" title="' + pt[0] + ': ' + v + '%"></div>';
+      }).join("");
+      var g4Txt = (d.g4.spy_close && d.g4.iwm_close)
+        ? ('SPY $' + d.g4.spy_close + (d.g4.spy_sma200 ? ' (>200M:' + (d.g4.spy_close > d.g4.spy_sma200 ? '是' : '否') + ')' : '') + ' · IWM $' + d.g4.iwm_close + (d.g4.iwm_sma200 ? ' (>200M:' + (d.g4.iwm_close > d.g4.iwm_sma200 ? '是' : '否') + ')' : ''))
+        : (res.g4Closed ? "大細股背離（SPY>200MA & IWM<200MA）" : "暫無大細股背離");
+      body.innerHTML =
+        '<p><b>公式：</b>(252D 收市新高 <b>' + d.g1.nh_52w + '</b> − 新低 <b>' + d.g1.nl_52w + '</b>) ÷ 流動股 <b>' + Number(d.liqN || 0).toLocaleString() + '</b> ＝ <b class="' + (isClosed ? "text-rose-400" : "text-sky-300") + '">' + coreValText("g1", res) + '</b></p>'
+        + '<p class="text-slate-300">門檻：<b>&lt; -2.0%</b>（禁追突破）／ <b>&lt; -4.0%</b>（全軌封殺）｜ 輔助 Gate 4：' + g4Txt + '</p>'
+        + (bars ? '<div class="flex items-end justify-center gap-1 h-8 pt-1 border-b border-slate-700">' + bars + '</div>' : '<p class="text-slate-400">待 Screener Actions 回補後顯示 60D 柱狀圖。</p>');
+    } else if (core === "g2") {
+      hdr.textContent = "MOMENTUM · 1 // Gate 2 動量崩潰 (3Y 百分位)";
+      if (d.g2.percentile_3y == null) {
+        body.innerHTML = '<p class="text-amber-300">尚未執行 3 年歷史回補（data/gates_history.csv），暫未能計算 756 日動量差百分位。</p><p class="text-slate-300">觸發界線：過去 3 年（756 日）最差 <b>&le; 5%</b> 時全面停手。</p>';
+      } else {
+        var spv = Number(d.g2.top10_vs_all_median_pct || 0);
+        body.innerHTML =
+          '<p><b>Top 10% 強勢股 vs 全市場 21D 回報差：</b><b class="' + (isClosed ? "text-rose-400" : "text-sky-300") + '">' + (spv >= 0 ? "+" : "") + spv.toFixed(2) + '%</b>' + (d.g2.p5_threshold_spread_pct != null ? ('（P5警戒線: ' + d.g2.p5_threshold_spread_pct + '%）') : '') + '</p>'
+          + '<p class="text-slate-300">過去 ' + (d.g2.history_days || 756) + ' 日歷史位置：<b>第 ' + d.g2.percentile_3y + ' 百分位</b>（觸發界線：&le; <b>5%</b>）</p>'
+          + '<div class="w-full max-w-xs mx-auto bg-slate-900 border border-slate-700 h-3 rounded overflow-hidden relative">'
+          + '<div class="absolute left-0 top-0 bottom-0 w-[5%] bg-rose-600/80"></div>'
+          + '<div class="h-full bg-sky-400/70" style="width:' + Math.min(100, Math.max(0, d.g2.percentile_3y)) + '%"></div></div>'
+          + '<p class="text-amber-300 text-xs">跌入紅區（最差 5%）代表機構正拋售領頭股，五軌 100% 停手。</p>';
+      }
+    } else {
+      hdr.textContent = "PORTFOLIO · 3 // Gate 3 本機私密倉位核 (localStorage)";
+      var refO = (d.refG3 && d.refG3.open_positions) || 0;
+      var refU = (d.refG3 && d.refG3.underwater_positions) || 0;
+      body.innerHTML =
+        '<p class="text-slate-300">啟動條件：持倉 <b>&ge; 4 隻</b> 且 <b>&ge; 50% 低於買入價</b>（只存你部機，絕不上傳伺服器）。</p>'
+        + '<div class="flex flex-wrap items-center justify-center gap-4 py-1">'
+        + '<div class="flex items-center gap-2"><span>持倉數:</span>'
+        + '<button type="button" onclick="g08AdjPrivate(\'open\',-1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">−</button>'
+        + '<b class="text-white text-sm">' + g3State.open + '</b>'
+        + '<button type="button" onclick="g08AdjPrivate(\'open\',1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">+</button></div>'
+        + '<div class="flex items-center gap-2"><span>潛水數:</span>'
+        + '<button type="button" onclick="g08AdjPrivate(\'uw\',-1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">−</button>'
+        + '<b class="text-rose-300 text-sm">' + g3State.underwater + '</b>'
+        + '<button type="button" onclick="g08AdjPrivate(\'uw\',1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">+</button></div></div>'
+        + '<button type="button" onclick="g08SyncPaperCount()" class="px-2.5 py-1 rounded border border-[#243B2E] bg-[#132019] text-emerald-300 text-xs font-bold">同步 AI 模擬倉參考隻數（' + refU + '/' + refO + ' 潛水）</button>';
+    }
+    modal.classList.remove("hidden");
+  }
+
+  function saveG3AndRefresh(prevClosedSnapshot) {
+    try {
+      localStorage.setItem(LS_G3, JSON.stringify(g3State));
+      if (typeof prevClosedSnapshot === "boolean") {
+        g3PrevClosed = prevClosedSnapshot;
+        localStorage.setItem(LS_G3_PREV, JSON.stringify({ closed: g3PrevClosed }));
+      }
+    } catch (e) {}
+    renderSettled();
+    if (SCREENER_DATA && typeof renderScreenerTab === "function") renderScreenerTab();
+    if (PAPER_DATA && typeof renderPaperTab === "function") renderPaperTab();
+  }
+
+  window.g08AdjPrivate = function(field, delta) {
+    var wasClosed = g3State.open >= 4 && (g3State.underwater / g3State.open) >= 0.5;
+    if (field === "open") {
+      g3State.open = Math.max(0, g3State.open + delta);
+      if (g3State.underwater > g3State.open) g3State.underwater = g3State.open;
+    } else {
+      g3State.underwater = Math.max(0, Math.min(g3State.open, g3State.underwater + delta));
+    }
+    saveG3AndRefresh(wasClosed);
+    openCoreModal("g3");
+  };
+
+  window.g08SyncPaperCount = function() {
+    var d = g08Data || extractGate08Data(CURRENT_REPORT);
+    var ref = d.refG3 || { open_positions: 0, underwater_positions: 0 };
+    var wasClosed = g3State.open >= 4 && (g3State.underwater / g3State.open) >= 0.5;
+    g3State = { open: Number(ref.open_positions || 0), underwater: Number(ref.underwater_positions || 0) };
+    saveG3AndRefresh(wasClosed);
+    openCoreModal("g3");
+  };
+
+  window.renderGate08ForReport = function(report, allowAnim) {
+    g08Data = extractGate08Data(report);
+    if (allowAnim) runDeliberationAnim();
+    else renderSettled();
+    if (SCREENER_DATA && typeof renderScreenerTab === "function") renderScreenerTab();
+    if (PAPER_DATA && typeof renderPaperTab === "function") renderPaperTab();
+  };
+
+  window.g08RefreshAsyncData = function() {
+    if (!CURRENT_REPORT) return;
+    g08Data = extractGate08Data(CURRENT_REPORT);
+    var res = g08ComputeDecision();
+    updateTelemetry(res);
+    updateHeaderPill(res);
+    if (!isAnimating) renderSettled();
+    if (SCREENER_DATA && typeof renderScreenerTab === "function") renderScreenerTab();
+    if (PAPER_DATA && typeof renderPaperTab === "function") renderPaperTab();
+  };
+
+  function bindGate08Ui() {
+    var btnMode = document.getElementById("g08-btn-mode");
+    var btnDur = document.getElementById("g08-btn-dur");
+    var btnBgm = document.getElementById("g08-btn-bgm");
+    var inpAudio = document.getElementById("g08-audio-input");
+    var btnClrAudio = document.getElementById("g08-btn-clear-audio");
+    var btnSkip = document.getElementById("g08-btn-skip");
+    var btnReplay = document.getElementById("g08-btn-replay");
+    var btnModalClose = document.getElementById("g08-modal-close");
+    var hdrPill = document.getElementById("hdr-gate-pill");
+
+    if (btnMode) {
+      btnMode.textContent = ruleMode === "v24" ? "模式: v2.4 分軌" : "模式: Kelileo嚴格";
+      btnMode.addEventListener("click", function(e) {
+        ruleMode = ruleMode === "v24" ? "strict" : "v24";
+        try { localStorage.setItem(LS_MODE, ruleMode); } catch (err) {}
+        e.currentTarget.textContent = ruleMode === "v24" ? "模式: v2.4 分軌" : "模式: Kelileo嚴格";
+        if (!isAnimating) renderSettled();
+        if (SCREENER_DATA && typeof renderScreenerTab === "function") renderScreenerTab();
+        if (PAPER_DATA && typeof renderPaperTab === "function") renderPaperTab();
+      });
+    }
+    if (btnDur) {
+      btnDur.textContent = DUR_LABELS[durIdx];
+      btnDur.addEventListener("click", function(e) {
+        durIdx = (durIdx + 1) % DURATIONS.length;
+        try { localStorage.setItem(LS_DUR, String(DURATIONS[durIdx])); } catch (err) {}
+        e.currentTarget.textContent = DUR_LABELS[durIdx];
+        var m = document.getElementById("g08-modal");
+        if (m) m.classList.add("hidden");
+        runDeliberationAnim();
+      });
+    }
+    if (btnBgm) {
+      btnBgm.addEventListener("click", function(e) {
+        bgmOn = !bgmOn;
+        e.currentTarget.textContent = bgmOn ? "🔊 音效" : "🔇 靜音";
+        updateTrackBadge();
+        if (bgmOn) {
+          if (isAnimating) startAudioForAnim();
+          else { ensureAudioCtx(); playSynthTone(660, 0.08, "triangle", 0.04); }
+        } else {
+          stopAudioSmooth();
+        }
+      });
+    }
+    if (inpAudio) {
+      inpAudio.addEventListener("change", function(e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+        customAudioUrl = URL.createObjectURL(file);
+        customAudioName = file.name.slice(0, 14);
+        var audioEl = document.getElementById("g08-custom-bgm");
+        if (audioEl) audioEl.src = customAudioUrl;
+        g08SaveAudioToDb(file.name, file);
+        bgmOn = true;
+        if (btnBgm) btnBgm.textContent = "🔊 音效";
+        updateTrackBadge();
+        var m = document.getElementById("g08-modal");
+        if (m) m.classList.add("hidden");
+        runDeliberationAnim();
+      });
+    }
+    if (btnClrAudio) {
+      btnClrAudio.addEventListener("click", function() {
+        stopAudioSmooth();
+        if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+        customAudioUrl = null;
+        customAudioName = "";
+        var audioEl = document.getElementById("g08-custom-bgm");
+        if (audioEl) audioEl.removeAttribute("src");
+        g08DeleteAudioFromDb();
+        updateTrackBadge();
+      });
+    }
+    if (btnSkip) {
+      btnSkip.addEventListener("click", function() {
+        stopAudioSmooth();
+        renderSettled();
+      });
+    }
+    if (btnReplay) {
+      btnReplay.addEventListener("click", function() {
+        var m = document.getElementById("g08-modal");
+        if (m) m.classList.add("hidden");
+        runDeliberationAnim();
+      });
+    }
+    document.querySelectorAll(".g08-mono-core").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        openCoreModal(btn.getAttribute("data-core"));
+      });
+    });
+    if (btnModalClose) {
+      btnModalClose.addEventListener("click", function() {
+        var m = document.getElementById("g08-modal");
+        if (m) m.classList.add("hidden");
+      });
+    }
+    if (hdrPill) {
+      hdrPill.addEventListener("click", function() {
+        if (typeof switchMainTab === "function") switchMainTab("equities");
+        var mod1 = document.getElementById("mod1-body");
+        if (mod1 && mod1.classList.contains("hidden")) mod1.classList.remove("hidden");
+        var con = document.getElementById("tricore-gate-console");
+        if (con) con.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+    window.addEventListener("resize", function() {
+      if (!isAnimating && g08Data) renderSettled();
+    });
+
+    // Load previously saved custom MP3 from IndexedDB
+    g08LoadAudioFromDb(function(rec) {
+      if (rec && rec.blob) {
+        customAudioUrl = URL.createObjectURL(rec.blob);
+        customAudioName = String(rec.name || "CUSTOM").slice(0, 14);
+        var audioEl = document.getElementById("g08-custom-bgm");
+        if (audioEl) audioEl.src = customAudioUrl;
+        updateTrackBadge();
+      }
+    });
+    updateTrackBadge();
+  }
+
+  bindGate08Ui();
+})();
 
 function bootApp() {
   fetch("./data/summary.json?t=" + Date.now())

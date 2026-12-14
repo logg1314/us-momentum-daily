@@ -2926,6 +2926,137 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
     return paper_data
 
 
+def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_reports, trade_date, paper_data=None, index_bars_map=None):
+    """Extract GATE-08 telemetry from screener_data (public-safe only) with local fallback + prev_day continuity."""
+    trades_src = ((paper_data or {}).get("trades") or []) if isinstance(paper_data, dict) else []
+    open_trades = [t for t in trades_src if str(t.get("status") or "").upper() == "OPEN"]
+    g3_open = len(open_trades)
+    g3_uw = 0
+    for t in open_trades:
+        lc = safe_float(t.get("last_close"), 0.0)
+        fp = safe_float(t.get("fill_price"), 0.0)
+        if lc > 0 and fp > 0 and lc < fp:
+            g3_uw += 1
+    g3_ref = {
+        "note": "僅供 Paper Lab AI 參考；公開網站前端使用 localStorage 個人私密倉位自檢",
+        "open_positions": g3_open,
+        "underwater_positions": g3_uw,
+        "closed": bool(g3_open >= 4 and (g3_uw / max(1, g3_open)) >= 0.5),
+    }
+
+    def _prior_day_summary():
+        if not isinstance(prev_reports, dict):
+            return None
+        prior_dates = sorted([d for d in prev_reports.keys() if str(d) < str(trade_date)])
+        if not prior_dates:
+            return None
+        pd_key = prior_dates[-1]
+        pr_rep = prev_reports.get(pd_key) or {}
+        pr_g = pr_rep.get("trading_system_gates") or {}
+        if pr_g.get("gate1_breadth"):
+            g1p = pr_g.get("gate1_breadth") or {}
+            g2p = pr_g.get("gate2_momentum_crash") or {}
+            return {
+                "as_of_date": pd_key,
+                "g1_closed": bool(g1p.get("closed")),
+                "g1_net_pct": g1p.get("net_pct"),
+                "g2_closed": bool(g2p.get("closed")),
+                "g2_pctile": g2p.get("percentile_3y"),
+            }
+        pr_br = pr_rep.get("breadth") or {}
+        pr_bd_b = (pr_br.get("dual") or {}).get("B") or {}
+        pr_n = int(safe_float(pr_bd_b.get("n"), 2600) or 2600)
+        pr_nhnl = safe_float(pr_bd_b.get("nhnl"), pr_br.get("net_nhnl"))
+        pr_net = round(float(pr_nhnl) / max(1, pr_n) * 100.0, 2) if pr_nhnl is not None else None
+        return {
+            "as_of_date": pd_key,
+            "g1_closed": bool(pr_net is not None and pr_net < -2.0),
+            "g1_net_pct": pr_net,
+            "g2_closed": False,
+            "g2_pctile": None,
+        }
+
+    sc_gates = (screener_data or {}).get("trading_system_gates") if isinstance(screener_data, dict) else None
+    if isinstance(sc_gates, dict) and sc_gates.get("gate1_breadth"):
+        out = json.loads(json.dumps(sc_gates))
+        out["gate3_paper_lab_ref"] = g3_ref
+        if not out.get("prev_day"):
+            pd_est = _prior_day_summary()
+            if pd_est:
+                out["prev_day"] = pd_est
+        return out
+
+    # Local fallback estimate if screener.json hasn't emitted trading_system_gates yet
+    bd_b = (breadth_out.get("dual") or {}).get("B") or {}
+    liq_n = int(safe_float(bd_b.get("n"), 2600) or 2600)
+    if bd_b.get("nh") is not None and bd_b.get("nl") is not None:
+        nh_v = int(safe_float(bd_b.get("nh"), 0))
+        nl_v = int(safe_float(bd_b.get("nl"), 0))
+        net_pct = round((nh_v - nl_v) / max(1, liq_n) * 100.0, 2)
+    else:
+        net_nhnl = int(safe_float(bd_b.get("nhnl"), safe_float(breadth_out.get("net_nhnl"), 0)))
+        nh_v = max(0, net_nhnl)
+        nl_v = max(0, -net_nhnl)
+        net_pct = round(net_nhnl / max(1, liq_n) * 100.0, 2)
+
+    g1_closed = bool(net_pct < -2.0)
+    g1_ext = bool(net_pct < -4.0)
+
+    def _bar_close_sma200(sym):
+        bars = (index_bars_map or {}).get(sym) or []
+        if len(bars) >= 200:
+            c_arr = [safe_float(b.get("close"), 0.0) for b in bars[-200:] if b.get("close") is not None]
+            if len(c_arr) >= 200:
+                return round(float(c_arr[-1]), 2), round(sum(c_arr) / len(c_arr), 2)
+        item = next((x for x in (indices_out or []) if x.get("ticker") == sym), None)
+        return (round(safe_float(item.get("close"), 0.0), 2) if item else None), None
+
+    spy_c, spy_200 = _bar_close_sma200("SPY")
+    iwm_c, iwm_200 = _bar_close_sma200("IWM")
+    g4_div = bool(spy_c and spy_200 and iwm_c and iwm_200 and spy_c > spy_200 and iwm_c < iwm_200)
+    r5 = safe_float(breadth_out.get("ratio5d"), 1.0)
+    verdict_v24 = "HARD_LOCK" if g1_ext else ("RESTRICTED" if g1_closed else "OPEN")
+    return {
+        "as_of_date": trade_date,
+        "source": "fallback_estimated",
+        "liquid_universe_count": liq_n,
+        "gate1_breadth": {
+            "nh_52w": nh_v,
+            "nl_52w": nl_v,
+            "net_pct": net_pct,
+            "threshold_pct": -2.0,
+            "extreme_pct": -4.0,
+            "closed": g1_closed,
+            "extreme_closed": g1_ext,
+            "closed_since": trade_date if g1_closed else None,
+            "history_60d": [[trade_date, net_pct]],
+        },
+        "gate2_momentum_crash": {
+            "top10_median_ret21": None,
+            "all_median_ret21": None,
+            "top10_vs_all_median_pct": None,
+            "percentile_3y": None,
+            "history_days": 0,
+            "threshold_pctile": 5,
+            "p5_threshold_spread_pct": None,
+            "closed": False,
+        },
+        "gate3_paper_lab_ref": g3_ref,
+        "gate4_cap_divergence": {
+            "spy_close": spy_c,
+            "spy_sma200": spy_200,
+            "iwm_close": iwm_c,
+            "iwm_sma200": iwm_200,
+            "mean_reversion_closed": g4_div,
+        },
+        "prev_day": _prior_day_summary(),
+        "verdict_v24": verdict_v24,
+        "verdict_strict": "MARKET_HALT" if g1_closed else "OPEN",
+        "buy_stop_allowed": not g1_closed,
+        "reclaim_zone_allowed": (not g1_ext) and ((not g1_closed) or r5 >= 1.5),
+    }
+
+
 def build_ai_brief(trade_date, indices, breadth, sectors):
     spy = indices[0]
     top_sec = sorted(sectors, key=lambda x: x["rel20"], reverse=True)[:2]
@@ -3299,6 +3430,12 @@ def main():
     paper_data = build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existing_paper, breadth_history=breadth_history_20d)
     if paper_data:
         paper_data = build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data, macro_events, trade_date)
+    trading_system_gates_out = build_trading_system_gates(
+        screener_data, breadth_out, indices_out, prev_reports, trade_date,
+        paper_data=paper_data, index_bars_map=index_bars_map,
+    )
+    if paper_data:
+        paper_data["trading_system_gates"] = trading_system_gates_out
         with open(PAPER_FILE, "w", encoding="utf-8") as f:
             json.dump(paper_data, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -3405,6 +3542,7 @@ def main():
         "updated_at": f"自動更新於 {hkt_now}",
         "indices": indices_out,
         "breadth": breadth_out,
+        "trading_system_gates": trading_system_gates_out,
         "yields": yields_out,
         "ai_brief": ai_brief,
         "sectors": sectors_out,
@@ -3418,13 +3556,14 @@ def main():
 
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.7",
+        "version": "5.8",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
         "reports_by_date": reports_by_date,
         "breadth_history": breadth_history_20d,
         "breadth_dual": breadth_dual_out,
+        "trading_system_gates": trading_system_gates_out,
         "industry_momentum": industry_momentum_out,
         "themes_emergent": themes_emergent_out,
         "mini_candles": mini_candles,
