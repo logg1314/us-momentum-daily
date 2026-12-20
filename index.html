@@ -1132,6 +1132,23 @@
   </div>
 
   <main id="main-content" class="hidden max-w-[1480px] mx-auto px-1.5 sm:px-4 py-3 space-y-3.5">
+    <!-- V6.0 P8 時光機回放 HUD 列 -->
+    <div id="v60-timemachine-bar" class="hidden sticky top-[62px] z-[45] rounded-[4px] bg-[#081217]/95 backdrop-blur-md border-2 border-cyan-500/70 shadow-2xl p-3 space-y-2 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-extrabold font-mono-hud">⏳ 時光機回放</span>
+          <button type="button" id="v60-tm-prev" class="px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-200 font-bold">◀ 上一日</button>
+          <select id="v60-tm-select" class="hud-input rounded px-2 py-1 text-xs font-mono-hud"></select>
+          <button type="button" id="v60-tm-next" class="px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-200 font-bold">下一日 ▶</button>
+        </div>
+        <button type="button" id="v60-tm-close" class="px-2.5 py-1 rounded bg-rose-950/70 border border-rose-500/60 text-rose-200 font-extrabold">✕ 退出時光機（回最新）</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="v60-tm-slider" type="range" min="0" max="0" value="0" step="1" class="w-full h-1.5 accent-cyan-400 cursor-pointer" />
+        <span id="v60-tm-pos" class="font-mono-hud text-cyan-200 shrink-0">--/--</span>
+      </div>
+      <div id="v60-tm-detail" class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 border-t border-cyan-500/30"></div>
+    </div>
 
     <!-- ⭐ V5.5c 每日 30 秒白話結論卡（Tab 01 專屬：桌面同手機一開頁都先見到今日戰局） -->
     <section id="verdict-30s-card" class="hud-card hud-corners p-3.5 sm:p-4 space-y-2 border-[#C9A24D]/60">
@@ -12815,6 +12832,338 @@ else v60BindPart3Actions();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindB2Buttons);
   else bindB2Buttons();
+})();
+
+
+// ==================== V6.0 P7: 60s STORY MODE & P8: TIME MACHINE REPLAY ====================
+(function() {
+  // ---------- P7: 60-Second Commute Story Mode ----------
+  var storyIdx = 0, storyPaused = false, storyTimer = null, storyElapsed = 0;
+  var SLIDE_MS = 12000, TICK_MS = 120, TOTAL_SLIDES = 5;
+  var touchStartX = null;
+
+  function ensureStoryModal() {
+    if (document.getElementById("v60-story-modal")) return;
+    var el = document.createElement("div");
+    el.id = "v60-story-modal";
+    el.className = "hidden fixed inset-0 z-[98] bg-[#040806]/95 backdrop-blur-md flex flex-col justify-between p-3 sm:p-5 select-none";
+    el.innerHTML = ''
+      + '<div class="w-full max-w-lg mx-auto space-y-2.5">'
+      + '  <div class="grid grid-cols-5 gap-1.5" id="v60-st-bars">'
+      + '    <div class="h-1 rounded-full bg-slate-700 overflow-hidden"><div class="v60-story-prog-fill h-full bg-[#E5C158]" style="width:0%"></div></div>'
+      + '    <div class="h-1 rounded-full bg-slate-700 overflow-hidden"><div class="v60-story-prog-fill h-full bg-[#E5C158]" style="width:0%"></div></div>'
+      + '    <div class="h-1 rounded-full bg-slate-700 overflow-hidden"><div class="v60-story-prog-fill h-full bg-[#E5C158]" style="width:0%"></div></div>'
+      + '    <div class="h-1 rounded-full bg-slate-700 overflow-hidden"><div class="v60-story-prog-fill h-full bg-[#E5C158]" style="width:0%"></div></div>'
+      + '    <div class="h-1 rounded-full bg-slate-700 overflow-hidden"><div class="v60-story-prog-fill h-full bg-[#E5C158]" style="width:0%"></div></div>'
+      + '  </div>'
+      + '  <div class="flex items-center justify-between gap-2 text-xs font-mono-hud">'
+      + '    <span id="v60-st-hdr" class="text-[#E5C158] font-extrabold">08 TACTICAL UNIT · 60秒簡報</span>'
+      + '    <div class="flex items-center gap-1.5">'
+      + '      <button type="button" id="v60-st-audio" class="px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-amber-200 font-bold">🔊 播報</button>'
+      + '      <button type="button" id="v60-st-pause" class="px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-200 font-bold">⏸ 暫停</button>'
+      + '      <button type="button" id="v60-st-close" class="px-2 py-1 rounded bg-rose-950/70 border border-rose-500/60 text-rose-200 font-bold">✕ 關閉</button>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>'
+      + '<div id="v60-st-stage" class="flex-1 w-full max-w-lg mx-auto my-3 overflow-y-auto rounded-[6px] bg-gradient-to-b from-[#0b1611] to-[#060c09] border border-[#C9A24D]/50 p-4 sm:p-5 flex flex-col justify-center"></div>'
+      + '<div class="w-full max-w-lg mx-auto flex items-center justify-between text-xs text-slate-400">'
+      + '  <button type="button" id="v60-st-prev" class="px-3 py-1.5 rounded bg-[#132019] border border-[#243B2E] text-slate-200 font-bold">◀ 上一張</button>'
+      + '  <span id="v60-st-cnt" class="font-mono-hud">1 / 5</span>'
+      + '  <button type="button" id="v60-st-next" class="px-3 py-1.5 rounded bg-[#132019] border border-[#C9A24D]/60 text-[#E5C158] font-bold">下一張 ▶</button>'
+      + '</div>';
+    document.body.appendChild(el);
+
+    document.getElementById("v60-st-close").onclick = closeStory;
+    document.getElementById("v60-st-pause").onclick = function() {
+      storyPaused = !storyPaused;
+      this.textContent = storyPaused ? "▶ 繼續" : "⏸ 暫停";
+    };
+    document.getElementById("v60-st-audio").onclick = function() {
+      if (typeof toggleAudioBrief === "function") toggleAudioBrief();
+      else showToast("語音播放器準備中");
+    };
+    document.getElementById("v60-st-prev").onclick = function() { gotoSlide(storyIdx - 1); };
+    document.getElementById("v60-st-next").onclick = function() { gotoSlide(storyIdx + 1); };
+
+    var stage = document.getElementById("v60-st-stage");
+    stage.addEventListener("click", function(ev) {
+      if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+      var rect = stage.getBoundingClientRect();
+      var relX = (ev.clientX - rect.left) / Math.max(1, rect.width);
+      gotoSlide(relX < 0.30 ? storyIdx - 1 : storyIdx + 1);
+    });
+    stage.addEventListener("touchstart", function(ev) {
+      if (ev.touches && ev.touches[0]) touchStartX = ev.touches[0].clientX;
+    }, { passive: true });
+    stage.addEventListener("touchend", function(ev) {
+      if (touchStartX == null || !ev.changedTouches || !ev.changedTouches[0]) return;
+      var dx = ev.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 48) gotoSlide(dx < 0 ? storyIdx + 1 : storyIdx - 1);
+    }, { passive: true });
+  }
+
+  function buildStorySlide(i) {
+    var r = CURRENT_REPORT || {};
+    var br = r.breadth || {};
+    var gt = r.trading_system_gates || (SUMMARY && SUMMARY.trading_system_gates) || {};
+    var idxArr = r.indices || [];
+    var im = (SUMMARY && SUMMARY.industry_momentum) || {};
+    var ta = (SUMMARY && SUMMARY.theme_atlas && SUMMARY.theme_atlas.themes) || [];
+    var em = (SUMMARY && SUMMARY.themes_emergent) || [];
+
+    if (i === 0) {
+      var gv = String(gt.verdict_v24 || gt.verdict || "待更新");
+      var isLock = gv.indexOf("LOCK") >= 0 || gv.indexOf("RED") >= 0;
+      var isCond = !isLock && (gv.indexOf("COND") >= 0 || gv.indexOf("RESTR") >= 0);
+      var colCls = isLock ? "border-rose-500 bg-rose-950/50 text-rose-200" : (isCond ? "border-amber-400 bg-amber-950/50 text-amber-200" : "border-emerald-400 bg-emerald-950/50 text-emerald-200");
+      var actTxt = isLock ? "今日閘門偏緊：嚴守防守、唔好亂開新倉，集中檢視舊倉止損。" : (isCond ? "限制開倉：只考慮最頂級未延伸 Tier S，注碼減半。" : "綠燈開閘：可按計劃揀最強主題內企穩 21EMA 嘅龍頭。");
+      var g1 = gt.gate1_breadth || {}, g2 = gt.gate2_momentum_crash || {}, g4 = gt.gate4_cap_divergence || {};
+      return '<div class="space-y-4 text-center">'
+        + '<div class="text-xs font-mono-hud text-slate-400">STEP 1/5 · ' + v60Esc(r.trade_date || "--") + '</div>'
+        + '<h2 class="text-2xl font-black text-white tracking-wide">GATE-08 今日決議</h2>'
+        + '<div class="mx-auto inline-block px-5 py-3 rounded border-2 text-2xl font-black font-mono-hud ' + colCls + '">' + v60Esc(gv) + '</div>'
+        + '<div class="grid grid-cols-3 gap-2 text-xs font-mono-hud">'
+        + '  <div class="p-2 rounded bg-[#0a130f] border border-[#243B2E]"><div class="text-slate-400">G1 寬度</div><div class="font-bold text-white mt-0.5">' + (g1.net_pct != null ? g1.net_pct + "%" : "--") + '</div></div>'
+        + '  <div class="p-2 rounded bg-[#0a130f] border border-[#243B2E]"><div class="text-slate-400">G2 分位</div><div class="font-bold text-white mt-0.5">' + (g2.percentile_3y != null ? "P" + g2.percentile_3y : "--") + '</div></div>'
+        + '  <div class="p-2 rounded bg-[#0a130f] border border-[#243B2E]"><div class="text-slate-400">G4 大小盤</div><div class="font-bold text-white mt-0.5 truncate">' + v60Esc(g4.state || "--") + '</div></div>'
+        + '</div>'
+        + '<p class="text-sm text-amber-100 leading-relaxed font-semibold">' + actTxt + '</p></div>';
+    }
+    if (i === 1) {
+      var sc = Number(br.score || 0);
+      var barCol = sc >= 65 ? "#10b981" : (sc >= 40 ? "#E5C158" : "#f43f5e");
+      var cards = idxArr.slice(0, 3).map(function(x) {
+        return '<div class="p-2.5 rounded bg-[#0a130f] border border-[#243B2E] text-center">'
+          + '<div class="text-xs font-bold text-amber-300 font-mono-hud">' + v60Esc(x.ticker) + '</div>'
+          + '<div class="text-sm font-black text-white mt-0.5">$' + Number(x.close || 0).toFixed(1) + '</div>'
+          + '<div class="text-xs font-bold ' + pctClass(x.chg1d) + '">1D ' + fmtPct(x.chg1d) + '</div>'
+          + '<div class="text-[10px] text-slate-400">20D ' + fmtPct(x.chg20d) + '</div></div>';
+      }).join("");
+      return '<div class="space-y-4">'
+        + '<div class="text-center text-xs font-mono-hud text-slate-400">STEP 2/5 · 大市體檢</div>'
+        + '<h2 class="text-xl font-black text-white text-center">Regime 溫度：' + sc + ' / 100</h2>'
+        + '<div class="w-full h-3.5 rounded-full bg-[#060a09] border border-[#243B2E] overflow-hidden"><div class="h-full rounded-full" style="width:' + Math.max(4, Math.min(100, sc)) + '%;background:' + barCol + '"></div></div>'
+        + '<div class="grid grid-cols-3 gap-2">' + cards + '</div>'
+        + '<div class="grid grid-cols-2 gap-2 text-xs font-mono-hud">'
+        + '  <div class="p-2 rounded bg-emerald-950/35 border border-emerald-700/40 text-center text-emerald-300">升 4%+：<b>' + (br.up4 || 0) + '</b> 隻</div>'
+        + '  <div class="p-2 rounded bg-rose-950/35 border border-rose-700/40 text-center text-rose-300">跌 4%+：<b>' + (br.dn4 || 0) + '</b> 隻</div>'
+        + '</div></div>';
+    }
+    if (i === 2) {
+      var listHtml = "";
+      if (ta.length) {
+        listHtml = ta.slice(0, 4).map(function(t) {
+          return '<div class="p-2.5 rounded bg-[#0a130f] border border-[#243B2E] flex items-center justify-between gap-2">'
+            + '<div class="flex items-center gap-2 min-w-0">' + v60LifecycleClockSvg(t.lifecycle, t.clock_deg)
+            + '<div class="min-w-0"><div class="text-sm font-extrabold text-white truncate">' + v60Esc(t.name_zh) + '</div>'
+            + '<div class="text-[11px] font-mono-hud ' + pctClass(t.rel21) + '">21D vs SPY ' + (t.rel21 >= 0 ? "+" : "") + Number(t.rel21 || 0).toFixed(1) + '%</div></div></div>'
+            + '<div class="text-right shrink-0">' + v60LifecyclePill(t.lifecycle, t.lifecycle_zh) + (t.lifecycle === "CROWDED" ? '<div class="text-[10px] text-rose-300 mt-0.5">勿追高</div>' : '') + '</div></div>';
+        }).join("");
+      } else {
+        var leads = (im.industries || []).filter(function(x) { return x.quadrant === "LEADER"; }).slice(0, 4);
+        listHtml = leads.map(function(x) {
+          return '<div class="p-2.5 rounded bg-[#0a130f] border border-[#243B2E] flex items-center justify-between">'
+            + '<span class="text-sm font-extrabold text-white">' + indZhPlain(x.industry) + '</span>'
+            + '<span class="text-xs font-mono-hud text-emerald-300 font-bold">Lift ' + Number(x.lift || 0).toFixed(2) + 'x</span></div>';
+        }).join("") || em.slice(0, 4).map(function(c) {
+          return '<div class="p-2.5 rounded bg-[#0a130f] border border-[#243B2E] flex items-center justify-between">'
+            + '<span class="text-sm font-extrabold text-white">' + indZhPlain(c.name) + '</span>'
+            + '<span class="text-xs font-mono-hud text-[#E5C158]">RS ' + c.med_rs + '</span></div>';
+        }).join("");
+      }
+      return '<div class="space-y-3">'
+        + '<div class="text-center text-xs font-mono-hud text-slate-400">STEP 3/5 · 錢去咗邊？</div>'
+        + '<h2 class="text-xl font-black text-white text-center">最強主題 & 生命週期</h2>'
+        + '<div class="space-y-2">' + (listHtml || '<p class="text-xs text-slate-400 text-center">暫無主題資料</p>') + '</div></div>';
+    }
+    if (i === 3) {
+      var upList = (im.top_rising || []).slice(0, 3);
+      var dnList = (im.top_falling || []).slice(0, 3);
+      return '<div class="space-y-3">'
+        + '<div class="text-center text-xs font-mono-hud text-slate-400">STEP 4/5 · 資金輪動速覽</div>'
+        + '<h2 class="text-xl font-black text-white text-center">近期轉強 vs 轉弱</h2>'
+        + '<div class="space-y-2">'
+        + '  <div class="text-xs font-bold text-emerald-300">▲ 資金流入</div>'
+        + upList.map(function(x) { return '<div class="flex justify-between p-2 rounded bg-emerald-950/30 border border-emerald-700/40 text-xs"><span class="font-bold text-white">' + indZhPlain(x.industry) + '</span><span class="font-mono-hud text-emerald-300 font-bold">▲+' + Number(x.delta_lift || 0).toFixed(2) + '</span></div>'; }).join("")
+        + '  <div class="text-xs font-bold text-rose-300 pt-1">▼ 資金退潮</div>'
+        + dnList.map(function(x) { return '<div class="flex justify-between p-2 rounded bg-rose-950/30 border border-rose-700/40 text-xs"><span class="font-bold text-white">' + indZhPlain(x.industry) + '</span><span class="font-mono-hud text-rose-300 font-bold">▼' + Number(x.delta_lift || 0).toFixed(2) + '</span></div>'; }).join("")
+        + '</div></div>';
+    }
+    // Slide 5: Top 3 Focus Stocks
+    var scrCands = (SCREENER_DATA && (SCREENER_DATA.candidates || SCREENER_DATA.Candidates)) || [];
+    var picks = scrCands.filter(function(c) { return c.Tier === "S" || c.Tier === "A"; }).slice(0, 3);
+    if (picks.length < 3) {
+      picks = picks.concat((r.watchlist || []).slice(0, 3 - picks.length).map(function(w) { return { Ticker: w.ticker, Price: w.close, Tier: w.bucket || "WL", Pivot_Price: 0, Swing_Low_5D: 0 }; }));
+    }
+    var mSum = (SUMMARY && SUMMARY.mini_candles) || {};
+    var mScr = (SCREENER_DATA && SCREENER_DATA.mini_candles) || {};
+    return '<div class="space-y-3">'
+      + '<div class="text-center text-xs font-mono-hud text-slate-400">STEP 5/5 · 今日焦點</div>'
+      + '<h2 class="text-xl font-black text-white text-center">3 隻優先觀察股</h2>'
+      + '<div class="space-y-2">'
+      + picks.map(function(c) {
+          var tk = String(c.Ticker || "").toUpperCase();
+          var rowsM = mScr[tk] || mSum[tk] || null;
+          var svg = (typeof buildMiniCandleSvg === "function" && rowsM) ? buildMiniCandleSvg(rowsM, Number(c.Pivot_Price || 0), Number(c.Swing_Low_5D || 0), 48) : '<div class="h-[72px] rounded bg-[#060a09] border border-[#1a2822] flex items-center justify-center text-[10px] text-slate-500">按下面開主圖</div>';
+          return '<div class="p-2.5 rounded bg-[#0a130f] border border-[#243B2E] space-y-1.5">'
+            + '<div class="flex items-center justify-between text-xs"><span class="font-extrabold text-[#E5C158] font-mono-hud text-sm">' + v60Esc(tk) + ' <span class="text-slate-400 text-[10px]">' + v60Esc(c.Tier || "") + '</span></span><span class="text-white font-mono-hud font-bold">$' + Number(c.Price || 0).toFixed(2) + '</span></div>'
+            + svg
+            + '<button type="button" data-stsym="' + v60Esc(tk) + '" class="v60-st-open-k w-full py-1 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-[#E5C158] text-xs font-bold">📈 開主圖睇 ' + v60Esc(tk) + ' 詳情</button></div>';
+        }).join("")
+      + '</div></div>';
+  }
+
+  function paintBars() {
+    var bars = document.querySelectorAll("#v60-st-bars .v60-story-prog-fill");
+    bars.forEach(function(b, idx) {
+      b.style.width = idx < storyIdx ? "100%" : (idx === storyIdx ? Math.min(100, (storyElapsed / SLIDE_MS) * 100).toFixed(1) + "%" : "0%");
+    });
+    var cnt = document.getElementById("v60-st-cnt");
+    if (cnt) cnt.textContent = (storyIdx + 1) + " / " + TOTAL_SLIDES;
+  }
+
+  function gotoSlide(n) {
+    if (n < 0) n = 0;
+    if (n >= TOTAL_SLIDES) { closeStory(); return; }
+    storyIdx = n; storyElapsed = 0;
+    var stage = document.getElementById("v60-st-stage");
+    if (stage) {
+      stage.innerHTML = buildStorySlide(storyIdx);
+      stage.querySelectorAll(".v60-st-open-k").forEach(function(b) {
+        b.onclick = function() {
+          var tk = b.getAttribute("data-stsym");
+          closeStory();
+          renderCandlestick(tk);
+          openMobileChartSheet(tk);
+        };
+      });
+    }
+    paintBars();
+  }
+
+  function closeStory() {
+    if (storyTimer) { clearInterval(storyTimer); storyTimer = null; }
+    var m = document.getElementById("v60-story-modal");
+    if (m) m.classList.add("hidden");
+  }
+
+  window.v60OpenStoryMode = function() {
+    ensureStoryModal();
+    storyPaused = false;
+    document.getElementById("v60-st-pause").textContent = "⏸ 暫停";
+    document.getElementById("v60-story-modal").classList.remove("hidden");
+    gotoSlide(0);
+    if (storyTimer) clearInterval(storyTimer);
+    storyTimer = setInterval(function() {
+      if (storyPaused) return;
+      storyElapsed += TICK_MS;
+      if (storyElapsed >= SLIDE_MS) gotoSlide(storyIdx + 1);
+      else paintBars();
+    }, TICK_MS);
+  };
+
+  // ---------- P8: Time Machine Replay ----------
+  var tmDates = [];
+  function ensureSpyBars(cb) {
+    if (CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"] && CANDLE_CACHE["SPY"]["1D"].length) { cb(CANDLE_CACHE["SPY"]["1D"]); return; }
+    fetch("./data/candles/SPY.json?t=" + Date.now())
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(j) {
+        if (j && j["1D"]) { CANDLE_CACHE["SPY"] = j; cb(j["1D"]); }
+        else cb(null);
+      }).catch(function() { cb(null); });
+  }
+
+  function renderTmDate(idx) {
+    if (!tmDates.length) return;
+    idx = Math.max(0, Math.min(tmDates.length - 1, idx));
+    var d = tmDates[idx];
+    document.getElementById("v60-tm-select").value = d;
+    document.getElementById("v60-tm-slider").value = idx;
+    document.getElementById("v60-tm-pos").textContent = (idx + 1) + "/" + tmDates.length;
+
+    if (SUMMARY && SUMMARY.reports_by_date && SUMMARY.reports_by_date[d]) {
+      applyDateReport(d);
+    }
+    var led = window.V60_SIGNAL_LEDGER || {};
+    var ent = (led.days || {})[d] || {};
+    var ldTxt = (ent.leaders_ind || []).slice(0, 4).map(function(x) { return INDUSTRY_ZH_MAP[x.name] || x.name; }).join("、") || "—";
+    var thTxt = (ent.top_themes || []).slice(0, 3).map(function(x) { return x.name_zh || x.id; }).join("、") || "—";
+    var det = document.getElementById("v60-tm-detail");
+    det.innerHTML = ''
+      + '<div class="p-2 rounded bg-[#0c1510] border border-[#243B2E] space-y-1">'
+      + '  <div class="font-bold text-cyan-200">📸 當時快照（' + d + '）</div>'
+      + '  <div class="text-slate-200">GATE: <b>' + v60Esc(ent.gate_verdict || "--") + '</b> · Regime: <b>' + (ent.breadth_score != null ? ent.breadth_score : "--") + '</b> · SPY: <b>' + (ent.spy_close != null ? "$" + ent.spy_close : "--") + '</b></div>'
+      + '  <div class="text-slate-300">當時熱炒行業：' + v60Esc(ldTxt) + '</div>'
+      + '  <div class="text-sky-300">當時最強主題：' + v60Esc(thTxt) + '</div>'
+      + '</div>'
+      + '<div id="v60-tm-fwd" class="p-2 rounded bg-[#0c1510] border border-[#C9A24D]/50 space-y-1"><div class="font-bold text-[#E5C158]">🔮 之後 5 / 20 日實際發生咩？</div><div class="text-slate-400">計算中...</div></div>';
+
+    ensureSpyBars(function(spyBars) {
+      var box = document.getElementById("v60-tm-fwd");
+      if (!box) return;
+      if (!spyBars || !spyBars.length) { box.innerHTML = '<div class="font-bold text-[#E5C158]">🔮 之後結果</div><div class="text-slate-400">未能讀取 SPY 歷史 K 線。</div>'; return; }
+      var i0 = spyBars.findIndex(function(b) { return String(b.time || "").slice(0, 10) >= d; });
+      if (i0 < 0) { box.innerHTML = '<div class="font-bold text-[#E5C158]">🔮 之後結果</div><div class="text-slate-400">尚無該日後嘅新交易日。</div>'; return; }
+      var p0 = Number(spyBars[i0].close);
+      var iLast = spyBars.length - 1;
+      function fmtH(h, lbl) {
+        var ix = i0 + h;
+        var isFull = ix <= iLast;
+        var p1 = Number(spyBars[isFull ? ix : iLast].close);
+        var pct = ((p1 / p0) - 1) * 100;
+        var daysElapsed = (isFull ? h : (iLast - i0));
+        if (daysElapsed === 0) return '<span>' + lbl + '：<b class="text-slate-400">當日為最新（等待後續交易日）</b></span>';
+        return '<span>' + lbl + (isFull ? '' : (' (至今 ' + daysElapsed + '日)')) + '：<b class="' + pctClass(pct) + '">' + (pct >= 0 ? "+" : "") + pct.toFixed(2) + '%</b> ($' + p0.toFixed(2) + ' → $' + p1.toFixed(2) + ')</span>';
+      }
+      box.innerHTML = '<div class="font-bold text-[#E5C158]">🔮 之後實際結果（SPY 基準）</div>'
+        + '<div class="flex flex-col gap-0.5 font-mono-hud">' + fmtH(5, "T+5") + fmtH(20, "T+20") + '</div>'
+        + '<div class="text-[10px] text-slate-400">提示：切換上面日期可比較當時寬度／GATE 同真實後市走勢。' + ((SUMMARY.reports_by_date && SUMMARY.reports_by_date[d]) ? '已同步切換完整 Part ①/②。' : '超過 30 日紀錄只顯示精簡快照。') + '</div>';
+    });
+  }
+
+  window.v60OpenTimeMachine = function() {
+    var bar = document.getElementById("v60-timemachine-bar");
+    if (!bar) return;
+    bar.classList.remove("hidden");
+    window.v60EnsureSignalLedger(function(led) {
+      var setD = {};
+      Object.keys((SUMMARY && SUMMARY.reports_by_date) || {}).forEach(function(k) { setD[k] = 1; });
+      if (led && led.days) Object.keys(led.days).forEach(function(k) { setD[k] = 1; });
+      tmDates = Object.keys(setD).sort();
+      var sel = document.getElementById("v60-tm-select");
+      var sld = document.getElementById("v60-tm-slider");
+      sel.innerHTML = tmDates.map(function(d) { return '<option value="' + d + '">' + d + '</option>'; }).join("");
+      sld.min = 0; sld.max = Math.max(0, tmDates.length - 1);
+      renderTmDate(tmDates.length - 1);
+    });
+  };
+
+  function closeTimeMachine() {
+    var bar = document.getElementById("v60-timemachine-bar");
+    if (bar) bar.classList.add("hidden");
+    if (SUMMARY && SUMMARY.latest_date) applyDateReport(SUMMARY.latest_date);
+    showToast("已返回最新戰情日：" + (SUMMARY && SUMMARY.latest_date || ""));
+  }
+
+  function bindB3Buttons() {
+    var bind = function(id, fn) { var el = document.getElementById(id); if (el && !el.dataset.v60b3) { el.dataset.v60b3 = "1"; el.addEventListener("click", fn); } };
+    bind("btn-v60-story", window.v60OpenStoryMode);
+    bind("more-v60-story", function() { var mp = document.getElementById("more-menu-panel"); if (mp) mp.classList.add("hidden"); window.v60OpenStoryMode(); });
+    bind("btn-v60-timemachine", window.v60OpenTimeMachine);
+    bind("more-v60-timemachine", function() { var mp = document.getElementById("more-menu-panel"); if (mp) mp.classList.add("hidden"); window.v60OpenTimeMachine(); });
+    bind("v60-tm-close", closeTimeMachine);
+    bind("v60-tm-prev", function() { renderTmDate(Number(document.getElementById("v60-tm-slider").value) - 1); });
+    bind("v60-tm-next", function() { renderTmDate(Number(document.getElementById("v60-tm-slider").value) + 1); });
+    var sel = document.getElementById("v60-tm-select");
+    if (sel && !sel.dataset.v60b3) { sel.dataset.v60b3 = "1"; sel.addEventListener("change", function() { renderTmDate(tmDates.indexOf(sel.value)); }); }
+    var sld = document.getElementById("v60-tm-slider");
+    if (sld && !sld.dataset.v60b3) { sld.dataset.v60b3 = "1"; sld.addEventListener("input", function() { renderTmDate(Number(sld.value)); }); }
+    document.addEventListener("keydown", function(ev) { if (ev.key === "Escape") closeStory(); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindB3Buttons);
+  else bindB3Buttons();
 })();
 
 function bootApp() {
