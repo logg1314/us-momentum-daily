@@ -92,10 +92,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 46500.0,
       "status": "INVALIDATED",
-      "status_reason": "收市價 46445 已突破失效位 46500，原劇本正式作廢。正值轉倉期 OI 訊號失真，唔好盲追。",
+      "status_reason": "收市價 46155 已突破失效位 46500，原劇本正式作廢。正值轉倉期 OI 訊號失真，唔好盲追。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-20",
-      "last_price": 46445.0
+      "last_price": 46155.0
     }
   ]
 }
