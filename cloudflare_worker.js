@@ -448,6 +448,74 @@ async function handlePeersMode(url, apiKey) {
   }, 200, 60);
 }
 
+async function handleReclaimRadarMode(url, env) {
+  const force = url && url.searchParams.get("force") === "1";
+  const et = getEtClockInfo();
+  const inWin = !et.isWeekend && et.hh === 15 && et.mm >= 30 && et.mm <= 55;
+  if (!force && !inWin) {
+    return jsonResp({ ok: true, skipped: true, reason: "outside_window", et: `${et.dateStr} ${String(et.hh).padStart(2, "0")}:${String(et.mm).padStart(2, "0")}` }, 200, 10);
+  }
+  const scRes = await fetch("https://logg1314.github.io/us-momentum-daily/data/screener.json", { headers: { Accept: "application/json" } });
+  if (!scRes.ok) return jsonResp({ error: `screener.json HTTP ${scRes.status}` }, 502);
+  const sc = await scRes.json();
+  const verdict = String(((sc.trading_system_gates || {}).verdict_v24) || "OPEN").toUpperCase();
+  if (!force && verdict === "HARD_LOCK") {
+    return jsonResp({ ok: true, skipped: true, reason: "hard_lock", verdict }, 200, 30);
+  }
+  const cands = (sc.candidates || []).filter((r) => {
+    const isRz = String(r.Entry_Order_Type || "").toUpperCase() === "RECLAIM_ZONE";
+    const isMl = r.Martin_Luk_Pullback === true || String(r.Primary_Track || "").toLowerCase().includes("martin");
+    return r.Ticker && (isRz || isMl);
+  }).slice(0, 35);
+  if (!cands.length) return jsonResp({ ok: true, scanned: 0, hits: [] }, 200, 30);
+
+  const syms = cands.map((r) => String(r.Ticker).toUpperCase());
+  const snap = await fetchMassive(`/v2/snapshot/locale/us/market/stocks/tickers?tickers=${encodeURIComponent(syms.join(","))}`, env.MASSIVE_API_KEY);
+  const qMap = {};
+  for (const t of (snap.tickers || [])) {
+    const day = t.day || {};
+    const px = Number((t.lastTrade && t.lastTrade.p) || day.c || 0);
+    if (t.ticker && px > 0 && day.h > 0 && day.l > 0) {
+      qMap[String(t.ticker).toUpperCase()] = { price: px, high: Number(day.h), low: Number(day.l), vwap: Number(day.vw || 0) };
+    }
+  }
+  const riskPct = (verdict === "CONDITIONAL" || verdict === "PORTFOLIO_BRAKE") ? 0.25 : 0.50;
+  const hits = [];
+  for (const row of cands) {
+    const tk = String(row.Ticker).toUpperCase();
+    const q = qMap[tk];
+    if (!q) continue;
+    const zLo = Number(row.Zone_Low || row.Buy_Stop_Price || q.price * 0.98);
+    const zHi = Number(row.Zone_High || row.Buy_Stop_Price || q.price * 1.01);
+    const touched = q.low <= zHi * 1.005 && q.price >= zLo * 0.995;
+    const aboveVw = q.vwap <= 0 || q.price > q.vwap;
+    const dcr = (q.price - q.low) / Math.max(0.01, q.high - q.low);
+    const distLod = ((q.price - q.low) / Math.max(0.01, q.low)) * 100.0;
+    if (touched && aboveVw && dcr >= 0.50 && distLod <= 3.5) {
+      const stop = +(q.low - 0.02).toFixed(2);
+      const rps = Math.max(0.01, q.price - stop);
+      const shares = Math.max(1, Math.floor((100000 * riskPct / 100) / rps));
+      hits.push({ ticker: tk, price: +q.price.toFixed(2), vwap: +q.vwap.toFixed(2), dcr_pct: +(dcr * 100).toFixed(1), dist_lod_pct: +distLod.toFixed(2), hard_stop: stop, shares });
+    }
+  }
+
+  let tgSent = false;
+  if (hits.length && env.TG_BOT_TOKEN && env.TG_CHAT_ID) {
+    const lines = [
+      `*⚡ 15:40 ET 尾市 RECLAIM 確認雷達 (${et.dateStr})*`,
+      `• GATE-08: \`${verdict}\`｜建議風險 \`${riskPct.toFixed(2)}%\``,
+      ...hits.slice(0, 8).map((h) => `• *${h.ticker}* \`$${h.price}\` | VWAP \`$${h.vwap}\` | DCR \`${h.dcr_pct}%\` | LoD \`+${h.dist_lod_pct}%\` | 止損 \`$${h.hard_stop}\` | \`${h.shares}\`股`),
+    ];
+    const tgRes = await fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TG_CHAT_ID, text: lines.join("\n"), parse_mode: "Markdown" }),
+    }).catch(() => null);
+    tgSent = Boolean(tgRes && tgRes.ok);
+  }
+  return jsonResp({ ok: true, verdict, scanned: syms.length, hits, telegram_sent: tgSent }, 200, 10);
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
@@ -468,17 +536,20 @@ export default {
     try {
       const cacheKey = new Request(url.toString(), { method: "GET" });
       let cache = null;
-      try {
-        cache = caches.default;
-        const cached = await cache.match(cacheKey);
-        if (cached) return cached;
-      } catch (_) {}
+      if (mode !== "reclaim_radar") {
+        try {
+          cache = caches.default;
+          const cached = await cache.match(cacheKey);
+          if (cached) return cached;
+        } catch (_) {}
+      }
 
       let response;
       if (mode === "pace") response = await handlePaceMode(url, apiKey);
       else if (mode === "live_ep") response = await handleLiveEpMode(apiKey);
       else if (mode === "live_breadth") response = await handleLiveBreadthMode(apiKey);
       else if (mode === "peers") response = await handlePeersMode(url, apiKey);
+      else if (mode === "reclaim_radar") response = await handleReclaimRadarMode(url, env);
       else response = await handleDefaultBars(url, apiKey);
 
       if (cache && response.status === 200 && ctx && typeof ctx.waitUntil === "function") {
@@ -489,6 +560,15 @@ export default {
       return response;
     } catch (err) {
       return jsonResp({ error: err && err.message ? err.message : "Worker Proxy Error" }, 502);
+    }
+  },
+  async scheduled(event, env, ctx) {
+    if (!env.MASSIVE_API_KEY) return;
+    const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(handleReclaimRadarMode(dummyUrl, env).catch(() => null));
+    } else {
+      await handleReclaimRadarMode(dummyUrl, env).catch(() => null);
     }
   },
 };

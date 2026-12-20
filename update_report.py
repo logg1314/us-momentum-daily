@@ -64,6 +64,7 @@ SECTORS = [
     ("XLV", "醫療保健", True), ("XLI", "工業", True), ("XLB", "原材料", True),
     ("XLC", "通訊服務", True), ("XLY", "非必需消費", True),
     ("MAGS", "科技七巨頭", True), ("VOO", "標普基準", True),
+    ("RSP", "等權標普", False), ("IWM", "羅素2000", False),
     ("SOXX", "半導體", False), ("SMH", "晶片ETF", False),
     ("SLV", "白銀ETF", False),
     ("IEF", "7-10年美債", False), ("TLT", "20年美債", False),
@@ -531,7 +532,7 @@ def build_adj_close_map(bars, dividends=None):
     return adj_map
 
 
-def _rolling_z_100(series, window=50, scale=2.0):
+def _rolling_z_100(series, window=50, scale=2.0, min_sd=0.0075):
     out = []
     for i in range(len(series)):
         w = series[max(0, i - window + 1): i + 1]
@@ -541,7 +542,8 @@ def _rolling_z_100(series, window=50, scale=2.0):
         mu = sum(w) / len(w)
         var = sum((x - mu) ** 2 for x in w) / len(w)
         sd = math.sqrt(var)
-        out.append(100.0 + ((series[i] - mu) / sd) * scale if sd > 1e-9 else 100.0)
+        sd_eff = max(sd, min_sd)
+        out.append(100.0 + ((series[i] - mu) / sd_eff) * scale if sd > 1e-9 else 100.0)
     return out
 
 
@@ -651,11 +653,11 @@ def calc_rel_metrics(bars, spy_bars, rsp_bars=None, divs=None, spy_divs=None, rs
             w = rs_series[max(0, i - 49): i + 1]
             sma50 = sum(w) / len(w)
             rs_norm.append(rs_series[i] / sma50 if sma50 > 0 else 1.0)
-        ratio_s = _rolling_z_100(rs_norm, window=50, scale=2.0)
+        ratio_s = _rolling_z_100(rs_norm, window=50, scale=2.0, min_sd=0.0075)
         roc10 = [0.0] * len(ratio_s)
         for i in range(10, len(ratio_s)):
             roc10[i] = (ratio_s[i] / ratio_s[i - 10] - 1.0) * 100.0 if ratio_s[i - 10] > 0 else 0.0
-        mom_s = _rolling_z_100(roc10, window=50, scale=2.0)
+        mom_s = _rolling_z_100(roc10, window=50, scale=2.0, min_sd=0.75)
         for k in range(4, -1, -1):
             idx = len(ratio_s) - 1 - k * 5
             if idx >= 0:
@@ -2916,6 +2918,32 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
     paper_data["setup_scorecard_v2"] = scorecard_v2
     paper_data["upcoming_macro"] = upcoming_macro
     paper_data["leader_lists"] = leader_lists
+    # V5.9: Preserve upstream decision_funnel_v59 & track_allocator_v59 from AI_Context / sibling repo
+    if not paper_data.get("decision_funnel_v59") or not paper_data.get("track_allocator_v59"):
+        ai_ctx = None
+        if SCREENER_REPO and SCREENER_TOKEN:
+            try:
+                ai_ctx = fetch_github_repo_json(SCREENER_REPO, "data/ledger/ai_context_latest.json", SCREENER_TOKEN)
+            except Exception:
+                ai_ctx = None
+        if not ai_ctx:
+            sib_ai = "/home/antigravity/logg1314/qm-screener-auto/data/ledger/ai_context_latest.json"
+            if os.path.exists(sib_ai):
+                try:
+                    with open(sib_ai, "r", encoding="utf-8") as _f:
+                        ai_ctx = json.load(_f)
+                except Exception:
+                    ai_ctx = None
+        if isinstance(ai_ctx, dict):
+            if not paper_data.get("decision_funnel_v59") and ai_ctx.get("decision_funnel_v59"):
+                paper_data["decision_funnel_v59"] = ai_ctx["decision_funnel_v59"]
+            if not paper_data.get("track_allocator_v59") and ai_ctx.get("track_allocator_v59"):
+                paper_data["track_allocator_v59"] = ai_ctx["track_allocator_v59"]
+            if isinstance(ai_ctx.get("portfolio_heat"), dict) and ai_ctx["portfolio_heat"].get("gap_stress_1_5x_adr"):
+                paper_data["portfolio_heat"]["single_theme_cap_pct"] = ai_ctx["portfolio_heat"].get("single_theme_cap_pct", 0.80)
+                paper_data["portfolio_heat"]["theme_heat_pct_map"] = ai_ctx["portfolio_heat"].get("theme_heat_pct_map", {})
+                paper_data["portfolio_heat"]["theme_breaches"] = ai_ctx["portfolio_heat"].get("theme_breaches", [])
+                paper_data["portfolio_heat"]["gap_stress_1_5x_adr"] = ai_ctx["portfolio_heat"]["gap_stress_1_5x_adr"]
     if not paper_data.get("shadow_exit_comparison") and SCREENER_REPO and SCREENER_TOKEN:
         try:
             paper_data["shadow_exit_comparison"] = fetch_github_repo_json(SCREENER_REPO, "data/ledger/shadow_exits_latest.json", SCREENER_TOKEN) or {}
@@ -2926,8 +2954,104 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
     return paper_data
 
 
+def _fetch_screener_raw_text(rel_path):
+    """Fetch raw text file from SCREENER_REPO via GitHub API, fallback to local sibling checkout."""
+    if SCREENER_REPO and SCREENER_TOKEN:
+        try:
+            url = f"https://api.github.com/repos/{SCREENER_REPO}/contents/{rel_path}"
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "Authorization": f"Bearer {SCREENER_TOKEN}",
+                    "Accept": "application/vnd.github.raw",
+                    "User-Agent": "us-momentum-daily-v59",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                if resp.status == 200:
+                    return resp.read().decode("utf-8", errors="ignore")
+        except Exception:
+            pass
+    sib_p = os.path.join("/home/antigravity/logg1314/qm-screener-auto", rel_path)
+    if os.path.exists(sib_p):
+        try:
+            with open(sib_p, "r", encoding="utf-8", errors="ignore") as f:
+                return f.read()
+        except Exception:
+            pass
+    return None
+
+
+def export_gates_history_2y(breadth_history_fallback=None):
+    """Export compact trailing 504D GATE-08 history for B5 Blind Replay Trainer & 20D Scrubber."""
+    out_path = os.path.join(DATA_DIR, "gates_history_2y.json")
+    rows = []
+    txt = _fetch_screener_raw_text("data/gates_history.csv")
+    if txt:
+        import csv, io
+        rd = csv.DictReader(io.StringIO(txt))
+        for r in rd:
+            d = str(r.get("date") or "")[:10]
+            if not d:
+                continue
+            g1 = safe_float(r.get("g1_net_pct"), None)
+            g2 = safe_float(r.get("g2_spread_pct"), None)
+            u4 = int(safe_float(r.get("up4"), 0)) if r.get("up4") not in (None, "") else None
+            d4 = int(safe_float(r.get("dn4"), 0)) if r.get("dn4") not in (None, "") else None
+            rows.append([d, round(g1, 2) if g1 is not None else None, round(g2, 2) if g2 is not None else None, u4, d4])
+    if not rows and breadth_history_fallback:
+        for h in breadth_history_fallback:
+            d = str(h.get("full_date") or h.get("date") or "")[:10]
+            if not d:
+                continue
+            nn = safe_float(h.get("b_nhnl"), safe_float(h.get("nhnl"), 0.0))
+            rows.append([d, round(nn / 2600.0 * 100.0, 2), None, h.get("up4"), h.get("dn4")])
+    rows = rows[-504:]
+    payload = {"version": "5.9", "count": len(rows), "cols": ["date", "g1_net_pct", "g2_spread_pct", "up4", "dn4"], "rows": rows}
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    return len(rows)
+
+
+def enrich_industry_quad_trail(industry_momentum_out):
+    """Attach 4-week quad_trail [[lift, delta_lift], ...] per industry from industry_history.json."""
+    if not isinstance(industry_momentum_out, dict) or not industry_momentum_out.get("industries"):
+        return industry_momentum_out
+    hist = None
+    txt = _fetch_screener_raw_text("data/industry_history.json")
+    if txt:
+        try:
+            hist = json.loads(txt)
+        except Exception:
+            hist = None
+    if not isinstance(hist, dict) or not hist:
+        return industry_momentum_out
+    dates_sorted = sorted(hist.keys())
+    if len(dates_sorted) < 2:
+        return industry_momentum_out
+    idxs = [max(0, len(dates_sorted) - 1 - k * 5) for k in (3, 2, 1, 0)]
+    seen = []
+    for ix in idxs:
+        if ix not in seen:
+            seen.append(ix)
+    for row in industry_momentum_out["industries"]:
+        ind_nm = row.get("industry")
+        trail = []
+        for ix in seen:
+            snap = hist.get(dates_sorted[ix]) or {}
+            ent = snap.get(ind_nm) if isinstance(snap, dict) else None
+            if isinstance(ent, dict) and ent.get("lift") is not None:
+                dl = ent.get("delta_lift")
+                if dl is None:
+                    dl = 0.0
+                trail.append([round(safe_float(ent.get("lift"), 0.0), 2), round(safe_float(dl, 0.0), 2)])
+        if len(trail) >= 2:
+            row["quad_trail"] = trail
+    return industry_momentum_out
+
+
 def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_reports, trade_date, paper_data=None, index_bars_map=None):
-    """Extract GATE-08 telemetry from screener_data (public-safe only) with local fallback + prev_day continuity."""
+    """Extract GATE-08 V2.6_ENGINE telemetry from screener_data (public-safe only) with local fallback + prev_day continuity."""
     trades_src = ((paper_data or {}).get("trades") or []) if isinstance(paper_data, dict) else []
     open_trades = [t for t in trades_src if str(t.get("status") or "").upper() == "OPEN"]
     g3_open = len(open_trades)
@@ -2959,8 +3083,10 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
             return {
                 "as_of_date": pd_key,
                 "g1_closed": bool(g1p.get("closed")),
+                "g1_state": g1p.get("state") or ("RED_LOCK" if g1p.get("closed") else "OPEN"),
                 "g1_net_pct": g1p.get("net_pct"),
                 "g2_closed": bool(g2p.get("closed")),
+                "g2_state": g2p.get("state") or ("RED_LOCK" if g2p.get("closed") else "OPEN"),
                 "g2_pctile": g2p.get("percentile_3y"),
             }
         pr_br = pr_rep.get("breadth") or {}
@@ -2971,14 +3097,17 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
         return {
             "as_of_date": pd_key,
             "g1_closed": bool(pr_net is not None and pr_net < -2.0),
+            "g1_state": "RED_LOCK" if (pr_net is not None and pr_net < -4.0) else ("CONDITIONAL" if (pr_net is not None and pr_net < -2.0) else "OPEN"),
             "g1_net_pct": pr_net,
             "g2_closed": False,
+            "g2_state": "OPEN",
             "g2_pctile": None,
         }
 
     sc_gates = (screener_data or {}).get("trading_system_gates") if isinstance(screener_data, dict) else None
     if isinstance(sc_gates, dict) and sc_gates.get("gate1_breadth"):
         out = json.loads(json.dumps(sc_gates))
+        out["engine_version"] = out.get("engine_version") or "V2.6_ENGINE"
         out["gate3_paper_lab_ref"] = g3_ref
         if not out.get("prev_day"):
             pd_est = _prior_day_summary()
@@ -2999,8 +3128,17 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
         nl_v = max(0, -net_nhnl)
         net_pct = round(net_nhnl / max(1, liq_n) * 100.0, 2)
 
+    p_day = _prior_day_summary()
+    prev_net = p_day.get("g1_net_pct") if p_day else None
+    u4 = int(safe_float(bd_b.get("up4"), safe_float(breadth_out.get("up4"), 0)))
+    d4 = int(safe_float(bd_b.get("dn4"), safe_float(breadth_out.get("dn4"), 0)))
+    s20 = round(safe_float(bd_b.get("p20"), safe_float(breadth_out.get("above_sma20_pct"), 50.0)), 1)
+
     g1_closed = bool(net_pct < -2.0)
     g1_ext = bool(net_pct < -4.0)
+    cond_open = bool((not g1_ext) and g1_closed and prev_net is not None and net_pct > float(prev_net) and u4 > d4)
+    res_amber = bool((not g1_closed) and net_pct < -1.0 and prev_net is not None and float(prev_net) < -2.0 and s20 < 35.0)
+    g1_state = "RED_LOCK" if (g1_ext or (g1_closed and not cond_open)) else ("CONDITIONAL" if cond_open else ("RESOLVING" if res_amber else "OPEN"))
 
     def _bar_close_sma200(sym):
         bars = (index_bars_map or {}).get(sym) or []
@@ -3013,10 +3151,19 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
 
     spy_c, spy_200 = _bar_close_sma200("SPY")
     iwm_c, iwm_200 = _bar_close_sma200("IWM")
-    g4_div = bool(spy_c and spy_200 and iwm_c and iwm_200 and spy_c > spy_200 and iwm_c < iwm_200)
-    r5 = safe_float(breadth_out.get("ratio5d"), 1.0)
-    verdict_v24 = "HARD_LOCK" if g1_ext else ("RESTRICTED" if g1_closed else "OPEN")
+    if spy_c and spy_200:
+        if spy_c > spy_200 and (not iwm_c or not iwm_200 or iwm_c >= iwm_200):
+            g4_state, g4_label, g4_div = "DUAL_BULL", "雙牛共振", False
+        elif spy_c > spy_200 and iwm_c < iwm_200:
+            g4_state, g4_label, g4_div = "CAP_DIVERGENCE", "大細分歧 (禁均值回歸)", True
+        else:
+            g4_state, g4_label, g4_div = "BELOW_SMA200", "年線失守 (弱勢)", False
+    else:
+        g4_state, g4_label, g4_div = "UNKNOWN", "待同步", False
+
+    verdict_v24 = "HARD_LOCK" if g1_state == "RED_LOCK" else ("CONDITIONAL" if g1_state in ("CONDITIONAL", "RESOLVING") else "OPEN")
     return {
+        "engine_version": "V2.6_ENGINE",
         "as_of_date": trade_date,
         "source": "fallback_estimated",
         "liquid_universe_count": liq_n,
@@ -3024,10 +3171,17 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
             "nh_52w": nh_v,
             "nl_52w": nl_v,
             "net_pct": net_pct,
+            "prev_net_pct": prev_net,
             "threshold_pct": -2.0,
             "extreme_pct": -4.0,
             "closed": g1_closed,
             "extreme_closed": g1_ext,
+            "conditional_open": cond_open,
+            "resolving_amber": res_amber,
+            "state": g1_state,
+            "up4": u4,
+            "dn4": d4,
+            "above_sma20_pct": s20,
             "closed_since": trade_date if g1_closed else None,
             "history_60d": [[trade_date, net_pct]],
         },
@@ -3035,25 +3189,40 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
             "top10_median_ret21": None,
             "all_median_ret21": None,
             "top10_vs_all_median_pct": None,
+            "mom_spread_5d": None,
             "percentile_3y": None,
             "history_days": 0,
             "threshold_pctile": 5,
+            "unlock_pctile": 12,
             "p5_threshold_spread_pct": None,
+            "hysteresis_locked": False,
+            "catchdown_amber": False,
+            "state": "OPEN",
             "closed": False,
         },
         "gate3_paper_lab_ref": g3_ref,
+        "gate3_objective_fallback": {
+            "source": "signal_benchmark_ledger",
+            "sample_size": 0,
+            "failed_count": 0,
+            "fail_rate_pct": 0.0,
+            "state": "STANDBY",
+            "recent_signals": [],
+        },
         "gate4_cap_divergence": {
             "spy_close": spy_c,
             "spy_sma200": spy_200,
             "iwm_close": iwm_c,
             "iwm_sma200": iwm_200,
             "mean_reversion_closed": g4_div,
+            "state": g4_state,
+            "label": g4_label,
         },
-        "prev_day": _prior_day_summary(),
+        "prev_day": p_day,
         "verdict_v24": verdict_v24,
         "verdict_strict": "MARKET_HALT" if g1_closed else "OPEN",
-        "buy_stop_allowed": not g1_closed,
-        "reclaim_zone_allowed": (not g1_ext) and ((not g1_closed) or r5 >= 1.5),
+        "buy_stop_allowed": verdict_v24 == "OPEN",
+        "reclaim_zone_allowed": verdict_v24 != "HARD_LOCK",
     }
 
 
@@ -3554,9 +3723,11 @@ def main():
     sorted_dates = sorted(prev_reports.keys())[-MAX_HISTORY_DAYS:]
     reports_by_date = {k: prev_reports[k] for k in sorted_dates}
 
+    industry_momentum_out = enrich_industry_quad_trail(industry_momentum_out)
+    gh_2y_cnt = export_gates_history_2y(breadth_history_20d)
     pdf_list = fetch_drive_pdfs()
     summary_out = {
-        "version": "5.8",
+        "version": "5.9",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
@@ -3595,7 +3766,7 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V5.5 built! health={health_status}, breadth={breadth_source}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(f"SUCCESS: V5.9 built! health={health_status}, breadth={breadth_source}, gates2y={gh_2y_cnt}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
 
 
 if __name__ == "__main__":
