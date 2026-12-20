@@ -916,6 +916,42 @@
       .g08-stamp-halt, .g08-emg-blink, .g08-conduit-glow, .g08-glitch-flicker, .v59-squeeze-pulse { animation: none !important; }
     }
 
+
+    /* === V6.0 Part 3 / Theme Atlas / Clock / Story Animations === */
+    @keyframes v60CrossPulse {
+      0% { transform: scale(1); opacity: 0.95; stroke-width: 2.6px; }
+      70% { transform: scale(2.8); opacity: 0.15; stroke-width: 1px; }
+      100% { transform: scale(3.2); opacity: 0; stroke-width: 0.6px; }
+    }
+    .v60-cross-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: v60CrossPulse 0.95s ease-out infinite;
+    }
+    .v60-clock-needle {
+      transform-origin: 14px 14px;
+      transition: transform 0.65s cubic-bezier(.22, 1, .36, 1);
+    }
+    .v60-tile-selected {
+      border-color: #E5C158 !important;
+      box-shadow: 0 0 0 1px #E5C158, 0 0 14px rgba(229, 193, 88, 0.25);
+    }
+    .v60-story-prog-fill {
+      transition: width 0.12s linear;
+    }
+    .v60-ticker-card {
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .v60-ticker-card:hover {
+      border-color: rgba(229, 193, 88, 0.78);
+      transform: translateY(-1px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .v60-cross-pulse { animation: none; opacity: 0.55; }
+      .v60-clock-needle { transition: none; }
+      .v60-story-prog-fill { transition: none; }
+      .v60-ticker-card:hover { transform: none; }
+    }
   </style>
 </head>
 <body class="simple-mode antialiased selection:bg-amber-500/30 pb-20 sm:pb-4">
@@ -1820,26 +1856,33 @@
               <p class="pro-only text-[11px] text-slate-400">等權行業動力（Lift / Z / ΔLift / Pace）× RS 自動聚類主題</p>
             </div>
           </div>
-          <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-lg border border-[#22322b] text-xs font-bold">
-            <button type="button" data-iview="level" class="iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300">強弱排行</button>
-            <button type="button" data-iview="dir" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">近期轉強/轉弱</button>
-            <button type="button" data-iview="quad" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">🧭 四象圖 + 解說</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-wrap bg-[#080e0c] p-0.5 rounded-lg border border-[#22322b] text-xs font-bold">
+              <button type="button" data-iview="atlas" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">🗺️ 主題地圖</button>
+              <button type="button" data-iview="level" class="iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300">強弱排行</button>
+              <button type="button" data-iview="dir" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">近期轉強/轉弱</button>
+              <button type="button" data-iview="quad" class="iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">🧭 四象圖 + 解說</button>
+            </div>
+            <button type="button" id="btn-v60-export-top-tv" class="px-2.5 py-1 rounded-[3px] bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold whitespace-nowrap" title="自動打包今日最強主題 + 主力熱炒 + 資金偷步龍頭股（TradingView 分組格式）">📥 匯出今日最強 TV (.txt)</button>
+            <button type="button" id="btn-v60-open-scorecard" class="px-2.5 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-sky-300 text-xs font-bold whitespace-nowrap" title="查看系統歷史訊號 T+5 / T+20 實際跑贏大市成績表">📊 系統成績表</button>
+            <button type="button" id="btn-v60-toggle-raw" class="px-2 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-slate-300 text-xs font-bold whitespace-nowrap" title="切換顯示 Z / FDR / Pace 原始統計數值">顯示原值</button>
           </div>
         </div>
 
-        <!-- RS 自動浮現主題卡片 -->
+        <!-- RS 自動浮現主題卡片（點擊睇迷你陰陽燭卡 + TV .txt） -->
         <div id="emergent-themes-wrap" class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs sm:text-sm font-bold text-amber-300">🔥 系統自動捉到嘅強勢主題 <button type="button" class="tip-btn" data-tip="唔使人手分類，系統每日自動將一齊升、走勢最似嘅強股分做同一組，早過市場發現新題材。">?</button></span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-bold text-amber-300">🆕 系統自動捉到嘅強勢主題 <button type="button" class="tip-btn" data-tip="唔使人手分類，系統每日自動將一齊升、走勢最似嘅強股分做同一組，早過市場發現新題材。點擊卡片可展開迷你陰陽燭卡同匯出 TradingView。">?</button></span>
             <span id="emergent-themes-meta" class="text-xs text-slate-400">--</span>
           </div>
           <div id="emergent-themes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
         </div>
 
-        <!-- 行業動力統計條 + 主表 -->
+        <!-- 行業動力統計條 + 主表 / 主題地圖 / 四象圖 -->
         <div id="industry-summary-bar" class="text-xs text-slate-300 bg-[#080e0c] border border-[#22322b] rounded-[3px] px-3 py-2 flex flex-wrap gap-x-4 gap-y-1"></div>
         <div id="industry-momentum-box" class="w-full overflow-x-auto"></div>
         <div id="sub-industry-drawer" class="hidden rounded-[3px] bg-[#0a120f] border border-[#C9A24D]/50 p-3 space-y-2"></div>
+        <div id="v60-theme-drawer" class="hidden rounded-[3px] bg-[#0a120f] border border-[#C9A24D]/60 p-3 space-y-2.5"></div>
       </section>
 
       <!-- PART 03: 核心普通股與 Massive 異動 -->
@@ -2514,6 +2557,16 @@ function indZhPlain(en) {
   if (!en) return "--";
   return INDUSTRY_ZH_MAP[en] ? (INDUSTRY_ZH_MAP[en] + " (" + en + ")") : en;
 }
+var SUB_INDUSTRY_ZH_MAP = {};
+function subIndZh(en) {
+  if (!en) return "--";
+  var zh = SUB_INDUSTRY_ZH_MAP[en];
+  return zh ? (zh + ' <span class="text-[10px] text-slate-400 font-normal">(' + en + ')</span>') : en;
+}
+function subIndZhShort(en) {
+  if (!en) return "--";
+  return SUB_INDUSTRY_ZH_MAP[en] || en;
+}
 function secZh(en) {
   return SECTOR_ZH_MAP[en] || en || "";
 }
@@ -2615,6 +2668,14 @@ var WL_METRICS_CACHE = {};
 var ACTIVE_IQUAD_SPOT = null;
 var IQUAD_ANIM_RAF = null;
 var IQUAD_ANIM_PROG = null;
+var IQUAD_ANIM_PAUSED = false;
+var IQUAD_SPEEDS = [0.5, 1.0, 2.0];
+var IQUAD_SPEED_LABELS = ["0.5x 超慢", "1x 慢鏡", "2x 加速"];
+var IQUAD_SPEED_IDX = 1;
+var IQUAD_ENTITY_MODE = "industry";
+var IQUAD_ZOOM = "ALL";
+var IQUAD_TOUR_IDX = -1;
+var IQUAD_TOUR_TIMER = null;
 var IQUAD_SHOW_ALL = false;
 var WL_SHOW_ALL = false;
 function loadPinnedTickers() {
@@ -4947,59 +5008,161 @@ function renderBreadthChart() {
   if (window.v59MountScrubbers) window.v59MountScrubbers();
 }
 
+function v60TruthBadge(r) {
+  var z = Number(r.z || 0), fdr = !!r.fdr_pass;
+  var title = "統計檢定：Z=" + (z >= 0 ? "+" : "") + z.toFixed(2) + (fdr ? " · BH-FDR 嚴格過關" : " · 未過嚴格檢定");
+  var badge = "";
+  if (fdr && z >= 2.5) badge = '<span class="px-2 py-0.5 rounded bg-amber-500/20 border border-[#C9A24D]/60 text-[#E5C158] text-xs font-extrabold whitespace-nowrap" title="' + title + '">🏅 鐵證扎堆</span>';
+  else if (z > 1.96) badge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold whitespace-nowrap" title="' + title + '">✅ 真強過關</span>';
+  else if (z > 1.0) badge = '<span class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-slate-200 text-xs font-semibold whitespace-nowrap" title="' + title + '">👀 初見苗頭</span>';
+  else if (z < -1.96) badge = '<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold whitespace-nowrap" title="' + title + '">❄️ 明顯冷清</span>';
+  else badge = '<span class="text-slate-500 text-xs whitespace-nowrap" title="' + title + '">➖ 貼近大市</span>';
+  var raw = (window.V60_SHOW_RAW ? '' : 'hidden ') + 'text-[10px] font-mono-hud text-slate-400 mt-0.5';
+  var rawStr = 'Z=' + (z >= 0 ? "+" : "") + z.toFixed(2) + (fdr ? ' ★' : '');
+  return '<div class="inline-flex flex-col items-center leading-tight">' + badge + '<span class="' + raw + ' v60-raw-val">' + rawStr + '</span></div>';
+}
+
+function v60ThrottleBadge(paceVal, med21Val, med63Val) {
+  var pace = Number(paceVal || 0), m21 = Number(med21Val || 0), m63 = Number(med63Val || 0);
+  var qAvg = m63 / 3.0;
+  var lbl = "", cls = "", barCol = "", tipNote = "";
+  if (pace > 4.0) { lbl = "🚀 踩油急衝"; cls = "text-emerald-300"; barCol = "#10b981"; tipNote = "近月明顯快過季均"; }
+  else if (pace >= 1.0) { lbl = "🟢 穩步加速"; cls = "text-emerald-400"; barCol = "#34d399"; tipNote = "升速逐步加快"; }
+  else if (pace > -1.0) { lbl = "➖ 巡航均速"; cls = "text-slate-300"; barCol = "#94a3b8"; tipNote = "大致維持原速"; }
+  else if (pace < -4.0 && m21 < 0) { lbl = "🛑 急煞失速"; cls = "text-rose-400"; barCol = "#f43f5e"; tipNote = "轉跌而且急劇放慢"; }
+  else {
+    lbl = "🟡 收油唞氣"; cls = "text-amber-300"; barCol = "#f59e0b";
+    tipNote = (m21 >= 0) ? "仍然上升中，只係比前 3 個月慢咗，唔係跌！" : "走勢偏弱兼放慢";
+  }
+  var pctW = Math.min(48, Math.max(4, Math.abs(pace) / 10.0 * 48));
+  var barStyle = pace >= 0 ? ("left:50%;width:" + pctW.toFixed(1) + "%;") : ("left:" + (50 - pctW).toFixed(1) + "%;width:" + pctW.toFixed(1) + "%;");
+  var cmpTxt = "近月 " + (m21 >= 0 ? "+" : "") + m21.toFixed(1) + "% vs 季均 " + (qAvg >= 0 ? "+" : "") + qAvg.toFixed(1) + "%/月";
+  var extraNote = (pace <= -1.0 && !(pace < -4.0 && m21 < 0) && m21 >= 0) ? ' · 仍升' : '';
+  var title = tipNote + " (" + cmpTxt + " | Pace=" + (pace >= 0 ? "+" : "") + pace.toFixed(1) + "%)";
+  return '<div class="inline-flex flex-col items-center leading-tight min-w-[116px]" title="' + title + '">'
+    + '<span class="text-xs font-bold whitespace-nowrap ' + cls + '">' + lbl + extraNote + '</span>'
+    + '<div class="relative w-24 h-1.5 rounded-full bg-[#060a09] border border-[#1d2e26] overflow-hidden my-0.5"><div class="absolute top-0 bottom-0 left-1/2 w-px bg-slate-500/70"></div><div class="absolute top-0 bottom-0 rounded-full" style="' + barStyle + 'background:' + barCol + '"></div></div>'
+    + '<span class="text-[10px] font-mono-hud text-slate-400 whitespace-nowrap">' + cmpTxt + '</span></div>';
+}
+
+function v60LifecycleClockSvg(lc, deg) {
+  var d = Number(deg || 45);
+  var col = lc === "ACCELERATING" ? "#10b981" : (lc === "CROWDED" ? "#fb7185" : (lc === "EMERGING" ? "#E5C158" : "#64748b"));
+  return '<svg viewBox="0 0 28 28" class="w-7 h-7 shrink-0" aria-hidden="true">'
+    + '<circle cx="14" cy="14" r="11" fill="#070C09" stroke="#243B2E" stroke-width="1.5"/>'
+    + '<path d="M14 3 A11 11 0 0 1 25 14" fill="none" stroke="rgba(229,193,88,0.65)" stroke-width="2.6"/>'
+    + '<path d="M25 14 A11 11 0 0 1 14 25" fill="none" stroke="rgba(16,185,129,0.75)" stroke-width="2.6"/>'
+    + '<path d="M14 25 A11 11 0 0 1 3 14" fill="none" stroke="rgba(251,113,133,0.75)" stroke-width="2.6"/>'
+    + '<path d="M3 14 A11 11 0 0 1 14 3" fill="none" stroke="rgba(100,116,139,0.65)" stroke-width="2.6"/>'
+    + '<g class="v60-clock-needle" style="transform:rotate(' + d.toFixed(1) + 'deg)">'
+    + '<line x1="14" y1="14" x2="14" y2="5.2" stroke="' + col + '" stroke-width="2" stroke-linecap="round"/></g>'
+    + '<circle cx="14" cy="14" r="2" fill="#E5C158"/></svg>';
+}
+
+function v60LifecyclePill(lc, zh) {
+  if (lc === "ACCELERATING") return '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold whitespace-nowrap">' + (zh || "🚀 加速") + '</span>';
+  if (lc === "CROWDED") return '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 text-rose-200 text-[10px] font-extrabold whitespace-nowrap">' + (zh || "🔥 擠迫") + '</span>';
+  if (lc === "FADING") return '<span class="px-1.5 py-0.5 rounded bg-slate-700/60 border border-slate-500/40 text-slate-300 text-[10px] font-bold whitespace-nowrap">' + (zh || "🥀 衰退") + '</span>';
+  return '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-[#C9A24D]/50 text-[#E5C158] text-[10px] font-bold whitespace-nowrap">' + (zh || "🌱 萌芽") + '</span>';
+}
+
+function v60Esc(str) {
+  return String(str == null ? "" : str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 function renderIndustryAndThemes() {
   var sec = document.getElementById("v53-industry-section");
   if (!sec) return;
   var themes = SUMMARY.themes_emergent || [];
+  var atlasObj = SUMMARY.theme_atlas || {};
+  var atlasThemes = Array.isArray(atlasObj.themes) ? atlasObj.themes : [];
+  var overlapMap = atlasObj.emergent_overlap || {};
   var im = SUMMARY.industry_momentum || {};
+  var thWrap = document.getElementById("emergent-themes-wrap");
   var thGrid = document.getElementById("emergent-themes-grid");
   var thMeta = document.getElementById("emergent-themes-meta");
-  if (themes.length) {
-    thMeta.textContent = "系統捉到 " + themes.length + " 組齊升強勢群組";
-    thGrid.innerHTML = themes.map(function(c) {
-      var ageBadge = c.age_days <= 2 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold">新發現 D' + c.age_days + '</span>' : '<span class="px-1.5 py-0.5 rounded bg-[#15221d] text-slate-300 text-xs">持續 ' + c.age_days + ' 日</span>';
-      var tks = (c.top_tickers || []).map(function(tk) {
-        return '<button type="button" data-sym="' + tk + '" class="view-candle-btn px-2 py-1 rounded bg-[#14221c] hover:bg-[#1e332a] text-[#E5C158] font-mono-hud text-xs font-bold">' + tk + '</button>';
+
+  // Show emergent themes strip above table on non-atlas tabs (atlas tab renders it inside bottom section)
+  if (thWrap) thWrap.classList.toggle("hidden", ACTIVE_IVIEW === "atlas");
+
+  function openThemeDrawer(opts) {
+    var td = document.getElementById("v60-theme-drawer");
+    if (!td) return;
+    td.classList.remove("hidden");
+    var doRender = function() {
+      if (window.v60RenderTickerDrawer) {
+        window.v60RenderTickerDrawer(td, Object.assign({ onClose: function() { td.classList.add("hidden"); } }, opts));
+      }
+      td.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    if (window.v60EnsureTickerCards) window.v60EnsureTickerCards(doRender);
+    else doRender();
+  }
+  window.v60OpenThemeDrawer = openThemeDrawer;
+
+  if (themes.length && thGrid) {
+    if (thMeta) thMeta.textContent = "系統捉到 " + themes.length + " 組齊升強勢群組（撳卡片睇迷你 K 線）";
+    thGrid.innerHTML = themes.map(function(c, idx) {
+      var ageBadge = c.age_days <= 2 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">新發現 D' + c.age_days + '</span>' : '<span class="px-1.5 py-0.5 rounded bg-[#15221d] text-slate-300 text-[10px]">持續 ' + c.age_days + ' 日</span>';
+      var ov = overlapMap[c.name];
+      var ovTag = (ov && ov.matched_atlas_id) ? '<span class="px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-500/40 text-sky-300 text-[10px]">已涵蓋於主題地圖</span>' : '';
+      var tks = (c.top_tickers || []).slice(0, 4).map(function(tk) {
+        return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn px-2 py-0.5 rounded bg-[#14221c] hover:bg-[#1e332a] text-[#E5C158] font-mono-hud text-xs font-bold">' + v60Esc(tk) + '</button>';
       }).join(" ");
-      return '<div class="p-3 rounded-[3px] bg-[#0b1310] border border-[#243B2E] flex flex-col justify-between gap-2">'
+      return '<div data-emidx="' + idx + '" class="v60-em-card cursor-pointer p-3 rounded-[3px] bg-[#0b1310] border border-[#243B2E] hover:border-[#E5C158]/70 flex flex-col justify-between gap-2 transition">'
         + '<div class="flex items-start justify-between gap-1"><span class="text-sm font-extrabold text-white leading-tight">' + indZhPlain(c.name) + '</span>' + ageBadge + '</div>'
-        + '<div class="grid grid-cols-3 gap-1 text-xs font-mono-hud text-slate-300"><div>股數 <b class="text-white">' + c.size + '</b></div><div>強度 <b class="text-[#E5C158]">' + c.med_rs + '</b></div><div>加速 <b class="' + pctClass(c.pace) + '">' + (c.pace >= 0 ? "+" : "") + c.pace + '</b></div></div>'
+        + (ovTag ? '<div>' + ovTag + '</div>' : '')
+        + '<div class="grid grid-cols-3 gap-1 text-xs font-mono-hud text-slate-300"><div>股數 <b class="text-white">' + c.size + '</b></div><div>強度 <b class="text-[#E5C158]">' + c.med_rs + '</b></div><div>油門 <b class="' + pctClass(c.pace) + '">' + (c.pace >= 0 ? "+" : "") + c.pace + '</b></div></div>'
         + '<div class="flex flex-wrap gap-1.5 pt-0.5">' + tks + '</div></div>';
     }).join("");
+    thGrid.querySelectorAll(".v60-em-card").forEach(function(card) {
+      card.addEventListener("click", function(ev) {
+        if (ev.target && ev.target.closest && ev.target.closest(".view-candle-btn")) return;
+        var c = themes[Number(card.getAttribute("data-emidx"))];
+        if (!c) return;
+        var mems = (Array.isArray(c.members) && c.members.length) ? c.members : (c.top_tickers || []);
+        openThemeDrawer({
+          title: "🆕 自動強勢主題：" + indZhPlain(c.name),
+          subtitle: "股數 " + c.size + " · RS " + c.med_rs + " · 近21日 " + ((c.med_ret21 >= 0 ? "+" : "") + Number(c.med_ret21 || 0).toFixed(1)) + "%",
+          sectionName: "Emergent_" + String(c.name || "Group").replace(/\s+/g, "_"),
+          tickers: mems,
+          context: { kind: "theme", name: c.name, ret21: c.med_ret21, rs_rank: c.med_rs, tickers: mems.slice(0, 8) }
+        });
+      });
+    });
     bindCandleButtons();
-  } else {
-    thMeta.textContent = "等待數據更新...";
+  } else if (thGrid) {
+    if (thMeta) thMeta.textContent = "等待數據更新...";
     thGrid.innerHTML = '<p class="col-span-full text-xs text-slate-500">每日收市掃描後自動浮現強勢群組。</p>';
   }
 
   var sumBar = document.getElementById("industry-summary-bar");
   var box = document.getElementById("industry-momentum-box");
   var drawer = document.getElementById("sub-industry-drawer");
-  drawer.classList.add("hidden");
+  if (drawer) drawer.classList.add("hidden");
   var rows = im.industries || [];
   var sm = im.summary || {};
-  if (!rows.length) {
+
+  // V6.0 Plain Cantonese Summary Bar
+  if (rows.length) {
+    var leadTop = rows.filter(function(r) { return r.quadrant === "LEADER"; }).sort(function(a, b) { return (b.lift || 0) - (a.lift || 0); }).slice(0, 2);
+    var earlyTop = rows.filter(function(r) { return r.quadrant === "EARLY_TURN" || r.quadrant === "EARLY_TURN_WATCH"; }).sort(function(a, b) { return (b.delta_lift || 0) - (a.delta_lift || 0); })[0];
+    var warnTop = rows.filter(function(r) { return r.quadrant === "FALSE_STRENGTH"; }).sort(function(a, b) { return (a.delta_lift || 0) - (b.delta_lift || 0); })[0];
+    var plainParts = [];
+    if (leadTop.length) plainParts.push('今日錢最集中喺 <b class="text-emerald-300">' + leadTop.map(function(x) { return indZhPlain(x.industry); }).join('、') + '</b>');
+    if (earlyTop) plainParts.push('有資金開始偷步入 <b class="text-[#E5C158]">' + indZhPlain(earlyTop.industry) + '</b>');
+    if (warnTop) plainParts.push('但要小心 <b class="text-rose-300">' + indZhPlain(warnTop.industry) + '</b> 開始高位退潮');
+    var oneLiner = plainParts.length ? (plainParts.join('，') + '。') : '今日資金較分散，暫未見到單一行業強勢扎堆。';
+    var expFp = (sm.expected_fp != null ? Math.round(Number(sm.expected_fp)) : Math.max(1, Math.round(Number(sm.industries_evaluated || 0) * 0.05)));
+    sumBar.innerHTML =
+      '<div class="w-full text-sm font-bold text-slate-100 pb-1.5 mb-1 border-b border-[#1c2f25]">🗣️ 白話一句總結：' + oneLiner + '</div>'
+      + '<span>全市場 <b>' + sm.total_analyzed + '</b> 隻股入面，有 <b>' + sm.mom_total + '</b> 隻強勢股（' + sm.overall_penetration_pct + '%）。</span>'
+      + '<span title="統計顯著性：Z>1.96 代表強股比例高過大市非撞彩；BH-FDR 為多重檢定過關。"><b>' + sm.industries_evaluated + '</b> 個行業入面，<b class="text-emerald-300">' + sm.passed_z_pos + '</b> 個係真強、<b class="text-[#E5C158]">' + sm.passed_fdr_pos + '</b> 個經嚴格檢定過關（統計上約 <b>' + expFp + '</b> 個可能係撞彩）</span>'
+      + (atlasThemes.length ? '<span class="text-amber-200 font-bold">· 主題地圖：<b>' + atlasThemes.length + '</b> 個主題已就緒</span>' : '')
+      + '<span class="pro-only text-slate-400">· ΔLift-Pace 相關 <b>' + (sm.delta_lift_pace_corr != null ? sm.delta_lift_pace_corr : "--") + '</b> · 分類覆蓋 <b>' + sm.coverage_pct + '%</b></span>';
+  } else {
     sumBar.innerHTML = '<span>等待行業數據更新...</span>';
-    box.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">尚無行業動力數據</p>';
-    return;
   }
-
-  // V5.9 1-sentence plain Cantonese summary
-  var leadTop = rows.filter(function(r) { return r.quadrant === "LEADER"; }).sort(function(a, b) { return (b.lift || 0) - (a.lift || 0); }).slice(0, 2);
-  var earlyTop = rows.filter(function(r) { return r.quadrant === "EARLY_TURN" || r.quadrant === "EARLY_TURN_WATCH"; }).sort(function(a, b) { return (b.delta_lift || 0) - (a.delta_lift || 0); })[0];
-  var warnTop = rows.filter(function(r) { return r.quadrant === "FALSE_STRENGTH"; }).sort(function(a, b) { return (a.delta_lift || 0) - (b.delta_lift || 0); })[0];
-  var plainParts = [];
-  if (leadTop.length) plainParts.push('今日錢最集中喺 <b class="text-emerald-300">' + leadTop.map(function(x) { return indZhPlain(x.industry); }).join('、') + '</b>');
-  if (earlyTop) plainParts.push('有資金開始偷步入 <b class="text-[#E5C158]">' + indZhPlain(earlyTop.industry) + '</b>');
-  if (warnTop) plainParts.push('但要小心 <b class="text-rose-300">' + indZhPlain(warnTop.industry) + '</b> 開始高位退潮');
-  var oneLiner = plainParts.length ? (plainParts.join('，') + '。') : '今日資金較分散，暫未見到單一行業強勢扎堆。';
-
-  sumBar.innerHTML =
-    '<div class="w-full text-sm font-bold text-slate-100 pb-1.5 mb-1 border-b border-[#1c2f25]">🗣️ 白話一句總結：' + oneLiner + '</div>'
-    + '<span>全市場 <b>' + sm.total_analyzed + '</b> 隻股入面，有 <b>' + sm.mom_total + '</b> 隻強勢動能股 (' + sm.overall_penetration_pct + '%)</span>'
-    + '<span>顯著強勢行業：<b class="text-emerald-300">' + sm.passed_z_pos + '</b> / ' + sm.industries_evaluated + ' 個</span>'
-    + '<span class="pro-only">FDR 嚴格過關 <b class="text-[#E5C158]">' + sm.passed_fdr_pos + '</b> · ΔLift-Pace 相關 <b>' + (sm.delta_lift_pace_corr != null ? sm.delta_lift_pace_corr : "--") + '</b></span>'
-    + '<span class="pro-only">分類覆蓋 <b class="' + ((sm.coverage_pct || 0) >= 95 ? "text-emerald-300" : "text-amber-300") + '">' + sm.coverage_pct + '%</b></span>';
 
   var qOrder = { LEADER: 4, EARLY_TURN: 3, EARLY_TURN_WATCH: 3, FALSE_STRENGTH: 2, DEFENSIVE_ONLY: 1, NEUTRAL: 0 };
   var qBadge = function(q) {
@@ -5009,19 +5172,12 @@ function renderIndustryAndThemes() {
     if (q === "EARLY_TURN" || q === "EARLY_TURN_WATCH") return '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-[#E5C158] text-xs font-bold whitespace-nowrap">🌱 資金偷步</span>';
     return '<span class="text-slate-600 text-xs">—</span>';
   };
-  var starBadge = function(r) {
-    if (r.fdr_pass && r.z > 2.5) return '<span class="text-[#E5C158]" title="極高可信度 (Z=' + r.z.toFixed(2) + ', FDR過關)">⭐⭐⭐</span>';
-    if (r.z > 1.96) return '<span class="text-emerald-300" title="高可信度 (Z=' + r.z.toFixed(2) + ')">⭐⭐</span>';
-    if (r.z > 1.0) return '<span class="text-slate-300" title="觀察中 (Z=' + r.z.toFixed(2) + ')">⭐</span>';
-    if (r.z < -1.96) return '<span class="text-rose-400 text-xs font-bold">偏弱</span>';
-    return '<span class="text-slate-500">—</span>';
-  };
 
   function findSubTickers(targetInd, subName) {
     var out = [], seen = {};
     var add = function(tk) {
       tk = String(tk || "").toUpperCase();
-      if (tk && !seen[tk] && out.length < 5) { seen[tk] = 1; out.push(tk); }
+      if (tk && !seen[tk] && out.length < 12) { seen[tk] = 1; out.push(tk); }
     };
     var snLow = String(subName || "").toLowerCase(), indLow = String(targetInd || "").toLowerCase();
     var scrArr = (SCREENER_DATA && (SCREENER_DATA.candidates || SCREENER_DATA.Candidates)) || [];
@@ -5036,38 +5192,96 @@ function renderIndustryAndThemes() {
   }
 
   function openIndustrySubDrawer(targetInd) {
+    if (!drawer) return;
     var rawSubs = (im.sub_industries || []).filter(function(s) { return s.industry === targetInd; });
+    var parentRow = rows.find(function(r) { return r.industry === targetInd; }) || null;
     var ss = window.V59_SUB_SORT || { key: "lift_shrunk", dir: -1 };
     var subs = rawSubs.slice().sort(function(a, b) {
       var av = a[ss.key], bv = b[ss.key];
-      if (ss.key === "sub_industry") return String(av || "").localeCompare(String(bv || "")) * ss.dir;
+      if (ss.key === "sub_industry") return subIndZhShort(av).localeCompare(subIndZhShort(bv)) * ss.dir;
       return ((Number(av) || 0) - (Number(bv) || 0)) * ss.dir;
     });
+    var expandedSub = window.V60_EXPANDED_SUB || null;
     function subArrow(k) { return ss.key === k ? (ss.dir < 0 ? " ▼" : " ▲") : ""; }
+
     drawer.classList.remove("hidden");
-    drawer.innerHTML = '<div class="flex items-center justify-between"><span class="text-sm font-extrabold text-[#E5C158]">📂 子行業細分：' + indZhPlain(targetInd) + '（點欄標題排序 · 點股名睇圖）</span>'
-      + '<button type="button" id="close-sub-drawer" class="text-xs px-2 py-1 rounded bg-[#132019] text-slate-300 hover:text-white">✕ 關閉</button></div>'
-      + (subs.length ? '<table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr>'
-        + '<th data-subsort="sub_industry" class="sub-sort-th cursor-pointer hover:text-white text-left py-1.5">子行業' + subArrow("sub_industry") + '</th>'
-        + '<th data-subsort="lift_shrunk" class="sub-sort-th cursor-pointer hover:text-white">強股密度' + subArrow("lift_shrunk") + '</th>'
-        + '<th data-subsort="med63" class="sub-sort-th cursor-pointer hover:text-white pro-only">季Med' + subArrow("med63") + '</th>'
-        + '<th data-subsort="med21" class="sub-sort-th cursor-pointer hover:text-white">21日表現' + subArrow("med21") + '</th>'
-        + '<th data-subsort="pace" class="sub-sort-th cursor-pointer hover:text-white">衝刺' + subArrow("pace") + '</th>'
-        + '<th data-subsort="penetration_pct" class="sub-sort-th cursor-pointer hover:text-white">強股/總數' + subArrow("penetration_pct") + '</th>'
-        + '<th class="text-left pl-2">代表龍頭</th></tr></thead><tbody>'
-        + subs.map(function(s) {
-          var tks = (Array.isArray(s.top_tickers) && s.top_tickers.length) ? s.top_tickers.slice(0, 4) : findSubTickers(targetInd, s.sub_industry);
-          var tkHtml = tks.length ? tks.map(function(tk) {
-            return '<button type="button" data-sym="' + tk + '" class="view-candle-btn px-1.5 py-0.5 rounded bg-[#14221c] hover:bg-[#1e332a] text-[#E5C158] text-[10px] font-bold mr-1">' + tk + '</button>';
-          }).join("") : '<span class="text-slate-500 text-[10px]">—</span>';
-          return '<tr class="border-b border-[#16221d]"><td class="py-1.5 font-sans text-slate-100">' + s.sub_industry + (s.small_sample ? ' <span class="text-[10px] text-amber-400">[細樣本]</span>' : '') + '</td>'
-            + '<td class="text-center font-bold text-white">' + s.lift_shrunk.toFixed(2) + 'x</td>'
-            + '<td class="pro-only text-center ' + pctClass(s.med63) + '">' + (s.med63 >= 0 ? "+" : "") + s.med63.toFixed(1) + '%</td>'
-            + '<td class="text-center ' + pctClass(s.med21) + '">' + (s.med21 >= 0 ? "+" : "") + s.med21.toFixed(1) + '%</td>'
-            + '<td class="text-center ' + pctClass(s.pace) + '">' + (s.pace >= 0 ? "+" : "") + s.pace.toFixed(1) + '%</td>'
-            + '<td class="text-center text-slate-300">' + s.mom_n + '/' + s.base + ' (' + s.penetration_pct.toFixed(1) + '%)</td>'
-            + '<td class="py-1 pl-2 whitespace-nowrap">' + tkHtml + '</td></tr>';
-        }).join("") + '</tbody></table>' : '<p class="text-xs text-slate-400">此行業暫無足夠樣本嘅細分子行業。</p>');
+    var html = '<div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#1c2f25]">'
+      + '<span class="text-sm font-extrabold text-[#E5C158]">📂 子行業細分：' + indZhPlain(targetInd) + ' <span class="text-xs text-slate-400 font-normal">（撳任何子行業展開迷你陰陽燭卡）</span></span>'
+      + '<div class="flex flex-wrap items-center gap-1.5">'
+      + '<button type="button" id="v60-export-parent-tv" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">📥 匯出全行業 TV (.txt)</button>'
+      + '<button type="button" id="v60-ind-redteam" class="px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200 text-xs font-bold">🔴 紅隊挑戰</button>'
+      + '<button type="button" id="close-sub-drawer" class="text-xs px-2 py-1 rounded bg-[#132019] text-slate-300 hover:text-white font-bold">✕ 關閉</button>'
+      + '</div></div>';
+
+    if (subs.length) {
+      html += '<div class="overflow-x-auto"><table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr>'
+        + '<th data-subsort="sub_industry" class="sub-sort-th cursor-pointer hover:text-white text-left py-1.5 pr-2">子行業（點擊展開 K 線卡）' + subArrow("sub_industry") + '</th>'
+        + '<th data-subsort="lift_shrunk" class="sub-sort-th cursor-pointer hover:text-white px-1">強股密度' + subArrow("lift_shrunk") + '</th>'
+        + '<th data-subsort="med21" class="sub-sort-th cursor-pointer hover:text-white px-1">21日表現' + subArrow("med21") + '</th>'
+        + '<th data-subsort="pace" class="sub-sort-th cursor-pointer hover:text-white px-1">近期油門' + subArrow("pace") + '</th>'
+        + '<th data-subsort="penetration_pct" class="sub-sort-th cursor-pointer hover:text-white px-1">強股/總數' + subArrow("penetration_pct") + '</th>'
+        + '<th class="text-left pl-2">龍頭股</th></tr></thead><tbody>';
+      subs.forEach(function(s, sIdx) {
+        var tks = (Array.isArray(s.members) && s.members.length) ? s.members : ((Array.isArray(s.top_tickers) && s.top_tickers.length) ? s.top_tickers : findSubTickers(targetInd, s.sub_industry));
+        var isExp = expandedSub === (targetInd + "::" + s.sub_industry);
+        var tkHtml = tks.length ? tks.slice(0, 4).map(function(tk) {
+          return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn px-1.5 py-0.5 rounded bg-[#14221c] hover:bg-[#1e332a] text-[#E5C158] text-[10px] font-bold mr-1">' + v60Esc(tk) + '</button>';
+        }).join("") + (tks.length > 4 ? '<span class="text-[10px] text-slate-400">+' + (tks.length - 4) + '</span>' : '') : '<span class="text-slate-500 text-[10px]">—</span>';
+        html += '<tr data-subkey="' + v60Esc(s.sub_industry) + '" data-subidx="' + sIdx + '" class="v60-sub-row cursor-pointer border-b border-[#16221d] hover:bg-[#13221c] ' + (isExp ? 'bg-[#13221c]' : '') + '">'
+          + '<td class="py-2 pr-2 font-sans text-slate-100 font-bold">' + (isExp ? '▾ ' : '▸ ') + subIndZh(s.sub_industry) + (s.small_sample ? ' <span class="text-[10px] text-amber-400 font-normal">[細樣本]</span>' : '') + '</td>'
+          + '<td class="text-center font-bold text-white px-1">' + Number(s.lift_shrunk || 0).toFixed(2) + 'x</td>'
+          + '<td class="text-center px-1 ' + pctClass(s.med21) + '">' + (Number(s.med21 || 0) >= 0 ? "+" : "") + Number(s.med21 || 0).toFixed(1) + '%</td>'
+          + '<td class="text-center px-1">' + v60ThrottleBadge(s.pace, s.med21, s.med63) + '</td>'
+          + '<td class="text-center text-slate-300 px-1 whitespace-nowrap">' + s.mom_n + '/' + s.base + ' (' + Number(s.penetration_pct || 0).toFixed(1) + '%)</td>'
+          + '<td class="py-1 pl-2 whitespace-nowrap">' + tkHtml + '</td></tr>';
+        if (isExp) {
+          html += '<tr class="v60-sub-expand-row bg-[#070C09] border-b border-[#C9A24D]/40"><td colspan="6" class="p-2.5"><div id="v60-inline-sub-box"></div></td></tr>';
+        }
+      });
+      html += '</tbody></table></div>';
+    } else if (parentRow && Array.isArray(parentRow.top_tickers) && parentRow.top_tickers.length) {
+      html += '<div id="v60-inline-sub-box"></div>';
+    } else {
+      html += '<p class="text-xs text-slate-400">此行業暫無足夠樣本嘅細分子行業（下次 Screener 跑完後會自動補齊個股清單）。</p>';
+    }
+
+    drawer.innerHTML = html;
+
+    // Bind inline expanded ticker drawer (default mini candle cards!)
+    var inlineBox = document.getElementById("v60-inline-sub-box");
+    if (inlineBox) {
+      var targetObj = null;
+      if (expandedSub && expandedSub.indexOf(targetInd + "::") === 0) {
+        var subNm = expandedSub.slice(targetInd.length + 2);
+        targetObj = subs.find(function(x) { return x.sub_industry === subNm; });
+      }
+      var renderInline = function() {
+        var syms = [];
+        var dTitle = "", secTitle = "";
+        if (targetObj) {
+          syms = (Array.isArray(targetObj.members) && targetObj.members.length) ? targetObj.members : ((Array.isArray(targetObj.top_tickers) && targetObj.top_tickers.length) ? targetObj.top_tickers : findSubTickers(targetInd, targetObj.sub_industry));
+          dTitle = "🖼️ " + subIndZhShort(targetObj.sub_industry) + " 強勢股";
+          secTitle = indZhPlain(targetInd).split(" (")[0] + " - " + subIndZhShort(targetObj.sub_industry);
+        } else if (parentRow) {
+          syms = parentRow.members || parentRow.top_tickers || [];
+          dTitle = "🖼️ " + indZhPlain(targetInd) + " 強勢股";
+          secTitle = indZhPlain(targetInd).split(" (")[0];
+        }
+        if (window.v60RenderTickerDrawer) {
+          window.v60RenderTickerDrawer(inlineBox, {
+            title: dTitle,
+            subtitle: syms.length ? ("共 " + syms.length + " 隻強勢/代表股 · 預設顯示 Top 12 迷你陰陽燭卡") : "暫無已匯出股名（下次 Screener 自動更新）",
+            sectionName: secTitle,
+            tickers: syms,
+            context: { kind: "industry", name: targetObj ? targetObj.sub_industry : targetInd, parent: targetInd, lift: parentRow ? parentRow.lift : null, tickers: syms.slice(0, 8) },
+            onClose: targetObj ? function() { window.V60_EXPANDED_SUB = null; openIndustrySubDrawer(targetInd); } : null
+          });
+        }
+      };
+      if (window.v60EnsureTickerCards) window.v60EnsureTickerCards(renderInline);
+      else renderInline();
+    }
+
     drawer.querySelectorAll(".sub-sort-th").forEach(function(th) {
       th.addEventListener("click", function() {
         var k = th.getAttribute("data-subsort");
@@ -5077,227 +5291,661 @@ function renderIndustryAndThemes() {
         openIndustrySubDrawer(targetInd);
       });
     });
+    drawer.querySelectorAll(".v60-sub-row").forEach(function(tr) {
+      tr.addEventListener("click", function(ev) {
+        if (ev.target && ev.target.closest && ev.target.closest(".view-candle-btn")) return;
+        var sk = tr.getAttribute("data-subkey");
+        var key = targetInd + "::" + sk;
+        window.V60_EXPANDED_SUB = (window.V60_EXPANDED_SUB === key) ? null : key;
+        openIndustrySubDrawer(targetInd);
+      });
+    });
+    var expParentBtn = document.getElementById("v60-export-parent-tv");
+    if (expParentBtn) expParentBtn.onclick = function() {
+      var secs = [];
+      var pShort = (INDUSTRY_ZH_MAP[targetInd] || targetInd);
+      subs.forEach(function(s) {
+        var tks = (Array.isArray(s.members) && s.members.length) ? s.members : ((Array.isArray(s.top_tickers) && s.top_tickers.length) ? s.top_tickers : findSubTickers(targetInd, s.sub_industry));
+        if (tks.length) secs.push({ title: pShort + " - " + subIndZhShort(s.sub_industry), tickers: tks });
+      });
+      if (!secs.length && parentRow && (parentRow.members || parentRow.top_tickers || []).length) {
+        secs.push({ title: pShort, tickers: parentRow.members || parentRow.top_tickers });
+      }
+      if (!secs.length) { showToast("此行業暫無可匯出代號（等下次 Screener 更新）"); return; }
+      var dt = (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "LATEST";
+      window.v60DownloadTvSections(secs, "QM_IND_" + targetInd.replace(/[^A-Za-z0-9]+/g, "_") + "_" + dt + ".txt");
+    };
+    var rtBtn = document.getElementById("v60-ind-redteam");
+    if (rtBtn) rtBtn.onclick = function() {
+      if (window.v60CopyRedTeamPrompt) {
+        window.v60CopyRedTeamPrompt("industry", {
+          title: indZhPlain(targetInd),
+          lift: parentRow ? parentRow.lift : null,
+          delta_lift: parentRow ? parentRow.delta_lift : null,
+          med21: parentRow ? parentRow.med21 : null,
+          pace: parentRow ? parentRow.pace : null,
+          quadrant: parentRow ? parentRow.quadrant : null,
+        });
+      }
+    };
     bindCandleButtons();
     var cb = document.getElementById("close-sub-drawer");
     if (cb) cb.onclick = function() { drawer.classList.add("hidden"); };
   }
 
-  function interpQuadPoint(r, prog) {
-    var x0 = Number(r.lift_21d_ago != null ? r.lift_21d_ago : r.lift || 0), y0 = 0;
-    var x1 = Number(r.lift || 0), y1 = Number(r.delta_lift || 0);
-    if (prog == null) return { hx: x1, hy: y1, x0: x0, y0: y0 };
-    var trail = Array.isArray(r.quad_trail) && r.quad_trail.length >= 2 ? r.quad_trail : null;
-    if (trail) {
-      var seg = Math.max(0, Math.min(1, prog)) * (trail.length - 1);
-      var i0 = Math.floor(seg), i1 = Math.min(trail.length - 1, i0 + 1), frac = seg - i0;
-      var p0 = trail[i0], p1 = trail[i1];
-      return {
-        x0: Number(trail[0][0] || 0), y0: Number(trail[0][1] || 0),
-        hx: Number(p0[0] || 0) + (Number(p1[0] || 0) - Number(p0[0] || 0)) * frac,
-        hy: Number(p0[1] || 0) + (Number(p1[1] || 0) - Number(p0[1] || 0)) * frac
-      };
+  // ==================== P3: RRG-GRADE QUADRANT ANIMATION (INDUSTRY <-> THEME) ====================
+  function getQuadEntities() {
+    if (IQUAD_ENTITY_MODE === "theme" && atlasThemes.length) {
+      return atlasThemes.map(function(t) {
+        var q = t.lifecycle === "ACCELERATING" ? "LEADER" : (t.lifecycle === "EMERGING" ? "EARLY_TURN" : (t.lifecycle === "CROWDED" ? "FALSE_STRENGTH" : "DEFENSIVE_ONLY"));
+        return {
+          key: t.id,
+          label: t.name_zh,
+          shortLbl: String(t.name_zh || t.id).slice(0, 7),
+          lift: Number(t.lift || 1.0),
+          lift_21d_ago: Number(t.lift_21d_ago != null ? t.lift_21d_ago : t.lift || 1.0),
+          delta_lift: Number(t.delta_lift || 0),
+          z: Math.abs(Number(t.rel21 || 0)) / 3.0,
+          quadrant: q,
+          lifecycle: t.lifecycle,
+          lifecycle_zh: t.lifecycle_zh,
+          rel21: t.rel21,
+          raw: t,
+          quad_trail: t.quad_trail || null,
+          isTheme: true
+        };
+      });
     }
-    return { x0: x0, y0: y0, hx: x0 + (x1 - x0) * prog, hy: y0 + (y1 - y0) * prog };
+    return rows.map(function(r) {
+      var zh = INDUSTRY_ZH_MAP[r.industry] || r.industry;
+      return {
+        key: r.industry,
+        label: indZhPlain(r.industry),
+        shortLbl: zh.length > 8 ? zh.slice(0, 7) + "…" : zh,
+        lift: Number(r.lift || 0),
+        lift_21d_ago: Number(r.lift_21d_ago != null ? r.lift_21d_ago : r.lift || 0),
+        delta_lift: Number(r.delta_lift || 0),
+        z: Math.abs(Number(r.z || 0)),
+        quadrant: r.quadrant,
+        med21: r.med21,
+        pace: r.pace,
+        raw: r,
+        quad_trail: r.quad_trail || null,
+        isTheme: false
+      };
+    });
   }
 
-  function renderIndustryQuadSvg() {
+  function quadOfPoint(x, y, xCtr, yCtr) {
+    if (x >= xCtr && y >= yCtr) return "LEADER";
+    if (x < xCtr && y >= yCtr) return "EARLY_TURN";
+    if (x >= xCtr && y < yCtr) return "FALSE_STRENGTH";
+    return "DEFENSIVE_ONLY";
+  }
+
+  function sampleQuadTrail(ent, prog) {
+    var raw = (Array.isArray(ent.quad_trail) && ent.quad_trail.length >= 2)
+      ? ent.quad_trail
+      : [[ent.lift_21d_ago, 0], [ent.lift, ent.delta_lift]];
+    if (prog == null) return { pts: raw, head: raw[raw.length - 1], prev: raw[Math.max(0, raw.length - 2)] };
+    var u = Math.max(0, Math.min(1, prog)) * (raw.length - 1);
+    var i0 = Math.floor(u), i1 = Math.min(raw.length - 1, i0 + 1), frac = u - i0;
+    var hx = Number(raw[i0][0] || 0) + (Number(raw[i1][0] || 0) - Number(raw[i0][0] || 0)) * frac;
+    var hy = Number(raw[i0][1] || 0) + (Number(raw[i1][1] || 0) - Number(raw[i0][1] || 0)) * frac;
+    var out = raw.slice(0, i0 + 1);
+    if (frac > 0.02 || i0 === 0) out.push([hx, hy]);
+    return { pts: out, head: [hx, hy], prev: raw[i0] };
+  }
+
+  var Q_TOUR = [
+    { q: "EARLY_TURN", title: "① 🌱 資金偷步區（左上）", desc: "強股數仲未多，但近 21 日開始轉強！適合列入觀察名單，等突破企穩 21EMA 先小注試水溫。" },
+    { q: "LEADER", title: "② 🔥 主力熱炒區（右上）", desc: "強股扎堆兼繼續加速！係全場最有錢途嘅主戰場，集中做呢區內未嚴重延伸嘅龍頭股。" },
+    { q: "FALSE_STRENGTH", title: "③ ⚠️ 高位退潮區（右下）", desc: "雖然表面仲有唔少強股，但近月已開始失速退潮！有貨要收緊止賺，無貨千祈咪衝入去追高！" },
+    { q: "DEFENSIVE_ONLY", title: "④ ❄️ 冷清／避險區（左下）", desc: "強股少又欠動能，資金暫時唔喺度。除非大市落紅閘避險，否則少花時間喺呢區。" },
+  ];
+
+  function renderIndustryQuadSvg(animFrameOnly) {
     var svgBox = document.getElementById("iquad-svg-box");
     var spotBar = document.getElementById("iquad-spotlight-bar");
+    var narrBar = document.getElementById("iquad-narration-bar");
     if (!svgBox) return;
-    var pool = IQUAD_SHOW_ALL ? rows.slice() : rows.filter(function(r) { return r.quadrant !== "NEUTRAL" || r.industry === ACTIVE_IQUAD_SPOT; });
+    var allEnts = getQuadEntities();
+    var pool = IQUAD_SHOW_ALL ? allEnts.slice() : allEnts.filter(function(e) { return e.quadrant !== "NEUTRAL" || e.key === ACTIVE_IQUAD_SPOT; });
     if (pool.length < 10) {
-      var seenI = {}; pool.forEach(function(r) { seenI[r.industry] = true; });
-      rows.slice().sort(function(a, b) { return Math.abs(b.z || 0) - Math.abs(a.z || 0); }).forEach(function(r) {
-        if (pool.length < 18 && !seenI[r.industry]) { pool.push(r); seenI[r.industry] = true; }
+      var seenK = {}; pool.forEach(function(e) { seenK[e.key] = true; });
+      allEnts.slice().sort(function(a, b) { return b.z - a.z; }).forEach(function(e) {
+        if (pool.length < 18 && !seenK[e.key]) { pool.push(e); seenK[e.key] = true; }
       });
     }
     var xCtr = 1.2, yCtr = 0.0;
     var xMin = 0.0, xMax = 3.2, yMin = -1.2, yMax = 1.2;
-    pool.forEach(function(r) {
-      var lx0 = Number(r.lift_21d_ago != null ? r.lift_21d_ago : r.lift || 0), lx1 = Number(r.lift || 0);
-      var dy = Number(r.delta_lift || 0);
-      xMax = Math.max(xMax, lx0 + 0.35, lx1 + 0.35);
-      yMin = Math.min(yMin, dy - 0.35);
-      yMax = Math.max(yMax, dy + 0.35);
+    pool.forEach(function(e) {
+      var tr = (Array.isArray(e.quad_trail) && e.quad_trail.length) ? e.quad_trail : [[e.lift_21d_ago, 0], [e.lift, e.delta_lift]];
+      tr.forEach(function(pt) {
+        xMax = Math.max(xMax, Number(pt[0] || 0) + 0.35);
+        yMin = Math.min(yMin, Number(pt[1] || 0) - 0.35);
+        yMax = Math.max(yMax, Number(pt[1] || 0) + 0.35);
+      });
     });
     var ySpanHalf = Math.max(Math.abs(yMin), Math.abs(yMax), 1.0);
     yMin = -ySpanHalf; yMax = ySpanHalf;
-    var w = 700, h = 350, pad = 36, pw = w - pad * 2, ph = h - pad * 2;
+
+    // Quadrant zoom bounds
+    if (IQUAD_ZOOM === "LEADER") { xMin = xCtr - 0.3; yMin = -0.25; }
+    else if (IQUAD_ZOOM === "EARLY_TURN") { xMax = xCtr + 0.3; yMin = -0.25; }
+    else if (IQUAD_ZOOM === "FALSE_STRENGTH") { xMin = xCtr - 0.3; yMax = 0.25; }
+    else if (IQUAD_ZOOM === "DEFENSIVE_ONLY") { xMax = xCtr + 0.3; yMax = 0.25; }
+
+    var w = 720, h = 375, pad = 38, pw = w - pad * 2, ph = h - pad * 2;
     function rx(v) { return pad + ((v - xMin) / Math.max(0.1, xMax - xMin)) * pw; }
     function ry(v) { return pad + ph - ((v - yMin) / Math.max(0.1, yMax - yMin)) * ph; }
     var cx0 = Math.max(pad, Math.min(w - pad, rx(xCtr))), cy0 = Math.max(pad, Math.min(h - pad, ry(yCtr)));
     var p = IQUAD_ANIM_PROG;
-    var nodes = pool.map(function(r) {
-      var ip = interpQuadPoint(r, p);
-      var px0 = rx(ip.x0), py0 = ry(ip.y0), px = rx(ip.hx), py = ry(ip.hy);
-      return { r: r, x0: ip.x0, y0: ip.y0, hx: ip.hx, hy: ip.hy, px0: px0, py0: py0, px: px, py: py, lx: px + 9, ly: py + 3 };
+
+    var enteredLeader = [], enteredFade = [], biggestMover = null, bestDist = -1;
+    var nodes = pool.map(function(e) {
+      var sm = sampleQuadTrail(e, p);
+      var hx = Number(sm.head[0] || 0), hy = Number(sm.head[1] || 0);
+      var prevX = Number(sm.prev[0] || 0), prevY = Number(sm.prev[1] || 0);
+      var qNow = quadOfPoint(hx, hy, xCtr, yCtr);
+      var qPrev = quadOfPoint(prevX, prevY, xCtr, yCtr);
+      var crossed = (qNow !== qPrev);
+      if (crossed && qNow === "LEADER") enteredLeader.push(e.shortLbl);
+      if (crossed && qNow === "FALSE_STRENGTH") enteredFade.push(e.shortLbl);
+      var pStart = sm.pts[0] || sm.prev;
+      var moveDist = Math.hypot(hx - Number(pStart[0] || 0), hy - Number(pStart[1] || 0));
+      if (moveDist > bestDist) { bestDist = moveDist; biggestMover = { e: e, qNow: qNow, dx: hx - Number(pStart[0] || 0), dy: hy - Number(pStart[1] || 0) }; }
+      var px = rx(hx), py = ry(hy);
+      return { e: e, pts: sm.pts, hx: hx, hy: hy, qNow: qNow, crossed: crossed, px: px, py: py, lx: px + 9, ly: py + 3 };
     });
+
+    // Collision avoidance for labels
     for (var it = 0; it < 20; it++) {
       for (var a = 0; a < nodes.length; a++) {
         for (var b = a + 1; b < nodes.length; b++) {
-          if (Math.abs(nodes[a].lx - nodes[b].lx) < 70 && Math.abs(nodes[a].ly - nodes[b].ly) < 14) {
+          if (Math.abs(nodes[a].lx - nodes[b].lx) < 66 && Math.abs(nodes[a].ly - nodes[b].ly) < 13.5) {
             var push = (nodes[a].ly - nodes[b].ly) >= 0 ? 4.2 : -4.2;
             nodes[a].ly += push; nodes[b].ly -= push;
           }
         }
-        nodes[a].lx = Math.max(pad + 4, Math.min(w - pad - 76, nodes[a].lx));
+        nodes[a].lx = Math.max(pad + 4, Math.min(w - pad - 74, nodes[a].lx));
         nodes[a].ly = Math.max(pad + 14, Math.min(h - pad - 6, nodes[a].ly));
       }
     }
-    var defs = '<defs><clipPath id="iq-clip"><rect x="' + pad + '" y="' + pad + '" width="' + pw + '" height="' + ph + '"/></clipPath>'
-      + '<filter id="iq-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-      + '<marker id="iq-arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E5C158"/></marker></defs>';
-    var body = "";
     nodes.sort(function(a, b) {
-      var sa = (a.r.industry === ACTIVE_IQUAD_SPOT) ? 1 : 0;
-      var sb = (b.r.industry === ACTIVE_IQUAD_SPOT) ? 1 : 0;
-      return sa - sb;
+      return ((a.e.key === ACTIVE_IQUAD_SPOT) ? 1 : 0) - ((b.e.key === ACTIVE_IQUAD_SPOT) ? 1 : 0);
     });
+
+    var tourQ = (IQUAD_TOUR_IDX >= 0 && IQUAD_TOUR_IDX < Q_TOUR.length) ? Q_TOUR[IQUAD_TOUR_IDX].q : null;
+    var defs = '<defs><clipPath id="iq-clip"><rect x="' + pad + '" y="' + pad + '" width="' + pw + '" height="' + ph + '"/></clipPath>'
+      + '<filter id="iq-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+      + '<marker id="iq-arr-g" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>'
+      + '<marker id="iq-arr-a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E5C158"/></marker>'
+      + '<marker id="iq-arr-r" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/></marker>'
+      + '<marker id="iq-arr-s" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/></marker>'
+      + '<marker id="iq-guide" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="rgba(229,193,88,0.42)"/></marker></defs>';
+
+    // Clockwise capital-rotation background arc guide
+    var guideArc = '<g pointer-events="none" opacity="' + (IQUAD_ZOOM === "ALL" ? "0.6" : "0.18") + '">'
+      + '<path d="M ' + (cx0 - 95).toFixed(1) + ' ' + (cy0 - 52).toFixed(1) + ' Q ' + cx0.toFixed(1) + ' ' + (cy0 - 85).toFixed(1) + ' ' + (cx0 + 95).toFixed(1) + ' ' + (cy0 - 52).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.28)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 + 108).toFixed(1) + ' ' + (cy0 - 38).toFixed(1) + ' Q ' + (cx0 + 132).toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + (cx0 + 108).toFixed(1) + ' ' + (cy0 + 38).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.24)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 + 95).toFixed(1) + ' ' + (cy0 + 52).toFixed(1) + ' Q ' + cx0.toFixed(1) + ' ' + (cy0 + 85).toFixed(1) + ' ' + (cx0 - 95).toFixed(1) + ' ' + (cy0 + 52).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.22)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 - 108).toFixed(1) + ' ' + (cy0 + 38).toFixed(1) + ' Q ' + (cx0 - 132).toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + (cx0 - 108).toFixed(1) + ' ' + (cy0 - 38).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.24)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '</g>';
+
+    var body = "";
     for (var i = 0; i < nodes.length; i++) {
-      var nd = nodes[i], r = nd.r;
-      var q = r.quadrant;
-      var col = (q === "LEADER") ? "#10b981" : ((q === "EARLY_TURN" || q === "EARLY_TURN_WATCH") ? "#E5C158" : (q === "FALSE_STRENGTH" ? "#fb7185" : (q === "DEFENSIVE_ONLY" ? "#94a3b8" : "#64748b")));
-      var isLit = ACTIVE_IQUAD_SPOT && ACTIVE_IQUAD_SPOT === r.industry;
-      var dimmed = ACTIVE_IQUAD_SPOT && !isLit;
-      var zhLbl = INDUSTRY_ZH_MAP[r.industry] || r.industry;
-      if (zhLbl.length > 9) zhLbl = zhLbl.slice(0, 8) + "…";
-      body += '<g class="iquad-node cursor-pointer" data-ind="' + encodeURIComponent(r.industry) + '" opacity="' + (dimmed ? "0.14" : "1") + '"' + (isLit ? ' filter="url(#iq-glow)"' : '') + '>';
-      var showArrow = isLit || (p != null);
-      if (showArrow && Math.hypot(nd.px - nd.px0, nd.py - nd.py0) > 4) {
-        body += '<circle cx="' + nd.px0.toFixed(1) + '" cy="' + nd.py0.toFixed(1) + '" r="2.8" fill="' + col + '" opacity="0.55" />';
-        body += '<line x1="' + nd.px0.toFixed(1) + '" y1="' + nd.py0.toFixed(1) + '" x2="' + nd.px.toFixed(1) + '" y2="' + nd.py.toFixed(1) + '" stroke="' + (isLit ? "#E5C158" : col) + '" stroke-width="' + (isLit ? "2.4" : "1.4") + '" stroke-dasharray="' + (isLit ? "none" : "3,2") + '" opacity="0.85" marker-end="url(#iq-arr)" />';
+      var nd = nodes[i], e = nd.e;
+      var q = nd.qNow;
+      var col = (q === "LEADER") ? "#10b981" : (q === "EARLY_TURN" ? "#E5C158" : (q === "FALSE_STRENGTH" ? "#fb7185" : "#94a3b8"));
+      var mId = (q === "LEADER") ? "iq-arr-g" : (q === "EARLY_TURN" ? "iq-arr-a" : (q === "FALSE_STRENGTH" ? "iq-arr-r" : "iq-arr-s"));
+      var isLit = ACTIVE_IQUAD_SPOT && ACTIVE_IQUAD_SPOT === e.key;
+      var dimmed = (ACTIVE_IQUAD_SPOT && !isLit) || (tourQ && q !== tourQ);
+      var pixPts = nd.pts.map(function(pt) { return [rx(Number(pt[0] || 0)), ry(Number(pt[1] || 0))]; });
+      body += '<g class="iquad-node cursor-pointer" data-key="' + encodeURIComponent(e.key) + '" opacity="' + (dimmed ? "0.14" : "1") + '"' + (isLit ? ' filter="url(#iq-glow)"' : '') + '>';
+      if ((isLit || p != null || pixPts.length >= 2) && pixPts.length >= 2) {
+        var usePts = (isLit || p != null) ? pixPts : pixPts.slice(-3);
+        var pathD = (typeof buildSmoothSvgPath === "function") ? buildSmoothSvgPath(usePts) : ("M " + usePts.map(function(z){return z[0].toFixed(1)+","+z[1].toFixed(1);}).join(" L "));
+        body += '<path d="' + pathD + '" fill="none" stroke="' + (isLit ? "#E5C158" : col) + '" stroke-width="' + (isLit ? "2.8" : (p != null ? "1.9" : "1.3")) + '" stroke-linecap="round" opacity="' + (isLit ? "0.95" : "0.62") + '" marker-end="url(#' + mId + ')" />';
+        if (isLit || p != null) {
+          for (var hi = 0; hi < usePts.length - 1; hi++) {
+            var op = (0.2 + (hi + 1) / usePts.length * 0.55).toFixed(2);
+            body += '<circle cx="' + usePts[hi][0].toFixed(1) + '" cy="' + usePts[hi][1].toFixed(1) + '" r="' + (isLit ? "2.6" : "1.9") + '" fill="' + col + '" opacity="' + op + '" />';
+          }
+        }
       }
-      body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="' + (isLit ? "6.2" : "4.5") + '" fill="' + col + '" stroke="' + (isLit ? "#ffffff" : "#070b0a") + '" stroke-width="' + (isLit ? "1.8" : "1.2") + '" />';
+      if (nd.crossed && !dimmed && p != null) {
+        body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="8" fill="none" stroke="' + col + '" class="v60-cross-pulse" />';
+      }
+      body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="' + (isLit ? "6.2" : (nd.crossed && p != null ? "5.4" : "4.4")) + '" fill="' + col + '" stroke="' + (isLit ? "#ffffff" : "#070b0a") + '" stroke-width="' + (isLit ? "1.8" : "1.2") + '" />';
       if (!dimmed || isLit) {
-        body += '<text x="' + nd.lx.toFixed(1) + '" y="' + nd.ly.toFixed(1) + '" fill="' + (isLit ? "#E5C158" : "#e2e8f0") + '" font-size="' + (isLit ? "12" : "10.5") + '" font-weight="bold">' + zhLbl + '</text>';
+        body += '<text x="' + nd.lx.toFixed(1) + '" y="' + nd.ly.toFixed(1) + '" fill="' + (isLit ? "#E5C158" : (nd.crossed && p != null ? "#ffffff" : "#e2e8f0")) + '" font-size="' + (isLit || (nd.crossed && p != null) ? "11.5" : "10") + '" font-weight="bold">' + v60Esc(e.shortLbl) + '</text>';
       }
       body += '</g>';
     }
+
+    var opLead = (tourQ && tourQ !== "LEADER") ? "0.02" : (tourQ === "LEADER" ? "0.18" : "0.06");
+    var opEarly = (tourQ && tourQ !== "EARLY_TURN") ? "0.02" : (tourQ === "EARLY_TURN" ? "0.18" : "0.06");
+    var opFade = (tourQ && tourQ !== "FALSE_STRENGTH") ? "0.02" : (tourQ === "FALSE_STRENGTH" ? "0.18" : "0.06");
+    var opDef = (tourQ && tourQ !== "DEFENSIVE_ONLY") ? "0.02" : (tourQ === "DEFENSIVE_ONLY" ? "0.18" : "0.06");
+    var modeLbl = (IQUAD_ENTITY_MODE === "theme" && atlasThemes.length) ? "主題地圖" : "行業動力";
     svgBox.innerHTML = '<svg id="iquad-svg-el" viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[460px] select-none">' + defs
-      + '<rect x="' + cx0 + '" y="' + pad + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(16,185,129,0.06)" />'
-      + '<rect x="' + pad + '" y="' + pad + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(229,193,88,0.06)" />'
-      + '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(244,63,94,0.06)" />'
-      + '<rect x="' + pad + '" y="' + cy0 + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(100,116,139,0.06)" />'
+      + '<rect x="' + cx0 + '" y="' + pad + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(16,185,129,' + opLead + ')" />'
+      + '<rect x="' + pad + '" y="' + pad + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(229,193,88,' + opEarly + ')" />'
+      + '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(244,63,94,' + opFade + ')" />'
+      + '<rect x="' + pad + '" y="' + cy0 + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(100,116,139,' + opDef + ')" />'
+      + guideArc
       + '<line x1="' + pad + '" y1="' + cy0 + '" x2="' + (w - pad) + '" y2="' + cy0 + '" stroke="#475569" stroke-dasharray="4,4" />'
       + '<line x1="' + cx0 + '" y1="' + pad + '" x2="' + cx0 + '" y2="' + (h - pad) + '" stroke="#475569" stroke-dasharray="4,4" />'
-      + '<text x="' + (w - pad - 6) + '" y="' + (pad + 14) + '" text-anchor="end" fill="#10b981" font-size="10" font-weight="bold">🔥 主力熱炒（強股多＋繼續升）</text>'
-      + '<text x="' + (pad + 6) + '" y="' + (pad + 14) + '" text-anchor="start" fill="#E5C158" font-size="10" font-weight="bold">🌱 資金偷步（低位開始轉強）</text>'
-      + '<text x="' + (w - pad - 6) + '" y="' + (h - pad - 6) + '" text-anchor="end" fill="#fb7185" font-size="10" font-weight="bold">⚠️ 高位退潮（高密度但轉弱）</text>'
-      + '<text x="' + (pad + 6) + '" y="' + (h - pad - 6) + '" text-anchor="start" fill="#94a3b8" font-size="10" font-weight="bold">🛡️ 避險防守（少強股／抗跌）</text>'
-      + '<text x="' + (w / 2) + '" y="' + (h - 9) + '" text-anchor="middle" fill="#64748b" font-size="10">行業動力四象圖 (X: 強股密度 Lift · Y: 近 21 日轉強/轉弱 ΔLift)</text>'
+      + '<text x="' + (w - pad - 6) + '" y="' + (pad + 14) + '" text-anchor="end" fill="#10b981" font-size="10.5" font-weight="bold">🔥 主力熱炒（強股多＋繼續升）</text>'
+      + '<text x="' + (pad + 6) + '" y="' + (pad + 14) + '" text-anchor="start" fill="#E5C158" font-size="10.5" font-weight="bold">🌱 資金偷步（低位開始轉強）</text>'
+      + '<text x="' + (w - pad - 6) + '" y="' + (h - pad - 6) + '" text-anchor="end" fill="#fb7185" font-size="10.5" font-weight="bold">⚠️ 高位退潮（高密度但轉弱）</text>'
+      + '<text x="' + (pad + 6) + '" y="' + (h - pad - 6) + '" text-anchor="start" fill="#94a3b8" font-size="10.5" font-weight="bold">❄️ 冷清／避險（少強股）</text>'
+      + '<text x="' + (w / 2) + '" y="' + (h - 9) + '" text-anchor="middle" fill="#64748b" font-size="10">' + modeLbl + '四象雷達 · 順時針資金流向 (X: 強股密度 · Y: 近 21 日轉強/轉弱)</text>'
       + '<g clip-path="url(#iq-clip)">' + body + '</g></svg>';
-    if (spotBar) {
-      var spotRow = ACTIVE_IQUAD_SPOT ? rows.find(function(x) { return x.industry === ACTIVE_IQUAD_SPOT; }) : null;
-      if (spotRow) {
-        var lPrev = Number(spotRow.lift_21d_ago != null ? spotRow.lift_21d_ago : spotRow.lift || 0);
-        var lNow = Number(spotRow.lift || 0);
-        var dLift = Number(spotRow.delta_lift || 0);
-        spotBar.innerHTML = '<div class="flex flex-wrap items-center gap-2"><span>💡 已著燈：<b class="text-[#E5C158]">' + indZhPlain(spotRow.industry) + '</b></span>'
-          + '<span class="text-xs font-mono-hud text-slate-200">強股密度 ' + lPrev.toFixed(2) + 'x → <b>' + lNow.toFixed(2) + 'x</b> (<span class="' + pctClass(dLift) + '">' + (dLift >= 0 ? "+" : "") + dLift.toFixed(2) + '</span>)</span></div>'
-          + '<button type="button" id="btn-iquad-clear" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-xs font-bold text-slate-200 hover:text-white">✕ 恢復全景</button>';
-        var cb = document.getElementById("btn-iquad-clear");
-        if (cb) cb.onclick = function() { ACTIVE_IQUAD_SPOT = null; renderIndustryQuadSvg(); };
-      } else {
-        spotBar.innerHTML = '<span>撳任何行業圓點或下方分類卡即可「著燈」睇 4 週移動軌跡（其他會變暗）＋展開子行業。</span>';
+
+    // Dynamic Cantonese narration caption
+    if (narrBar) {
+      var qtDates = (IQUAD_ENTITY_MODE === "theme" && Array.isArray(atlasObj.quad_trail_dates)) ? atlasObj.quad_trail_dates : (im.quad_trail_dates || []);
+      var wkIdx = p == null ? (qtDates.length - 1) : Math.round(p * Math.max(0, qtDates.length - 1));
+      var wkTag = qtDates[wkIdx] ? qtDates[wkIdx] : (p == null ? "今日" : ("W-" + Math.round((1 - p) * 4)));
+      var nParts = [];
+      if (enteredLeader.length) nParts.push('<b class="text-emerald-300">' + enteredLeader.slice(0, 2).join("、") + '</b> 衝入 🔥主力熱炒');
+      if (enteredFade.length) nParts.push('<b class="text-rose-300">' + enteredFade.slice(0, 2).join("、") + '</b> 跌入 ⚠️高位退潮（有貨守止賺、無貨忌追）');
+      if (!nParts.length && biggestMover) {
+        var mvDir = biggestMover.dx >= 0 ? "轉強擴張" : "收縮轉弱";
+        nParts.push('最大移動：<b class="text-[#E5C158]">' + v60Esc(biggestMover.e.label) + '</b> ' + mvDir + '（強股密度變化 ' + (biggestMover.dx >= 0 ? "+" : "") + biggestMover.dx.toFixed(2) + 'x）');
       }
+      narrBar.innerHTML = '<span class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[#E5C158] font-mono-hud text-[11px] font-bold shrink-0">📍 ' + wkTag + '</span>'
+        + '<span class="text-xs text-slate-200">' + (nParts.join("；") || "各板塊穩步輪動中。") + '</span>';
     }
+
+    if (animFrameOnly) return;
+
+    // Bind SVG clicks
     svgBox.querySelectorAll(".iquad-node").forEach(function(g) {
       g.addEventListener("click", function(ev) {
         ev.stopPropagation();
-        var indNm = decodeURIComponent(g.getAttribute("data-ind") || "");
-        ACTIVE_IQUAD_SPOT = (ACTIVE_IQUAD_SPOT === indNm) ? null : indNm;
-        renderIndustryQuadSvg();
-        if (ACTIVE_IQUAD_SPOT) openIndustrySubDrawer(ACTIVE_IQUAD_SPOT);
+        var k = decodeURIComponent(g.getAttribute("data-key") || "");
+        ACTIVE_IQUAD_SPOT = (ACTIVE_IQUAD_SPOT === k) ? null : k;
+        renderIndustryQuadSvg(false);
+        if (ACTIVE_IQUAD_SPOT) {
+          var ent = allEnts.find(function(x) { return x.key === ACTIVE_IQUAD_SPOT; });
+          if (ent && ent.isTheme) {
+            openThemeDrawer({
+              title: "🗺️ " + ent.raw.name_zh + " (" + (ent.raw.etf || "--") + ")",
+              subtitle: (ent.raw.lifecycle_zh || "") + " · RS #" + (ent.raw.rs_rank || "--") + " · 近21日 vs SPY " + ((ent.raw.rel21 >= 0 ? "+" : "") + Number(ent.raw.rel21 || 0).toFixed(1)) + "%",
+              sectionName: ent.raw.name_zh,
+              tickers: ent.raw.members || ent.raw.top_tickers || [],
+              context: { kind: "theme", name: ent.raw.name_zh, lifecycle: ent.raw.lifecycle, rel21: ent.raw.rel21, rs_rank: ent.raw.rs_rank, tickers: (ent.raw.top_tickers || []).slice(0, 8) }
+            });
+          } else if (ent) {
+            openIndustrySubDrawer(ent.key);
+          }
+        }
       });
     });
     var svgEl = document.getElementById("iquad-svg-el");
-    if (svgEl) svgEl.addEventListener("click", function() { if (ACTIVE_IQUAD_SPOT) { ACTIVE_IQUAD_SPOT = null; renderIndustryQuadSvg(); } });
+    if (svgEl) svgEl.addEventListener("click", function() { if (ACTIVE_IQUAD_SPOT) { ACTIVE_IQUAD_SPOT = null; renderIndustryQuadSvg(false); } });
+
+    if (spotBar) {
+      var spotEnt = ACTIVE_IQUAD_SPOT ? allEnts.find(function(x) { return x.key === ACTIVE_IQUAD_SPOT; }) : null;
+      if (spotEnt) {
+        var advice = spotEnt.quadrant === "LEADER" ? "主力熱炒：跟勢睇未延伸龍頭。" : (spotEnt.quadrant === "EARLY_TURN" ? "偷步觀察：等企穩 21EMA 小注試。" : (spotEnt.quadrant === "FALSE_STRENGTH" ? "高位退潮：有貨守緊止賺，無貨忌追。" : "冷清區：暫時觀望。"));
+        spotBar.innerHTML = '<div class="flex flex-wrap items-center gap-2"><span>💡 已鎖定：<b class="text-[#E5C158]">' + v60Esc(spotEnt.label) + '</b></span>'
+          + '<span class="text-xs font-mono-hud text-slate-200">' + spotEnt.lift_21d_ago.toFixed(2) + 'x → <b>' + spotEnt.lift.toFixed(2) + 'x</b> (<span class="' + pctClass(spotEnt.delta_lift) + '">' + (spotEnt.delta_lift >= 0 ? "+" : "") + spotEnt.delta_lift.toFixed(2) + '</span>)</span>'
+          + '<span class="text-xs text-amber-200 font-semibold">· ' + advice + '</span></div>'
+          + '<button type="button" id="btn-iquad-clear" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-xs font-bold text-slate-200 hover:text-white">✕ 恢復全景</button>';
+        var cb = document.getElementById("btn-iquad-clear");
+        if (cb) cb.onclick = function() { ACTIVE_IQUAD_SPOT = null; renderIndustryQuadSvg(false); };
+      } else {
+        spotBar.innerHTML = '<span>撳任何圓點或分類卡即可「著燈」鎖定 4 週軌跡＋直接拉開迷你陰陽燭卡抽屜。</span>';
+      }
+    }
   }
 
-  window.playIndustryQuadAnimation = function() {
+  window.playIndustryQuadAnimation = function(startProg) {
     if (IQUAD_ANIM_RAF) cancelAnimationFrame(IQUAD_ANIM_RAF);
+    IQUAD_ANIM_PAUSED = false;
+    var pauseBtn = document.getElementById("btn-iquad-pause");
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      IQUAD_ANIM_PROG = null; renderIndustryQuadSvg(); return;
+      IQUAD_ANIM_PROG = null; renderIndustryQuadSvg(false); return;
     }
+    if (pauseBtn) { pauseBtn.classList.remove("hidden"); pauseBtn.textContent = "⏸ 暫停"; }
     var badge = document.getElementById("iquad-anim-badge");
     var scEl = document.getElementById("iquad-scrubber");
-    var start = null, dur = 1900;
+    var scLbl = document.getElementById("iquad-scrub-lbl");
+    var baseDur = 8000 / (IQUAD_SPEEDS[IQUAD_SPEED_IDX] || 1.0);
+    var initP = (typeof startProg === "number" && startProg >= 0 && startProg < 0.99) ? startProg : 0;
+    var start = null;
     function step(ts) {
-      if (!start) start = ts;
-      var t = Math.min(1, (ts - start) / dur);
-      IQUAD_ANIM_PROG = 1 - Math.pow(1 - t, 3);
+      if (IQUAD_ANIM_PAUSED) return;
+      if (!start) start = ts - initP * baseDur;
+      var t = Math.min(1, (ts - start) / baseDur);
+      IQUAD_ANIM_PROG = t < 0.85 ? (t / 0.85) * 0.92 : (0.92 + (1 - Math.pow(1 - (t - 0.85) / 0.15, 2)) * 0.08);
       if (scEl) scEl.value = Math.round(IQUAD_ANIM_PROG * 100);
-      if (badge) badge.textContent = "🎬 4週輪動回放：" + Math.round(IQUAD_ANIM_PROG * 100) + "%";
-      renderIndustryQuadSvg();
+      if (scLbl) scLbl.textContent = IQUAD_ANIM_PROG >= 0.98 ? "最新" : ("W-" + Math.round((1 - IQUAD_ANIM_PROG) * 4));
+      if (badge) badge.textContent = "🎬 回放中 " + Math.round(IQUAD_ANIM_PROG * 100) + "%";
+      renderIndustryQuadSvg(true);
       if (t < 1) {
         IQUAD_ANIM_RAF = requestAnimationFrame(step);
       } else {
         IQUAD_ANIM_PROG = null;
         IQUAD_ANIM_RAF = null;
+        if (pauseBtn) pauseBtn.classList.add("hidden");
         if (badge) badge.textContent = "✅ 已定格最新位置";
-        renderIndustryQuadSvg();
+        if (scLbl) scLbl.textContent = "最新";
+        renderIndustryQuadSvg(false);
       }
     }
     IQUAD_ANIM_RAF = requestAnimationFrame(step);
   };
 
-  if (ACTIVE_IVIEW === "quad") {
+  function updateQuadTourUi() {
+    var boxT = document.getElementById("iquad-tour-box");
+    if (!boxT) return;
+    if (IQUAD_TOUR_IDX < 0 || IQUAD_TOUR_IDX >= Q_TOUR.length) {
+      boxT.classList.add("hidden");
+      return;
+    }
+    var step = Q_TOUR[IQUAD_TOUR_IDX];
+    boxT.classList.remove("hidden");
+    boxT.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2">'
+      + '<div><span class="text-sm font-extrabold text-[#E5C158]">' + step.title + '</span><span class="text-xs text-slate-400 ml-2">(' + (IQUAD_TOUR_IDX + 1) + '/4)</span><p class="text-xs text-slate-100 mt-0.5">' + step.desc + '</p></div>'
+      + '<div class="flex items-center gap-1.5">'
+      + '<button type="button" id="btn-iq-tour-next" class="px-2.5 py-1 rounded hud-btn-gold text-xs font-bold">' + (IQUAD_TOUR_IDX < 3 ? "⏭ 下一格" : "✅ 完成") + '</button>'
+      + '<button type="button" id="btn-iq-tour-stop" class="px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-xs text-slate-300 font-bold">✕ 結束</button></div></div>';
+    var nxt = document.getElementById("btn-iq-tour-next");
+    var stp = document.getElementById("btn-iq-tour-stop");
+    if (nxt) nxt.onclick = function() {
+      if (IQUAD_TOUR_TIMER) clearTimeout(IQUAD_TOUR_TIMER);
+      if (IQUAD_TOUR_IDX < 3) { IQUAD_TOUR_IDX++; updateQuadTourUi(); renderIndustryQuadSvg(false); scheduleNextTourStep(); }
+      else { IQUAD_TOUR_IDX = -1; updateQuadTourUi(); renderIndustryQuadSvg(false); }
+    };
+    if (stp) stp.onclick = function() {
+      if (IQUAD_TOUR_TIMER) clearTimeout(IQUAD_TOUR_TIMER);
+      IQUAD_TOUR_IDX = -1; updateQuadTourUi(); renderIndustryQuadSvg(false);
+    };
+  }
+  function scheduleNextTourStep() {
+    if (IQUAD_TOUR_TIMER) clearTimeout(IQUAD_TOUR_TIMER);
+    IQUAD_TOUR_TIMER = setTimeout(function() {
+      if (IQUAD_TOUR_IDX < 0) return;
+      if (IQUAD_TOUR_IDX < 3) { IQUAD_TOUR_IDX++; updateQuadTourUi(); renderIndustryQuadSvg(false); scheduleNextTourStep(); }
+      else { IQUAD_TOUR_IDX = -1; updateQuadTourUi(); renderIndustryQuadSvg(false); }
+    }, 3500);
+  }
+
+  // ==================== P4: THEME ATLAS HEAT GRID + LIFECYCLE CLOCK ====================
+  if (ACTIVE_IVIEW === "atlas") {
+    var catFilter = window.V60_ATLAS_CAT || "ALL";
+    var strongOnly = !!window.V60_ATLAS_STRONG_ONLY;
+    var qSearch = String(window.V60_ATLAS_QUERY || "").trim().toUpperCase();
+    var selectedSet = window.V60_ATLAS_SELECTED || {};
+    var selKeys = Object.keys(selectedSet).filter(function(k) { return selectedSet[k]; });
+    var cats = Array.isArray(atlasObj.categories) && atlasObj.categories.length ? atlasObj.categories : [];
+    var filtered = atlasThemes.filter(function(t) {
+      if (catFilter !== "ALL" && t.category !== catFilter) return false;
+      if (strongOnly && !(t.lifecycle === "EMERGING" || t.lifecycle === "ACCELERATING")) return false;
+      if (qSearch) {
+        var hitNm = String(t.name_zh || "").toUpperCase().indexOf(qSearch) >= 0 || String(t.id || "").toUpperCase().indexOf(qSearch) >= 0 || String(t.etf || "").toUpperCase().indexOf(qSearch) >= 0;
+        var hitTk = (t.members || []).some(function(m) { return String(m).toUpperCase().indexOf(qSearch) >= 0; });
+        if (!hitNm && !hitTk) return false;
+      }
+      return true;
+    });
+
+    var atlasHtml = '<div class="space-y-3">';
+    if (!atlasThemes.length) {
+      atlasHtml += '<div class="p-3.5 rounded-[3px] bg-amber-950/35 border border-[#C9A24D]/60 text-xs text-amber-100 space-y-1">'
+        + '<div class="font-extrabold text-sm text-[#E5C158]">🗺️ 41 個主題地圖後端已就緒（等待下次 Screener 運行自動填入）</div>'
+        + '<p>P1 已喺 `qm-screener-auto` 部署網絡安全、量子運算、太空衛星、核能 SMR 等 41 個三層去雜訊主題；下個交易日早上跑完 `daily_qm_screener.yml` 後呢度會自動出現完整熱力格與生命週期時鐘。</p></div>';
+    } else {
+      var lcCounts = (atlasObj.summary && atlasObj.summary.lifecycle_counts) || {};
+      atlasHtml += '<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[3px] bg-[#080e0c] border border-[#243B2E]">'
+        + '<div class="flex flex-wrap items-center gap-1.5">'
+        + '<button type="button" data-acat="ALL" class="v60-acat-btn px-2 py-1 rounded text-xs font-bold ' + (catFilter === "ALL" ? "bg-amber-500/20 text-[#E5C158] border border-[#C9A24D]/60" : "bg-[#132019] text-slate-300 border border-[#243B2E]") + '">全部 (' + atlasThemes.length + ')</button>'
+        + cats.map(function(ct) {
+            return '<button type="button" data-acat="' + v60Esc(ct) + '" class="v60-acat-btn px-2 py-1 rounded text-xs font-bold ' + (catFilter === ct ? "bg-amber-500/20 text-[#E5C158] border border-[#C9A24D]/60" : "bg-[#132019] text-slate-300 border border-[#243B2E]") + '">' + v60Esc(ct) + '</button>';
+          }).join("")
+        + '</div>'
+        + '<div class="flex flex-wrap items-center gap-2">'
+        + '<label class="flex items-center gap-1 text-xs text-slate-300 font-semibold cursor-pointer"><input id="v60-atlas-strong" type="checkbox"' + (strongOnly ? ' checked' : '') + ' class="accent-amber-400" />只睇萌芽/加速</label>'
+        + '<input id="v60-atlas-search" type="text" value="' + v60Esc(window.V60_ATLAS_QUERY || "") + '" placeholder="搜主題或代號 (如 IONQ)" class="hud-input w-40 px-2 py-1 text-xs font-mono-hud" />'
+        + '</div></div>';
+
+      atlasHtml += '<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-hud text-slate-300 px-1">'
+        + '<div class="flex flex-wrap items-center gap-2">'
+        + '<span>🌱 萌芽 <b>' + (lcCounts.EMERGING || 0) + '</b></span>'
+        + '<span class="text-emerald-300">🚀 加速 <b>' + (lcCounts.ACCELERATING || 0) + '</b></span>'
+        + '<span class="text-rose-300">🔥 擠迫(勿追) <b>' + (lcCounts.CROWDED || 0) + '</b></span>'
+        + '<span class="text-slate-400">🥀 衰退 <b>' + (lcCounts.FADING || 0) + '</b></span>'
+        + '</div>'
+        + (selKeys.length ? '<div class="flex items-center gap-1.5"><span class="text-[#E5C158] font-bold">已選 ' + selKeys.length + ' 個</span>'
+            + '<button type="button" id="v60-atlas-export-sel" class="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold">📥 匯出已選主題 TV (.txt)</button>'
+            + '<button type="button" id="v60-atlas-clear-sel" class="px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-300">清除</button></div>' : '<span class="text-slate-500 text-[11px]">剔選左上角可多選匯出 TradingView</span>')
+        + '</div>';
+
+      atlasHtml += '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">';
+      filtered.forEach(function(t) {
+        var r21 = Number(t.rel21 || 0);
+        var bg = r21 >= 6 ? "rgba(16,185,129,0.22)" : (r21 >= 2 ? "rgba(16,185,129,0.11)" : (r21 <= -6 ? "rgba(244,63,94,0.22)" : (r21 <= -2 ? "rgba(244,63,94,0.11)" : "rgba(15,25,20,0.85)")));
+        var isSel = !!selectedSet[t.id];
+        var spanCls = (Number(t.n || 0) >= 28 && !qSearch) ? "sm:col-span-2" : "";
+        var w1 = t.rs_rank_1w_chg;
+        var w1Txt = (w1 != null) ? ('<span class="' + pctClass(w1) + '">' + (w1 >= 0 ? "▲+" : "▼") + w1 + '</span>') : "";
+        var etfTxt = t.etf ? (t.etf + (t.etf_ret21 != null ? (' ' + (t.etf_ret21 >= 0 ? "+" : "") + t.etf_ret21 + '%') : '')) : '';
+        atlasHtml += '<div data-tid="' + v60Esc(t.id) + '" style="background:' + bg + '" class="v60-atlas-tile ' + spanCls + ' cursor-pointer p-3 rounded-[3px] border border-[#243B2E] hover:border-[#E5C158]/80 flex flex-col justify-between gap-2 transition ' + (isSel ? 'v60-tile-selected' : '') + '">'
+          + '<div class="flex items-start justify-between gap-2">'
+          + '<div class="flex items-start gap-2 min-w-0">'
+          + '<input type="checkbox" data-selid="' + v60Esc(t.id) + '" class="v60-atlas-chk mt-1 accent-[#E5C158] shrink-0"' + (isSel ? ' checked' : '') + ' title="勾選以批次匯出 TV 清單" />'
+          + '<div class="min-w-0"><div class="text-sm font-extrabold text-white leading-tight truncate">' + v60Esc(t.name_zh) + '</div>'
+          + '<div class="text-[10px] text-slate-300 mt-0.5">' + v60Esc(t.category) + ' · ' + (t.n || 0) + ' 股' + (etfTxt ? (' · ' + v60Esc(etfTxt)) : '') + '</div></div></div>'
+          + v60LifecycleClockSvg(t.lifecycle, t.clock_deg)
+          + '</div>'
+          + '<div class="flex flex-wrap items-center justify-between gap-1 text-xs font-mono-hud">'
+          + '<span class="font-extrabold ' + pctClass(r21) + '">21D vs SPY ' + (r21 >= 0 ? "+" : "") + r21.toFixed(1) + '%</span>'
+          + '<span class="text-sky-300 font-bold">RS #' + (t.rs_rank || "--") + ' ' + w1Txt + '</span></div>'
+          + '<div class="flex flex-wrap items-center justify-between gap-1">'
+          + v60LifecyclePill(t.lifecycle, t.lifecycle_zh)
+          + '<span class="text-[10px] font-mono-hud text-slate-300">&gt;21E: ' + Number(t.pct_above_21ema || 0).toFixed(0) + '%</span></div>'
+          + (t.lifecycle === "CROWDED" ? '<div class="text-[10px] font-bold text-rose-200 bg-rose-950/60 border border-rose-500/40 rounded px-1.5 py-0.5">⚠️ 熱但擠迫，等回調先，唔好追高</div>' : '')
+          + '</div>';
+      });
+      atlasHtml += '</div>';
+    }
+
+    // Bottom section: Emergent Clusters (overlap annotated)
+    if (themes.length) {
+      atlasHtml += '<div class="pt-3 border-t border-[#1e3126] space-y-2"><div class="text-xs font-extrabold text-amber-300">🆕 系統新發現（自動相關性聚類 · 未命名）</div>'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">'
+        + themes.map(function(c, idx) {
+            var ov = overlapMap[c.name];
+            var ovTag = (ov && ov.matched_atlas_id) ? ('<span class="text-[10px] text-sky-300">🔗 已涵蓋 (' + ov.overlap_pct + '%)</span>') : '<span class="text-[10px] text-emerald-300">✨ 全新未命名題材</span>';
+            return '<div data-emidx="' + idx + '" class="v60-atlas-em cursor-pointer p-2.5 rounded-[3px] bg-[#0b1310] border border-[#243B2E] hover:border-[#E5C158]/70 space-y-1">'
+              + '<div class="text-xs font-extrabold text-white leading-tight">' + indZhPlain(c.name) + '</div>'
+              + '<div class="flex items-center justify-between text-[10px] font-mono-hud text-slate-400"><span>' + c.size + ' 股 · RS ' + c.med_rs + '</span>' + ovTag + '</div>'
+              + '<div class="flex flex-wrap gap-1">' + (c.top_tickers || []).slice(0, 3).map(function(tk) { return '<span class="px-1.5 py-0.5 rounded bg-[#14221c] text-[#E5C158] text-[10px] font-mono-hud font-bold">' + v60Esc(tk) + '</span>'; }).join("") + '</div></div>';
+          }).join("")
+        + '</div></div>';
+    }
+    atlasHtml += '</div>';
+    box.innerHTML = atlasHtml;
+
+    // Bind Atlas events
+    box.querySelectorAll(".v60-acat-btn").forEach(function(b) {
+      b.addEventListener("click", function() { window.V60_ATLAS_CAT = b.getAttribute("data-acat"); renderIndustryAndThemes(); });
+    });
+    var stChk = document.getElementById("v60-atlas-strong");
+    if (stChk) stChk.addEventListener("change", function() { window.V60_ATLAS_STRONG_ONLY = !!stChk.checked; renderIndustryAndThemes(); });
+    var srEl = document.getElementById("v60-atlas-search");
+    if (srEl) srEl.addEventListener("input", function() {
+      window.V60_ATLAS_QUERY = srEl.value;
+      clearTimeout(window._v60SrT);
+      window._v60SrT = setTimeout(function() { renderIndustryAndThemes(); var el2 = document.getElementById("v60-atlas-search"); if (el2) { el2.focus(); el2.setSelectionRange(el2.value.length, el2.value.length); } }, 120);
+    });
+    box.querySelectorAll(".v60-atlas-chk").forEach(function(chk) {
+      chk.addEventListener("click", function(ev) { ev.stopPropagation(); });
+      chk.addEventListener("change", function() {
+        var id = chk.getAttribute("data-selid");
+        if (!window.V60_ATLAS_SELECTED) window.V60_ATLAS_SELECTED = {};
+        if (chk.checked) window.V60_ATLAS_SELECTED[id] = true;
+        else delete window.V60_ATLAS_SELECTED[id];
+        renderIndustryAndThemes();
+      });
+    });
+    var expSelBtn = document.getElementById("v60-atlas-export-sel");
+    if (expSelBtn) expSelBtn.onclick = function() {
+      var secs = [];
+      atlasThemes.forEach(function(t) {
+        if (selectedSet[t.id]) secs.push({ title: t.name_zh, tickers: t.members || t.top_tickers || [] });
+      });
+      var dt = (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "LATEST";
+      window.v60DownloadTvSections(secs, "QM_Selected_Themes_" + dt + ".txt");
+    };
+    var clrSelBtn = document.getElementById("v60-atlas-clear-sel");
+    if (clrSelBtn) clrSelBtn.onclick = function() { window.V60_ATLAS_SELECTED = {}; renderIndustryAndThemes(); };
+    box.querySelectorAll(".v60-atlas-tile").forEach(function(tile) {
+      tile.addEventListener("click", function(ev) {
+        if (ev.target && ev.target.closest && ev.target.closest(".v60-atlas-chk")) return;
+        var tid = tile.getAttribute("data-tid");
+        var t = atlasThemes.find(function(x) { return x.id === tid; });
+        if (!t) return;
+        openThemeDrawer({
+          title: "🗺️ " + t.name_zh + (t.etf ? (" (" + t.etf + ")") : ""),
+          subtitle: (t.lifecycle_zh || "") + " · " + (t.n || 0) + " 股 · RS #" + (t.rs_rank || "--") + " · 21D vs SPY " + ((t.rel21 >= 0 ? "+" : "") + Number(t.rel21 || 0).toFixed(1)) + "% · >21EMA " + Number(t.pct_above_21ema || 0).toFixed(0) + "%" + (t.lifecycle === "CROWDED" ? " · ⚠️ 擠迫勿追" : ""),
+          sectionName: t.name_zh,
+          tickers: t.members || t.top_tickers || [],
+          context: { kind: "theme", name: t.name_zh, lifecycle: t.lifecycle, rel21: t.rel21, rs_rank: t.rs_rank, pct_above_21ema: t.pct_above_21ema, tickers: (t.top_tickers || []).slice(0, 8) }
+        });
+      });
+    });
+    box.querySelectorAll(".v60-atlas-em").forEach(function(card) {
+      card.addEventListener("click", function() {
+        var c = themes[Number(card.getAttribute("data-emidx"))];
+        if (!c) return;
+        var mems = (Array.isArray(c.members) && c.members.length) ? c.members : (c.top_tickers || []);
+        openThemeDrawer({
+          title: "🆕 系統新發現：" + indZhPlain(c.name),
+          subtitle: "股數 " + c.size + " · RS " + c.med_rs,
+          sectionName: "Emergent_" + String(c.name || "Group").replace(/\s+/g, "_"),
+          tickers: mems,
+          context: { kind: "theme", name: c.name, ret21: c.med_ret21, rs_rank: c.med_rs, tickers: mems.slice(0, 8) }
+        });
+      });
+    });
+  } else if (ACTIVE_IVIEW === "quad") {
     var qs = im.quadrants || {};
     var qDefs = [
       ["LEADER", "🔥 主力熱炒（強股扎堆＋仲喺度轉強）", "border-emerald-700/50 text-emerald-300"],
       ["EARLY_TURN", "🌱 資金偷步（低位開始有資金流入）", "border-amber-600/50 text-[#E5C158]"],
       ["FALSE_STRENGTH", "⚠️ 高位退潮（之前熱但開始轉弱）", "border-rose-700/50 text-rose-300"],
-      ["DEFENSIVE_ONLY", "🛡️ 避險防守（少強股／抗跌為主）", "border-slate-600/60 text-slate-300"],
+      ["DEFENSIVE_ONLY", "❄️ 冷清／避險（少強股／抗跌為主）", "border-slate-600/60 text-slate-300"],
     ];
     box.innerHTML =
       '<div id="ind-quad-panel" class="rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 mb-3 space-y-2">'
       + '<div class="flex flex-wrap items-center justify-between gap-2">'
-      + '<div class="flex flex-wrap items-center gap-2">'
-      + '<button type="button" id="btn-iquad-play" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold font-mono-hud">▶ 播放 4 週輪動動畫</button>'
+      + '<div class="flex flex-wrap items-center gap-1.5">'
+      + '<button type="button" id="btn-iquad-play" class="px-2.5 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold font-mono-hud">▶ 慢鏡回放 (8秒)</button>'
+      + '<button type="button" id="btn-iquad-pause" class="hidden px-2 py-1 rounded-[3px] hud-btn text-xs font-extrabold font-mono-hud text-amber-200">⏸ 暫停</button>'
+      + '<button type="button" id="btn-iquad-speed" class="px-2 py-1 rounded-[3px] bg-[#132019] border border-[#243B2E] text-xs font-bold font-mono-hud text-sky-300">' + IQUAD_SPEED_LABELS[IQUAD_SPEED_IDX] + '</button>'
+      + '<button type="button" id="btn-iquad-tour" class="px-2 py-1 rounded-[3px] bg-[#132019] border border-[#C9A24D]/50 text-xs font-bold text-[#E5C158]">🎓 15秒睇明四象限</button>'
       + '<span id="iquad-anim-badge" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[11px] font-mono-hud text-slate-300">定格：最新位置</span>'
       + '</div>'
-      + '<label class="flex items-center gap-1.5 text-xs text-slate-300 font-semibold cursor-pointer"><input id="iquad-show-all" type="checkbox"' + (IQUAD_SHOW_ALL ? " checked" : "") + ' class="accent-amber-400" />顯示全部 44 個行業</label>'
-      + '</div>'
-      + '<div class="flex items-center gap-2 px-2 py-1 rounded bg-[#0c1510] border border-[#1f3227] text-[11px] font-mono-hud">'
-      + '<span class="text-[#E5C158] font-bold shrink-0">⏱ 4週時間軸</span>'
+      + '<div class="flex flex-wrap items-center gap-2">'
+      + '<div class="flex bg-[#0c1510] p-0.5 rounded border border-[#243B2E] text-xs font-bold">'
+      + '<button type="button" data-qmode="industry" class="v60-qmode-btn px-2 py-0.5 rounded ' + (IQUAD_ENTITY_MODE === "industry" ? "bg-amber-500/20 text-[#E5C158]" : "text-slate-400") + '">行業 (' + rows.length + ')</button>'
+      + '<button type="button" data-qmode="theme" class="v60-qmode-btn px-2 py-0.5 rounded ' + (IQUAD_ENTITY_MODE === "theme" ? "bg-amber-500/20 text-[#E5C158]" : "text-slate-400") + '">主題 (' + atlasThemes.length + ')</button></div>'
+      + '<label class="flex items-center gap-1 text-xs text-slate-300 font-semibold cursor-pointer"><input id="iquad-show-all" type="checkbox"' + (IQUAD_SHOW_ALL ? " checked" : "") + ' class="accent-amber-400" />顯示全部</label>'
+      + '</div></div>'
+      + '<div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#0c1510] border border-[#1f3227] text-[11px] font-mono-hud">'
+      + '<div class="flex items-center gap-2 flex-1 min-w-[180px]"><span class="text-[#E5C158] font-bold shrink-0">⏱ 4週時間軸</span>'
       + '<input id="iquad-scrubber" type="range" min="0" max="100" value="100" step="1" class="w-full h-1.5 accent-[#E5C158] cursor-pointer" />'
       + '<span id="iquad-scrub-lbl" class="text-slate-300 min-w-[38px] text-right">最新</span></div>'
+      + '<div class="flex flex-wrap items-center gap-1 text-xs font-bold">'
+      + [["ALL","全景"],["EARLY_TURN","🌱 偷步"],["LEADER","🔥 熱炒"],["FALSE_STRENGTH","⚠️ 退潮"],["DEFENSIVE_ONLY","❄️ 防守"]].map(function(z) {
+          return '<button type="button" data-qzoom="' + z[0] + '" class="v60-qzoom-btn px-1.5 py-0.5 rounded ' + (IQUAD_ZOOM === z[0] ? "bg-amber-500/20 text-amber-300" : "text-slate-400 hover:text-white") + '">' + z[1] + '</button>';
+        }).join("") + '</div></div>'
+      + '<div id="iquad-tour-box" class="hidden p-2.5 rounded bg-[#132019] border border-[#C9A24D]"></div>'
+      + '<div id="iquad-narration-bar" class="px-2.5 py-1.5 rounded bg-[#0c1612] border border-[#243B2E] flex flex-wrap items-center gap-2"></div>'
       + '<div id="iquad-spotlight-bar" class="px-2.5 py-1.5 rounded bg-[#0d1613] border border-[#1d2c25] text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2"></div>'
       + '<div id="iquad-svg-box" class="w-full overflow-x-auto"></div>'
       + '</div>'
       + '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + qDefs.map(function(qd) {
-      var list = qs[qd[0]] || [];
-      return '<div class="p-3 rounded-[3px] bg-[#0b1310] border ' + qd[2].split(" ")[0] + '">'
-        + '<div class="text-xs sm:text-sm font-extrabold ' + qd[2].split(" ")[1] + ' mb-2">' + qd[1] + ' (' + list.length + ')</div>'
-        + '<div class="flex flex-wrap gap-1.5">' + (list.length ? list.map(function(nm) {
-          return '<button type="button" data-ind="' + encodeURIComponent(nm) + '" class="ind-drill-btn px-2.5 py-1 rounded bg-[#14201b] hover:bg-[#1e3129] text-xs font-bold text-slate-100">' + indZhPlain(nm) + '</button>';
-        }).join("") : '<span class="text-xs text-slate-500">今日無符合行業</span>') + '</div></div>';
-    }).join("") + '</div>';
+        var list = qs[qd[0]] || [];
+        return '<div class="p-3 rounded-[3px] bg-[#0b1310] border ' + qd[2].split(" ")[0] + '">'
+          + '<div class="text-xs sm:text-sm font-extrabold ' + qd[2].split(" ")[1] + ' mb-2">' + qd[1] + ' (' + list.length + ')</div>'
+          + '<div class="flex flex-wrap gap-1.5">' + (list.length ? list.map(function(nm) {
+            return '<button type="button" data-ind="' + encodeURIComponent(nm) + '" class="ind-drill-btn px-2.5 py-1 rounded bg-[#14201b] hover:bg-[#1e3129] text-xs font-bold text-slate-100">' + indZhPlain(nm) + '</button>';
+          }).join("") : '<span class="text-xs text-slate-500">今日無符合行業</span>') + '</div></div>';
+      }).join("") + '</div>';
+
     var iqAll = document.getElementById("iquad-show-all");
-    if (iqAll) iqAll.addEventListener("change", function() { IQUAD_SHOW_ALL = !!iqAll.checked; renderIndustryQuadSvg(); });
+    if (iqAll) iqAll.addEventListener("change", function() { IQUAD_SHOW_ALL = !!iqAll.checked; renderIndustryQuadSvg(false); });
     var iqPlay = document.getElementById("btn-iquad-play");
-    if (iqPlay) iqPlay.addEventListener("click", function() { window.playIndustryQuadAnimation(); });
+    if (iqPlay) iqPlay.addEventListener("click", function() { window.playIndustryQuadAnimation(0); });
+    var iqPause = document.getElementById("btn-iquad-pause");
+    if (iqPause) iqPause.addEventListener("click", function() {
+      if (!IQUAD_ANIM_RAF && IQUAD_ANIM_PROG == null) return;
+      IQUAD_ANIM_PAUSED = !IQUAD_ANIM_PAUSED;
+      if (IQUAD_ANIM_PAUSED) {
+        if (IQUAD_ANIM_RAF) cancelAnimationFrame(IQUAD_ANIM_RAF);
+        IQUAD_ANIM_RAF = null;
+        iqPause.textContent = "▶ 繼續";
+      } else {
+        window.playIndustryQuadAnimation(IQUAD_ANIM_PROG || 0);
+      }
+    });
+    var iqSpd = document.getElementById("btn-iquad-speed");
+    if (iqSpd) iqSpd.addEventListener("click", function() {
+      IQUAD_SPEED_IDX = (IQUAD_SPEED_IDX + 1) % IQUAD_SPEEDS.length;
+      iqSpd.textContent = IQUAD_SPEED_LABELS[IQUAD_SPEED_IDX];
+      if (IQUAD_ANIM_RAF) window.playIndustryQuadAnimation(IQUAD_ANIM_PROG || 0);
+    });
+    var iqTour = document.getElementById("btn-iquad-tour");
+    if (iqTour) iqTour.addEventListener("click", function() {
+      IQUAD_TOUR_IDX = 0; IQUAD_ZOOM = "ALL"; ACTIVE_IQUAD_SPOT = null;
+      updateQuadTourUi(); renderIndustryQuadSvg(false); scheduleNextTourStep();
+    });
+    box.querySelectorAll(".v60-qmode-btn").forEach(function(b) {
+      b.addEventListener("click", function() {
+        var m = b.getAttribute("data-qmode");
+        if (m === "theme" && !atlasThemes.length) { showToast("主題地圖待下次 Screener 更新後自動啟用"); return; }
+        IQUAD_ENTITY_MODE = m; ACTIVE_IQUAD_SPOT = null; renderIndustryAndThemes();
+      });
+    });
+    box.querySelectorAll(".v60-qzoom-btn").forEach(function(b) {
+      b.addEventListener("click", function() {
+        IQUAD_ZOOM = b.getAttribute("data-qzoom");
+        box.querySelectorAll(".v60-qzoom-btn").forEach(function(x) {
+          x.className = "v60-qzoom-btn px-1.5 py-0.5 rounded " + (x.getAttribute("data-qzoom") === IQUAD_ZOOM ? "bg-amber-500/20 text-amber-300" : "text-slate-400 hover:text-white");
+        });
+        renderIndustryQuadSvg(false);
+      });
+    });
     var iqSc = document.getElementById("iquad-scrubber");
     if (iqSc) iqSc.addEventListener("input", function() {
+      if (IQUAD_ANIM_RAF) { cancelAnimationFrame(IQUAD_ANIM_RAF); IQUAD_ANIM_RAF = null; }
       var v = Number(iqSc.value);
       IQUAD_ANIM_PROG = v >= 99 ? null : (v / 100);
       var lbl = document.getElementById("iquad-scrub-lbl");
       if (lbl) lbl.textContent = v >= 99 ? "最新" : ("W-" + Math.round((100 - v) / 25));
       var bdg = document.getElementById("iquad-anim-badge");
       if (bdg) bdg.textContent = v >= 99 ? "定格：最新位置" : ("回放位置：" + v + "%");
-      renderIndustryQuadSvg();
+      renderIndustryQuadSvg(true);
     });
-    renderIndustryQuadSvg();
+    updateQuadTourUi();
+    renderIndustryQuadSvg(false);
   } else if (ACTIVE_IVIEW === "dir") {
     function dirTbl(title, list, accent) {
-      return '<div class="rounded-[3px] bg-[#080e0c] border border-[#22322b] p-3"><h4 class="text-sm font-extrabold ' + accent + ' mb-2">' + title + '</h4>'
-        + '<table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5">行業</th><th>近月變化 (ΔLift)</th><th class="pro-only">21日→今</th><th>衝刺 (Pace)</th><th>連升</th></tr></thead><tbody>'
+      return '<div class="rounded-[3px] bg-[#080e0c] border border-[#22322b] p-3 overflow-x-auto"><h4 class="text-sm font-extrabold ' + accent + ' mb-2">' + title + '</h4>'
+        + '<table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5 pr-2">行業</th><th>近月變化</th><th class="pro-only">21日→今</th><th>近期油門</th><th>連升</th></tr></thead><tbody>'
         + (list || []).map(function(r) {
           return '<tr class="border-b border-[#16221d] hover:bg-[#111c18] cursor-pointer ind-drill-btn" data-ind="' + encodeURIComponent(r.industry) + '">'
-            + '<td class="py-2 font-sans font-bold text-slate-100">' + indZh(r.industry) + '</td>'
-            + '<td class="text-center font-bold ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + r.delta_lift.toFixed(2) + '</td>'
-            + '<td class="pro-only text-center text-slate-400">' + r.lift_21d_ago.toFixed(2) + '→' + r.lift.toFixed(2) + '</td>'
-            + '<td class="text-center ' + pctClass(r.pace) + '">' + (r.pace >= 0 ? "+" : "") + r.pace.toFixed(1) + '%</td>'
+            + '<td class="py-2 pr-2 font-sans font-bold text-slate-100">' + indZh(r.industry) + '</td>'
+            + '<td class="text-center font-bold ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + Number(r.delta_lift || 0).toFixed(2) + '</td>'
+            + '<td class="pro-only text-center text-slate-400">' + Number(r.lift_21d_ago || 0).toFixed(2) + '→' + Number(r.lift || 0).toFixed(2) + '</td>'
+            + '<td class="text-center py-1">' + v60ThrottleBadge(r.pace, r.med21, r.med63) + '</td>'
             + '<td class="text-center text-[#E5C158] font-bold">' + (r.improve_streak ? (r.improve_streak + "日") : "—") + '</td></tr>';
         }).join("") + '</tbody></table></div>';
     }
@@ -5305,6 +5953,10 @@ function renderIndustryAndThemes() {
       + dirTbl("▲ 最近明顯轉強（資金流入）", im.top_rising, "text-emerald-300")
       + dirTbl("▼ 最近明顯轉弱（資金退潮）", im.top_falling, "text-rose-300") + '</div>';
   } else {
+    if (!rows.length) {
+      box.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">尚無行業動力數據</p>';
+      return;
+    }
     var srt = window.V59_IND_SORT || { key: "lift", dir: -1 };
     var sortedRows = rows.slice().sort(function(a, b) {
       if (srt.key === "industry") return indZhPlain(a.industry).localeCompare(indZhPlain(b.industry)) * srt.dir;
@@ -5318,31 +5970,28 @@ function renderIndustryAndThemes() {
       + '<th data-indsort="quadrant" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">狀態' + ar("quadrant") + '</th>'
       + '<th data-indsort="lift" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">強股密度' + ar("lift") + ' <button type="button" class="tip-btn" data-tip="Lift > 1.5 代表呢個行業嘅強股比例遠高過大市平均，錢集中喺度。">?</button></th>'
       + '<th data-indsort="delta_lift" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">近月變化' + ar("delta_lift") + ' <button type="button" class="tip-btn" data-tip="ΔLift：綠色向上 = 最近多咗強股入嚟；紅色向下 = 開始轉弱。">?</button></th>'
-      + '<th data-indsort="z" class="ind-sort-th cursor-pointer hover:text-[#E5C158] simple-only py-2 px-1">可信度' + ar("z") + ' <button type="button" class="tip-btn" data-tip="星越多代表越唔係撞彩（系統統計檢定過關）。">?</button></th>'
-      + '<th data-indsort="z" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">Z (FDR)' + ar("z") + '</th>'
+      + '<th data-indsort="z" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">真強定撞彩' + ar("z") + ' <button type="button" class="tip-btn" data-tip="用統計檢定分開『真係成班股齊升』同『細行業撞彩』。🏅 鐵證扎堆 / ✅ 真強過關 最值得信。">?</button></th>'
+      + '<th data-indsort="pace" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">近期油門' + ar("pace") + ' <button type="button" class="tip-btn" data-tip="比較近 1 個月升幅同前 3 個月平均月升幅。🟡 收油唞氣代表『仍然升緊但放慢』，唔係跌！">?</button></th>'
       + '<th data-indsort="med63" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">季Med' + ar("med63") + '</th>'
-      + '<th data-indsort="pace" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">衝刺 Pace' + ar("pace") + '</th>'
       + '<th class="pro-only py-2 px-1">Pace-VN</th>'
       + '<th data-indsort="group_rs_rank" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">Grp RS' + ar("group_rs_rank") + '</th>'
       + '<th data-indsort="penetration_pct" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">滲透' + ar("penetration_pct") + '</th>'
       + '</tr></thead><tbody>'
       + sortedRows.map(function(r) {
-        var zTag = (r.z >= 0 ? "+" : "") + r.z.toFixed(2) + (Math.abs(r.z) > 1.96 ? " ✓" : "") + (r.fdr_pass ? ' <span class="text-[#E5C158]">★</span>' : "");
         var grs = r.group_rs_rank != null ? (r.group_rs_rank + ' <span class="text-[10px] text-slate-400">(' + (r.rs_rank_1w_chg != null ? ((r.rs_rank_1w_chg >= 0 ? "+" : "") + r.rs_rank_1w_chg) : "-") + '/' + (r.rs_rank_4w_chg != null ? ((r.rs_rank_4w_chg >= 0 ? "+" : "") + r.rs_rank_4w_chg) : "-") + ')</span>') : "—";
         var rowCls = r.z > 1.96 ? "bg-emerald-950/20" : (r.z < -1.96 ? "bg-rose-950/15" : "");
         var liftHot = r.lift >= 1.8 ? ' 🔥' : '';
         return '<tr class="border-b border-[#16221d] hover:bg-[#13221c] cursor-pointer ind-drill-btn ' + rowCls + '" data-ind="' + encodeURIComponent(r.industry) + '">'
           + '<td class="py-2 pr-2 font-sans"><span class="font-bold text-slate-100">' + indZh(r.industry) + '</span> <span class="pro-only text-[11px] text-slate-500">' + secZh(r.sector) + '</span></td>'
           + '<td class="text-center px-1">' + qBadge(r.quadrant) + '</td>'
-          + '<td class="text-center px-1 font-bold text-white whitespace-nowrap">' + r.lift.toFixed(2) + 'x' + liftHot + '</td>'
-          + '<td class="text-center px-1 font-bold whitespace-nowrap ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + r.delta_lift.toFixed(2) + '</td>'
-          + '<td class="simple-only text-center px-1 whitespace-nowrap">' + starBadge(r) + '</td>'
-          + '<td class="pro-only text-center px-1 ' + (r.z > 1.96 ? "text-emerald-300 font-bold" : (r.z < -1.96 ? "text-rose-400 font-bold" : "text-slate-400")) + '">' + zTag + '</td>'
-          + '<td class="pro-only text-center px-1 ' + pctClass(r.med63) + '">' + (r.med63 >= 0 ? "+" : "") + r.med63.toFixed(1) + '%</td>'
-          + '<td class="pro-only text-center px-1 ' + pctClass(r.pace) + '">' + (r.pace >= 0 ? "+" : "") + r.pace.toFixed(1) + '%</td>'
-          + '<td class="pro-only text-center px-1 ' + pctClass(r.pace_vn) + '">' + (r.pace_vn >= 0 ? "+" : "") + r.pace_vn.toFixed(2) + '</td>'
+          + '<td class="text-center px-1 font-bold text-white whitespace-nowrap">' + Number(r.lift || 0).toFixed(2) + 'x' + liftHot + '</td>'
+          + '<td class="text-center px-1 font-bold whitespace-nowrap ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + Number(r.delta_lift || 0).toFixed(2) + '</td>'
+          + '<td class="text-center px-1">' + v60TruthBadge(r) + '</td>'
+          + '<td class="text-center px-1 py-1.5">' + v60ThrottleBadge(r.pace, r.med21, r.med63) + '</td>'
+          + '<td class="pro-only text-center px-1 ' + pctClass(r.med63) + '">' + (r.med63 >= 0 ? "+" : "") + Number(r.med63 || 0).toFixed(1) + '%</td>'
+          + '<td class="pro-only text-center px-1 ' + pctClass(r.pace_vn) + '">' + (r.pace_vn >= 0 ? "+" : "") + Number(r.pace_vn || 0).toFixed(2) + '</td>'
           + '<td class="pro-only text-center px-1 text-sky-300 font-bold">' + grs + '</td>'
-          + '<td class="pro-only text-center px-1 text-slate-300">' + r.penetration_pct.toFixed(1) + '% (' + r.mom_n + '/' + r.base + ')</td></tr>';
+          + '<td class="pro-only text-center px-1 text-slate-300">' + Number(r.penetration_pct || 0).toFixed(1) + '% (' + r.mom_n + '/' + r.base + ')</td></tr>';
       }).join("") + '</tbody></table>';
     box.querySelectorAll(".ind-sort-th").forEach(function(th) {
       th.addEventListener("click", function(ev) {
@@ -5359,9 +6008,11 @@ function renderIndustryAndThemes() {
   box.querySelectorAll(".ind-drill-btn").forEach(function(el) {
     el.addEventListener("click", function() {
       var targetInd = decodeURIComponent(el.getAttribute("data-ind") || "");
+      window.V60_EXPANDED_SUB = null;
       if (ACTIVE_IVIEW === "quad") {
         ACTIVE_IQUAD_SPOT = targetInd;
-        renderIndustryQuadSvg();
+        IQUAD_ENTITY_MODE = "industry";
+        renderIndustryQuadSvg(false);
       }
       openIndustrySubDrawer(targetInd);
     });
@@ -8883,9 +9534,10 @@ function bindEventsOnce() {
     btn.addEventListener("click", function(ev) {
       ACTIVE_IVIEW = ev.currentTarget.getAttribute("data-iview");
       document.querySelectorAll(".iview-btn").forEach(function(b) { b.className = (b.getAttribute("data-iview") === ACTIVE_IVIEW) ? "iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300" : "iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white"; });
+      var thDr = document.getElementById("v60-theme-drawer"); if (thDr) thDr.classList.add("hidden");
       renderIndustryAndThemes();
       if (ACTIVE_IVIEW === "quad" && typeof window.playIndustryQuadAnimation === "function") {
-        window.playIndustryQuadAnimation();
+        window.playIndustryQuadAnimation(0);
       }
     });
   });
@@ -9487,6 +10139,16 @@ function initV54Ui() {
 
 function finalizeBoot(dataObj, isLive) {
   SUMMARY = dataObj;
+  if (SUMMARY && SUMMARY.theme_atlas && Array.isArray(SUMMARY.theme_atlas.themes) && SUMMARY.theme_atlas.themes.length > 0) {
+    ACTIVE_IVIEW = "atlas";
+  } else {
+    ACTIVE_IVIEW = "level";
+  }
+  document.querySelectorAll(".iview-btn").forEach(function(b) {
+    b.className = (b.getAttribute("data-iview") === ACTIVE_IVIEW)
+      ? "iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300"
+      : "iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white";
+  });
   document.getElementById("skeleton-loader").classList.add("hidden");
   document.getElementById("main-content").classList.remove("hidden");
   triggerBlastGateOpen();
@@ -9517,7 +10179,7 @@ function finalizeBoot(dataObj, isLive) {
   updateMyWatchlistCountBadge();
   scanLiveBreadth(true);
   renderVerdict30sCard();
-  fetch("./data/industry_zh.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.industries){Object.assign(INDUSTRY_ZH_MAP,j.industries);if(j.sectors)Object.assign(SECTOR_ZH_MAP,j.sectors);renderIndustryAndThemes();renderVerdict30sCard();}}).catch(function(){});
+  fetch("./data/industry_zh.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.industries){Object.assign(INDUSTRY_ZH_MAP,j.industries);if(j.sectors)Object.assign(SECTOR_ZH_MAP,j.sectors);if(j.sub_industries)Object.assign(SUB_INDUSTRY_ZH_MAP,j.sub_industries);renderIndustryAndThemes();renderVerdict30sCard();}}).catch(function(){});
   fetch("./data/paper_trade.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){PAPER_DATA=j;renderVerdict30sCard();if(window.g08RefreshAsyncData)window.g08RefreshAsyncData();}}).catch(function(){});
   fetch("./data/screener.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){SCREENER_DATA=j;renderWatchlist();renderVerdict30sCard();if(window.g08RefreshAsyncData)window.g08RefreshAsyncData();}}).catch(function(){});
   fetch("./data/ticker_meta.json?t=" + Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){TICKER_META=j;if(LAST_BARS.length)updateChartRelAndEarningsBadges(ACTIVE_SYMBOL,LAST_BARS,findScreenerCandidate(ACTIVE_SYMBOL),findPaperTrade(ACTIVE_SYMBOL));}}).catch(function(){});
@@ -11570,6 +12232,320 @@ function triggerBlastGateOpen() {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindV59Ui);
   else bindV59Ui();
 })();
+
+
+// ==================== V6.0 CORE HELPERS: LAZY CARDS / TV EXPORT / MINI CANDLES / RED TEAM ====================
+window.V60_TICKER_CARDS = {};
+window._v60CardsLoaded = false;
+window.V60_SIGNAL_LEDGER = null;
+window.V60_SHOW_RAW = false;
+
+window.v60EnsureTickerCards = function(cb) {
+  if (window._v60CardsLoaded) { if (cb) cb(window.V60_TICKER_CARDS); return; }
+  fetch("./data/ticker_cards.json?t=" + Date.now())
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(j) {
+      window._v60CardsLoaded = true;
+      if (j && j.cards && typeof j.cards === "object") window.V60_TICKER_CARDS = j.cards;
+      if (cb) cb(window.V60_TICKER_CARDS);
+    })
+    .catch(function() {
+      window._v60CardsLoaded = true;
+      if (cb) cb(window.V60_TICKER_CARDS);
+    });
+};
+
+window.v60EnsureSignalLedger = function(cb) {
+  if (window.V60_SIGNAL_LEDGER) { if (cb) cb(window.V60_SIGNAL_LEDGER); return; }
+  fetch("./data/signal_ledger.json?t=" + Date.now())
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(j) {
+      if (j && j.days) window.V60_SIGNAL_LEDGER = j;
+      if (cb) cb(window.V60_SIGNAL_LEDGER);
+    })
+    .catch(function() { if (cb) cb(null); });
+};
+
+window.v60DownloadTvSections = function(sections, filename) {
+  var lines = [];
+  (sections || []).forEach(function(sec) {
+    var uniq = [];
+    (sec.tickers || []).forEach(function(tk) {
+      var u = String(tk || "").trim().toUpperCase();
+      if (u && uniq.indexOf(u) === -1) uniq.push(u);
+    });
+    if (uniq.length) lines.push("###" + String(sec.title || "Group").replace(/\r?\n/g, " ") + "\n" + uniq.join(","));
+  });
+  if (!lines.length) { showToast("暫無可匯出嘅代號"); return; }
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/plain;charset=utf-8" }));
+  a.download = filename || "QM_TV_Export.txt";
+  a.click();
+  showToast("[OK] 已下載 TradingView 分組清單 " + a.download);
+};
+
+window.v60BuildSpark20Svg = function(arr, r21) {
+  if (!Array.isArray(arr) || arr.length < 2) {
+    return '<div class="h-[88px] rounded bg-[#060a09] border border-[#1a2822] flex items-center justify-center text-[10px] text-slate-500">載入圖表中...</div>';
+  }
+  var w = 180, h = 88, pad = 6, pw = w - pad * 2, ph = h - pad * 2;
+  var minV = Math.min.apply(null, arr), maxV = Math.max.apply(null, arr), span = (maxV - minV) || 1;
+  var pts = arr.map(function(v, i) {
+    var x = pad + (i / (arr.length - 1)) * pw;
+    var y = pad + ph - ((Number(v) - minV) / span) * ph;
+    return x.toFixed(1) + "," + y.toFixed(1);
+  });
+  var isUp = (r21 != null ? Number(r21) >= 0 : Number(arr[arr.length - 1]) >= Number(arr[0]));
+  var col = isUp ? "#10b981" : "#f43f5e";
+  var fillCol = isUp ? "rgba(16,185,129,0.16)" : "rgba(244,63,94,0.16)";
+  var poly = pad + "," + (h - pad) + " " + pts.join(" ") + " " + (w - pad) + "," + (h - pad);
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-[88px] rounded bg-[#060a09] border border-[#1a2822]">'
+    + '<polygon points="' + poly + '" fill="' + fillCol + '"/>'
+    + '<polyline fill="none" stroke="' + col + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="' + pts.join(" ") + '"/>'
+    + '</svg>';
+};
+
+(function() {
+  var queue = [], active = 0, MAX_CONC = 4, io = null;
+  function pump() {
+    while (active < MAX_CONC && queue.length) {
+      var task = queue.shift();
+      if (!task || !task.el || !document.body.contains(task.el)) continue;
+      active++;
+      fetchCandle(task.sym, task.el, function() { active--; pump(); });
+    }
+  }
+  function paint(el, sym, rows) {
+    if (!el || !rows || rows.length < 5) return;
+    if (typeof buildMiniCandleSvg === "function") {
+      el.innerHTML = buildMiniCandleSvg(rows, 0, 0, 60);
+    }
+  }
+  function fetchCandle(sym, el, done) {
+    if (CANDLE_CACHE[sym] && CANDLE_CACHE[sym]["1D"] && CANDLE_CACHE[sym]["1D"].length >= 5) {
+      paint(el, sym, build120MiniFromDailyBars(CANDLE_CACHE[sym]["1D"]));
+      done(); return;
+    }
+    var mSum = (SUMMARY && SUMMARY.mini_candles && SUMMARY.mini_candles[sym]) || (SCREENER_DATA && SCREENER_DATA.mini_candles && SCREENER_DATA.mini_candles[sym]);
+    if (mSum && mSum.length >= 10) {
+      paint(el, sym, mSum);
+      done(); return;
+    }
+    fetch("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(j) {
+        if (j && j["1D"] && j["1D"].length >= 5) return j;
+        if (MASSIVE_PROXY_URL) {
+          return fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym))
+            .then(function(r2) { return r2.ok ? r2.json() : null; }).catch(function() { return null; });
+        }
+        return null;
+      })
+      .then(function(j) {
+        if (j && j["1D"] && j["1D"].length >= 5) {
+          CANDLE_CACHE[sym] = j;
+          paint(el, sym, build120MiniFromDailyBars(j["1D"]));
+        }
+        done();
+      })
+      .catch(function() { done(); });
+  }
+  window.v60HydrateMiniCandles = function(container) {
+    if (!container) return;
+    var slots = container.querySelectorAll(".v60-mini-slot[data-sym]");
+    if (!slots.length) return;
+    var enqueue = function(el) {
+      if (el.dataset.v60q) return;
+      el.dataset.v60q = "1";
+      queue.push({ el: el, sym: el.getAttribute("data-sym") });
+      pump();
+    };
+    if ("IntersectionObserver" in window) {
+      if (io) io.disconnect();
+      io = new IntersectionObserver(function(entries) {
+        entries.forEach(function(en) {
+          if (en.isIntersecting) { io.unobserve(en.target); enqueue(en.target); }
+        });
+      }, { rootMargin: "120px" });
+      slots.forEach(function(el) { io.observe(el); });
+    } else {
+      slots.forEach(enqueue);
+    }
+  };
+})();
+
+window.v60RenderTickerDrawer = function(container, opts) {
+  if (!container) return;
+  opts = opts || {};
+  var syms = Array.isArray(opts.tickers) ? opts.tickers : [];
+  var mode = opts.viewMode || window.V60_DRAWER_MODE || "cards"; // Default: mini candlestick cards!
+  var showAll = !!opts.showAll;
+  var vis = showAll ? syms : syms.slice(0, 12);
+  var cardsMap = window.V60_TICKER_CARDS || {};
+  var title = opts.title || "強勢股";
+  var subtitle = opts.subtitle || ("共 " + syms.length + " 隻");
+
+  var hdr = '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#1c2f25]">'
+    + '<div><div class="text-sm font-extrabold text-[#E5C158]">' + title + '</div>'
+    + '<div class="text-[11px] text-slate-400">' + subtitle + '</div></div>'
+    + '<div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">'
+    + '<button type="button" class="v60-dr-mode px-2 py-1 rounded border ' + (mode === "cards" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="cards">🖼️ 迷你K線卡</button>'
+    + '<button type="button" class="v60-dr-mode px-2 py-1 rounded border ' + (mode === "list" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="list">📋 緊湊清單</button>'
+    + '<button type="button" class="v60-dr-copy px-2 py-1 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-slate-200">📋 複製代號</button>'
+    + '<button type="button" class="v60-dr-tv px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300">📥 下載此組 TV (.txt)</button>'
+    + (opts.context ? '<button type="button" class="v60-dr-rt px-2 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200">🔴 紅隊挑戰</button>' : '')
+    + (opts.onClose ? '<button type="button" class="v60-dr-close px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-300 hover:text-white">✕ 關閉</button>' : '')
+    + '</div></div>';
+
+  var body = "";
+  if (!vis.length) {
+    body = '<p class="text-xs text-slate-400 py-3">暫無可顯示股名（下個交易日 Screener 更新後會自動填滿）。</p>';
+  } else if (mode === "list") {
+    body = '<div class="overflow-x-auto"><table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5">代號</th><th>現價</th><th>1D%</th><th>21D%</th><th>63D%</th><th>走勢</th><th>狀態</th></tr></thead><tbody>'
+      + vis.map(function(tk) {
+          var c = cardsMap[tk] || {};
+          var sp = window.v60BuildSpark20Svg(c.s, c.r21).replace('h-[88px]', 'h-[26px] w-[72px]');
+          return '<tr data-sym="' + v60Esc(tk) + '" class="view-candle-btn cursor-pointer border-b border-[#16221d] hover:bg-[#13221c]">'
+            + '<td class="py-1.5 font-extrabold text-[#E5C158]">' + v60Esc(tk) + (c.tier ? (' <span class="px-1 rounded bg-amber-500/20 text-amber-200 text-[10px]">' + v60Esc(c.tier) + '</span>') : '') + '</td>'
+            + '<td class="text-center text-white">' + (c.px != null ? ("$" + Number(c.px).toFixed(2)) : "--") + '</td>'
+            + '<td class="text-center ' + pctClass(c.r1) + '">' + (c.r1 != null ? ((c.r1 >= 0 ? "+" : "") + Number(c.r1).toFixed(1) + "%") : "--") + '</td>'
+            + '<td class="text-center ' + pctClass(c.r21) + '">' + (c.r21 != null ? ((c.r21 >= 0 ? "+" : "") + Number(c.r21).toFixed(1) + "%") : "--") + '</td>'
+            + '<td class="text-center ' + pctClass(c.r63) + '">' + (c.r63 != null ? ((c.r63 >= 0 ? "+" : "") + Number(c.r63).toFixed(1) + "%") : "--") + '</td>'
+            + '<td class="py-1 flex justify-center">' + sp + '</td>'
+            + '<td class="text-center">' + (c.ext ? '<span class="px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-200 text-[10px]">已延伸⚠️</span>' : '<span class="text-emerald-400 text-[10px]">常態</span>') + '</td></tr>';
+        }).join("") + '</tbody></table></div>';
+  } else {
+    body = '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">'
+      + vis.map(function(tk) {
+          var c = cardsMap[tk] || {};
+          var scrHit = (typeof findScreenerCandidate === "function") ? findScreenerCandidate(tk) : null;
+          var tier = c.tier || (scrHit && scrHit.Tier) || "";
+          var tierBadge = (tier === "S" || tier === "A") ? ('<span class="px-1 py-0.5 rounded bg-amber-500/25 border border-[#C9A24D]/60 text-[#E5C158] text-[10px] font-extrabold">Tier ' + v60Esc(tier) + '</span>') : '';
+          var extBadge = c.ext ? '<span class="px-1 py-0.5 rounded bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[10px] font-bold">已延伸⚠️</span>' : '';
+          return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn v60-ticker-card text-left p-2 rounded-[3px] bg-[#0b1310] border border-[#243B2E] flex flex-col gap-1.5">'
+            + '<div class="flex items-center justify-between gap-1"><span class="text-sm font-extrabold font-mono-hud text-[#E5C158]">' + v60Esc(tk) + '</span><span class="flex items-center gap-1">' + tierBadge + extBadge + '</span></div>'
+            + '<div class="v60-mini-slot" data-sym="' + v60Esc(tk) + '">' + window.v60BuildSpark20Svg(c.s, c.r21) + '</div>'
+            + '<div class="flex items-center justify-between text-[11px] font-mono-hud">'
+            + '<span class="text-white font-bold">' + (c.px != null ? ("$" + Number(c.px).toFixed(2)) : "--") + '</span>'
+            + '<span class="' + pctClass(c.r1) + '">1D ' + (c.r1 != null ? ((c.r1 >= 0 ? "+" : "") + Number(c.r1).toFixed(1) + "%") : "--") + '</span>'
+            + '<span class="' + pctClass(c.r21) + '">21D ' + (c.r21 != null ? ((c.r21 >= 0 ? "+" : "") + Number(c.r21).toFixed(1) + "%") : "--") + '</span>'
+            + '</div></button>';
+        }).join("") + '</div>';
+  }
+  if (syms.length > 12 && !showAll) {
+    body += '<div class="pt-2 text-center"><button type="button" class="v60-dr-more px-3 py-1 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-[#E5C158] text-xs font-bold">顯示全部 (' + syms.length + ' 隻)</button></div>';
+  }
+
+  container.innerHTML = hdr + body;
+  container.querySelectorAll(".v60-dr-mode").forEach(function(b) {
+    b.onclick = function() {
+      window.V60_DRAWER_MODE = b.getAttribute("data-m");
+      window.v60RenderTickerDrawer(container, Object.assign({}, opts, { viewMode: window.V60_DRAWER_MODE }));
+    };
+  });
+  var cpBtn = container.querySelector(".v60-dr-copy");
+  if (cpBtn) cpBtn.onclick = function() { copyTextSafe(syms.join(","), "[OK] 已複製 " + syms.length + " 隻：" + syms.slice(0, 8).join(",") + (syms.length > 8 ? "..." : "")); };
+  var tvBtn = container.querySelector(".v60-dr-tv");
+  if (tvBtn) tvBtn.onclick = function() {
+    var dt = (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "LATEST";
+    var cleanName = String(opts.sectionName || "Theme").replace(/[^A-Za-z0-9\u4e00-\u9fff_-]+/g, "_");
+    window.v60DownloadTvSections([{ title: opts.sectionName || "Theme", tickers: syms }], "QM_" + cleanName + "_" + dt + ".txt");
+  };
+  var rtBtn = container.querySelector(".v60-dr-rt");
+  if (rtBtn) rtBtn.onclick = function() { if (window.v60CopyRedTeamPrompt) window.v60CopyRedTeamPrompt(opts.context.kind || "theme", opts.context); };
+  var clBtn = container.querySelector(".v60-dr-close");
+  if (clBtn && opts.onClose) clBtn.onclick = opts.onClose;
+  var mrBtn = container.querySelector(".v60-dr-more");
+  if (mrBtn) mrBtn.onclick = function() { window.v60RenderTickerDrawer(container, Object.assign({}, opts, { showAll: true })); };
+  bindCandleButtons();
+  if (mode === "cards") window.v60HydrateMiniCandles(container);
+};
+
+window.v60CopyRedTeamPrompt = function(kind, ctx) {
+  ctx = ctx || {};
+  var r = CURRENT_REPORT || {};
+  var br = r.breadth || {};
+  var gt = r.trading_system_gates || SUMMARY.trading_system_gates || {};
+  var sc = (SUMMARY.signal_ledger_meta && SUMMARY.signal_ledger_meta.scorecard) || {};
+  var scTxt = "主力熱炒20D命中=" + (sc.leaders_ind && sc.leaders_ind.hit_20d_pct != null ? sc.leaders_ind.hit_20d_pct + "% (n=" + sc.leaders_ind.n_20d + ")" : "累積中")
+    + " | 最強主題20D命中=" + (sc.top_themes && sc.top_themes.hit_20d_pct != null ? sc.top_themes.hit_20d_pct + "% (n=" + sc.top_themes.n_20d + ")" : "累積中");
+  var hypo = "今日大市與資金輪動支持我目前睇法。";
+  var ctxLine = "交易日：" + (r.trade_date || "--") + " | GATE-08：" + (gt.verdict_v24 || gt.verdict || "--") + " | Regime：" + (br.score != null ? br.score : "--") + "/100 | 升/跌4%：" + (br.up4 || 0) + "/" + (br.dn4 || 0);
+  if (kind === "gate") {
+    hypo = "今日 GATE-08 決議（" + (gt.verdict_v24 || "--") + "）正確反映真實開倉風險。";
+    ctxLine += " | G1 NetNH=" + ((gt.gate1_breadth || {}).net_pct != null ? gt.gate1_breadth.net_pct + "%" : "--") + " | G2 3Y P=" + ((gt.gate2_momentum_crash || {}).percentile_3y != null ? gt.gate2_momentum_crash.percentile_3y : "--");
+  } else if (kind === "theme") {
+    hypo = "主題【" + (ctx.name || "--") + "】而家仲值得介入（生命週期：" + (ctx.lifecycle || "--") + "）。";
+    ctxLine += " | 主題 21D vs SPY：" + (ctx.rel21 != null ? ctx.rel21 + "%" : "--") + " | RS#" + (ctx.rs_rank || "--") + " | 代表股：" + ((ctx.tickers || []).join(","));
+  } else if (kind === "industry") {
+    hypo = "行業【" + (ctx.title || ctx.name || "--") + "】係真資金集中而唔係短期擠迫見頂。";
+    ctxLine += " | Lift=" + (ctx.lift != null ? ctx.lift + "x" : "--") + " | ΔLift=" + (ctx.delta_lift != null ? ctx.delta_lift : "--") + " | 21D=" + (ctx.med21 != null ? ctx.med21 + "%" : "--") + " | Pace=" + (ctx.pace != null ? ctx.pace + "%" : "--");
+  } else if (kind === "scorecard") {
+    hypo = "今個禮拜我最相信嘅選股與輪動訊號具有真實樣本外優勢。";
+  } else if (kind === "brief") {
+    hypo = (r.ai_brief && r.ai_brief.tldr) || "今日大市結論";
+  }
+  var prompt = [
+    "你係一位嚴格嘅量化研究員同紅隊（Red Team）分析師，專責拆解交易假設入面嘅確認偏誤、倖存者偏差同後見之明。",
+    "",
+    "【基本背景】",
+    "- 交易風格：美股動能波段 (Long bias)，持倉 3–15 日",
+    "- 即時戰情室數據：" + ctxLine,
+    "- 系統成績表：" + scTxt,
+    "",
+    "【我嘅假設】",
+    hypo,
+    "",
+    "【嚴格執行規則】",
+    "1. 唔准順住我嘅假設做敘事總結，亦唔准用「兩邊戴頭盔」罐頭話敷衍。",
+    "2. 先列【反證與失效條件】：有邊啲證據會直接推翻呢個假設？",
+    "3. 再做【樣本盲點審計】：倖存者偏差、樣本窗太短、過擬合或相關唔等於因果。",
+    "4. 做【數據分層】：分開 (a) 數據已直接顯示嘅事實、(b) 合理推論、(c) 缺乏證據嘅猜測；冇喺上面出現嘅數字唔准作。",
+    "5. 最後畀出【最小可驗證測試】：計邊個指標、用咩 out-of-sample 切分、咩情況先算通過？",
+    "輸出請用繁體中文（廣東話口語可適度保留），每點標註信心等級（高／中／低）。"
+  ].join("\n");
+  copyTextSafe(prompt, "🔴 已複製紅隊挑戰 Prompt（已自動填入今日數據，直接貼去 Gemini！）");
+};
+
+function v60BindPart3Actions() {
+  var bExp = document.getElementById("btn-v60-export-top-tv");
+  if (bExp && !bExp.dataset.v60b) {
+    bExp.dataset.v60b = "1";
+    bExp.addEventListener("click", function() {
+      var secs = [];
+      var atlasT = (SUMMARY.theme_atlas && SUMMARY.theme_atlas.themes) || [];
+      atlasT.filter(function(t) { return t.lifecycle === "ACCELERATING" || t.lifecycle === "EMERGING"; }).slice(0, 5).forEach(function(t) {
+        secs.push({ title: "主題-" + t.name_zh, tickers: t.top_tickers || t.members || [] });
+      });
+      var im = SUMMARY.industry_momentum || {};
+      var inds = im.industries || [];
+      var leads = inds.filter(function(r) { return r.quadrant === "LEADER"; });
+      var earlies = inds.filter(function(r) { return r.quadrant === "EARLY_TURN" || r.quadrant === "EARLY_TURN_WATCH"; });
+      var lTks = [], eTks = [];
+      leads.forEach(function(r) { lTks = lTks.concat(r.top_tickers || []); });
+      earlies.forEach(function(r) { eTks = eTks.concat(r.top_tickers || []); });
+      if (lTks.length) secs.push({ title: "主力熱炒行業", tickers: lTks });
+      if (eTks.length) secs.push({ title: "資金偷步行業", tickers: eTks });
+      (SUMMARY.themes_emergent || []).slice(0, 4).forEach(function(c) {
+        secs.push({ title: "自動主題-" + indZhPlain(c.name).split(" (")[0], tickers: c.top_tickers || c.members || [] });
+      });
+      var dt = (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "LATEST";
+      window.v60DownloadTvSections(secs, "QM_Top_Themes_Industries_" + dt + ".txt");
+    });
+  }
+  var bRaw = document.getElementById("btn-v60-toggle-raw");
+  if (bRaw && !bRaw.dataset.v60b) {
+    bRaw.dataset.v60b = "1";
+    bRaw.addEventListener("click", function() {
+      window.V60_SHOW_RAW = !window.V60_SHOW_RAW;
+      bRaw.textContent = window.V60_SHOW_RAW ? "隱藏原值" : "顯示原值";
+      bRaw.classList.toggle("text-[#E5C158]", window.V60_SHOW_RAW);
+      document.querySelectorAll(".v60-raw-val").forEach(function(el) { el.classList.toggle("hidden", !window.V60_SHOW_RAW); });
+    });
+  }
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", v60BindPart3Actions);
+else v60BindPart3Actions();
 
 function bootApp() {
   fetch("./data/summary.json?t=" + Date.now())
