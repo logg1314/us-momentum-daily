@@ -41,6 +41,7 @@ FUTURES_FILE = os.path.join(DATA_DIR, "futures.json")
 SCREENER_FILE = os.path.join(DATA_DIR, "screener.json")
 PAPER_FILE = os.path.join(DATA_DIR, "paper_trade.json")
 TICKER_META_FILE = os.path.join(DATA_DIR, "ticker_meta.json")
+TICKER_WIKI_FILE = os.path.join(DATA_DIR, "ticker_wiki_zh.json")
 MACRO_CALENDAR_FILE = os.path.join(DATA_DIR, "macro_calendar.json")
 FUTURES_SPECS_FILE = os.path.join(DATA_DIR, "futures_specs.json")
 FUTURES_VIEWS_LEDGER_FILE = os.path.join(DATA_DIR, "futures_views_ledger.json")
@@ -3578,54 +3579,471 @@ def build_ai_brief(trade_date, indices, breadth, sectors):
 
 
 
-def fetch_and_update_ticker_meta(tickers, existing_meta):
-    """Fetch market_cap & 1-sentence Cantonese description (cached in data/ticker_meta.json)."""
-    meta = dict(existing_meta or {})
-    if not API_KEY:
-        return meta
-    new_cnt = 0
-    for tk in tickers:
-        tk = str(tk or "").strip().upper()
-        if not tk or tk in ("DXY","6E","6J","6B","6A","6C","6N","6M","GC","SI","HG","PL","CL","NG","RB","HO","ZC","ZS","ZW","SB","KC","CC","LE","ES","NQ","RTY"):
-            continue
-        cur = meta.get(tk) or {}
-        if cur.get("desc_zh") and cur.get("mcap_usd") is not None:
-            continue
-        if new_cnt >= 80:
-            break
-        try:
-            url = f"{BASE_URL}/v3/reference/tickers/{tk}?apiKey={API_KEY}"
-            res = http_json(url).get("results") or {}
-            if not res:
+_FUTURES_SKIP_SET = {s[0] for s in FUTURES_SPECS} | {
+    "6A", "6B", "6C", "6E", "6J", "6M", "6N", "6S",
+    "CL", "DXY", "ES", "GC", "HG", "HO", "KC", "LE",
+    "NG", "NQ", "PL", "RB", "RTY", "SB", "SI",
+    "ZC", "ZS", "ZW", "CC",
+}
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_HOST_RE = re.compile(r"^[a-z0-9.-]+$")
+
+
+def _is_stub_zh(desc_zh, name, desc_src=""):
+    """Return True if desc_zh is empty, explicitly flagged as stub, or a placeholder template."""
+    if str(desc_src or "").strip().lower() == "stub":
+        return True
+    s = str(desc_zh or "").strip()
+    if not s:
+        return True
+    if "（美股普通股）" in s:
+        return True
+    n = str(name or "").strip()
+    if n and s.startswith(f"{n}（"):
+        return True
+    return False
+
+
+def _extract_domain(url_str):
+    """Parse a clean domain (stripping leading www.) from a URL or hostname; return '' if invalid."""
+    s = str(url_str or "").strip()
+    if not s:
+        return ""
+    if "://" not in s:
+        if " " in s or "." not in s:
+            return ""
+        s = "https://" + s
+    try:
+        parsed = urllib.parse.urlparse(s)
+        host = (parsed.hostname or "").strip().lower()
+        if host.startswith("www."):
+            host = host[4:]
+        if not host or "." not in host or " " in host:
+            return ""
+        if host.startswith(".") or host.endswith(".") or ".." in host or not _HOST_RE.match(host):
+            return ""
+        return host
+    except Exception:
+        return ""
+
+
+def _batch_generate_cantonese_intros(items):
+    """Generate concise Hong Kong Cantonese business intros in batches of up to 35 via gemini-2.5-flash."""
+    if not GEMINI_KEY or not items:
+        return {}
+    results = {}
+    g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+    for start_idx in range(0, len(items), 35):
+        chunk = items[start_idx: start_idx + 35]
+        compact_rows = []
+        allowed_syms = set()
+        for it in chunk:
+            if not isinstance(it, dict):
                 continue
-            mcap = res.get("market_cap")
-            mcap_usd = round(float(mcap), 0) if mcap is not None else None
-            name = (res.get("name") or tk).strip()
-            sic = (res.get("sic_description") or "").strip()
-            desc_en = (res.get("description") or "").strip()[:360]
-            desc_zh = cur.get("desc_zh") or ""
-            if not desc_zh and GEMINI_KEY and (desc_en or sic or name):
-                try:
-                    prompt = (
-                        f"用一句精簡香港廣東話（32字內）介紹美股 {tk}（{name}）主要業務，直接講重點，唔好加引號或開頭廢話：\n"
-                        f"行業：{sic}\n簡介：{desc_en}"
-                    )
-                    g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
-                    g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}]})
-                    desc_zh = g_res["candidates"][0]["content"]["parts"][0]["text"].strip().replace("\n", " ")[:60]
-                except Exception:
-                    desc_zh = ""
-            if not desc_zh:
-                sec_lbl, _ = map_sic_to_sector_etf(sic.upper())
-                desc_zh = f"{name}（{sec_lbl}）"
-            meta[tk] = {
-                "name": name,
-                "mcap_usd": mcap_usd,
-                "desc_zh": desc_zh,
-            }
-            new_cnt += 1
+            sym = str(it.get("ticker") or "").strip().upper()
+            if not sym:
+                continue
+            allowed_syms.add(sym)
+            row = {"ticker": sym}
+            if it.get("name"):
+                row["name"] = str(it["name"]).strip()[:80]
+            ind_txt = " / ".join(
+                x for x in (str(it.get("industry") or "").strip(), str(it.get("sub_industry") or "").strip()) if x
+            )
+            if not ind_txt and it.get("sic"):
+                ind_txt = str(it["sic"]).strip()[:80]
+            if ind_txt:
+                row["industry"] = ind_txt[:100]
+            if it.get("description"):
+                row["description"] = re.sub(r"\s+", " ", str(it["description"]).strip())[:260]
+            compact_rows.append(row)
+        if not compact_rows:
+            continue
+        prompt = (
+            "請為以下美股各寫 1 至 2 句精簡香港廣東話（繁體中文）業務簡介（35 至 65 字），"
+            "重點交代核心業務及主要收入來源。口吻專業客觀，唔好加引號、編號或開頭廢話。\n"
+            "只回傳一個 JSON object，key 為大寫股票代號，value 為廣東話簡介字串：\n"
+            + json.dumps(compact_rows, ensure_ascii=False)
+        )
+        try:
+            g_res = http_json(
+                g_url,
+                {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json"},
+                },
+            )
+            raw_txt = g_res["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(raw_txt)
+            if not isinstance(parsed, dict):
+                continue
+            for k, v in parsed.items():
+                sym = str(k or "").strip().upper()
+                if sym not in allowed_syms:
+                    continue
+                txt = re.sub(r"\s+", " ", str(v or "").strip()).strip("\"'「」")
+                if txt:
+                    results[sym] = txt[:120]
         except Exception:
             continue
+    return results
+
+
+def _build_dynamic_catalyst_zh(scr_row):
+    """Build a crisp 1-line Hong Kong Cantonese dynamic highlight for an active Screener candidate."""
+    if not isinstance(scr_row, dict) or not scr_row:
+        return ""
+    parts = []
+    rev = scr_row.get("Rev_YoY_Pct")
+    if rev is not None and str(rev).strip() != "":
+        try:
+            rev_f = float(rev)
+            if math.isfinite(rev_f):
+                parts.append(f"營收YoY {rev_f:+.1f}%")
+        except (TypeError, ValueError):
+            pass
+    eps = scr_row.get("EPS_Latest")
+    if eps is not None and str(eps).strip() != "":
+        try:
+            eps_f = float(eps)
+            if math.isfinite(eps_f):
+                parts.append(f"最新EPS {eps_f:.2f}")
+        except (TypeError, ValueError):
+            pass
+    cat_news = re.sub(r"\s+", " ", str(scr_row.get("Catalyst_News") or "").strip())
+    if cat_news:
+        head = cat_news.split("|")[0].strip() or cat_news
+        if len(head) > 70:
+            head = head[:69].rstrip() + "…"
+        parts.append(f"催化：{head}")
+    setup = str(scr_row.get("Setup") or scr_row.get("Primary_Track") or "").strip()
+    theme = str(scr_row.get("Theme") or "").strip()
+    if not parts:
+        fallback_bits = []
+        if setup:
+            fallback_bits.append(f"形態：{setup}")
+        if theme and theme.lower() != "other":
+            fallback_bits.append(f"主題：{theme}")
+        return "｜".join(fallback_bits)
+    if setup and not cat_news and len("｜".join(parts)) < 45:
+        parts.append(f"形態：{setup}")
+    return "｜".join(parts)
+
+
+def _fetch_past_earnings_massive(sym):
+    """Fetch up to 4 sorted quarterly filing_date strings (YYYY-MM-DD) from Massive financials."""
+    tk = str(sym or "").strip().upper()
+    if not API_KEY or not tk:
+        return []
+    try:
+        url = (
+            f"{BASE_URL}/vX/reference/financials"
+            f"?ticker={urllib.parse.quote(tk)}&timeframe=quarterly&limit=4&apiKey={API_KEY}"
+        )
+        rows = http_json(url, retries=2).get("results") or []
+        dates = []
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            fd = str(r.get("filing_date") or "")[:10]
+            if _ISO_DATE_RE.match(fd) and fd not in dates:
+                dates.append(fd)
+        return sorted(dates)
+    except Exception:
+        return []
+
+
+def _merge_iso_dates(*groups, limit=8):
+    uniq = set()
+    for grp in groups:
+        if not isinstance(grp, (list, tuple)):
+            continue
+        for d in grp:
+            ds = str(d or "").strip()[:10]
+            if _ISO_DATE_RE.match(ds):
+                uniq.add(ds)
+    return sorted(uniq)[-limit:]
+
+
+def _percentiles_99(values):
+    """Compute P1..P99 percentiles using linear interpolation, rounded to 2 decimal places."""
+    if not values:
+        return []
+    sv = sorted(values)
+    n = len(sv)
+    if n == 1:
+        return [round(sv[0], 2)] * 99
+    out = []
+    for p in range(1, 100):
+        idx = (p / 100.0) * (n - 1)
+        lo = int(math.floor(idx))
+        hi = min(n - 1, lo + 1)
+        frac = idx - lo
+        out.append(round(sv[lo] * (1.0 - frac) + sv[hi] * frac, 2))
+    return out
+
+
+def compute_rs_benchmarks_from_candles(candles_dir=CANDLES_DIR):
+    """Compute 21D/63D/126D return percentile distributions (P1..P99) across non-futures daily candles."""
+    r1m, r3m, r6m = [], [], []
+    latest_date = ""
+    if not candles_dir or not os.path.isdir(candles_dir):
+        return {
+            "as_of": "", "source": "candles_fallback",
+            "n_1m": 0, "n_3m": 0, "n_6m": 0,
+            "p_1m": [], "p_3m": [], "p_6m": [],
+        }
+    for fn in sorted(os.listdir(candles_dir)):
+        if not fn.endswith(".json"):
+            continue
+        sym = fn[:-5].strip().upper()
+        if not sym or sym in _FUTURES_SKIP_SET:
+            continue
+        path = os.path.join(candles_dir, fn)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+        except Exception:
+            continue
+        bars = payload.get("1D") if isinstance(payload, dict) else None
+        if not isinstance(bars, list) or len(bars) < 22:
+            continue
+        closes = []
+        last_bar_date = ""
+        for b in bars:
+            if not isinstance(b, dict):
+                continue
+            raw_c = b.get("close") if b.get("close") is not None else b.get("c")
+            try:
+                cv = float(raw_c)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(cv) or cv <= 0:
+                continue
+            closes.append(cv)
+            bd = _bar_date_str(b)
+            if _ISO_DATE_RE.match(bd):
+                last_bar_date = bd
+        if len(closes) < 22:
+            continue
+        c_now = closes[-1]
+        if not math.isfinite(c_now) or c_now < 1.0:
+            continue
+        if last_bar_date > latest_date:
+            latest_date = last_bar_date
+        for win, bucket in ((21, r1m), (63, r3m), (126, r6m)):
+            if len(closes) >= win + 1:
+                c_prev = closes[-(win + 1)]
+                if math.isfinite(c_prev) and c_prev > 0:
+                    ret = (c_now / c_prev - 1.0) * 100.0
+                    if math.isfinite(ret):
+                        bucket.append(ret)
+    return {
+        "as_of": latest_date,
+        "source": "candles_fallback",
+        "n_1m": len(r1m),
+        "n_3m": len(r3m),
+        "n_6m": len(r6m),
+        "p_1m": _percentiles_99(r1m),
+        "p_3m": _percentiles_99(r3m),
+        "p_6m": _percentiles_99(r6m),
+    }
+
+
+def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wiki_data=None):
+    """Enrich ticker metadata from ticker_wiki_zh.json, Screener rows, Massive API, and batched Gemini intros."""
+    meta = {k: dict(v) for k, v in (existing_meta or {}).items() if isinstance(v, dict)}
+    wiki_tickers = {}
+    if isinstance(wiki_data, dict) and isinstance(wiki_data.get("tickers"), dict):
+        wiki_tickers = wiki_data["tickers"]
+
+    scr_map = {}
+    if isinstance(screener_data, dict):
+        for r in (screener_data.get("extended_watch") or []):
+            if isinstance(r, dict):
+                st = str(r.get("Ticker") or "").strip().upper()
+                if st:
+                    scr_map[st] = r
+        for r in (screener_data.get("candidates") or screener_data.get("Candidates") or []):
+            if isinstance(r, dict):
+                st = str(r.get("Ticker") or "").strip().upper()
+                if st:
+                    scr_map[st] = r
+
+    ordered_tickers = []
+    seen = set()
+    for raw_tk in (tickers or []):
+        tk = str(raw_tk or "").strip().upper()
+        if not tk or tk in _FUTURES_SKIP_SET or tk in seen:
+            continue
+        seen.add(tk)
+        ordered_tickers.append(tk)
+
+    # Pass 1: Apply free local base layer (existing_meta + ticker_wiki_zh.json + Screener fields)
+    for tk in ordered_tickers:
+        cur = dict(meta.get(tk) or {})
+        w = wiki_tickers.get(tk) if isinstance(wiki_tickers.get(tk), dict) else {}
+        sr = scr_map.get(tk) if isinstance(scr_map.get(tk), dict) else {}
+
+        cur_name = str(cur.get("name") or "").strip()
+        w_name = str(w.get("n") or "").strip()
+        sr_name = str(sr.get("Company_Name") or "").strip()
+        name = (cur_name if cur_name and cur_name != tk else "") or w_name or sr_name or cur_name or tk
+
+        mcap_usd = cur.get("mcap_usd")
+        if mcap_usd is None and w.get("m") is not None:
+            try:
+                mv = float(w["m"])
+                if math.isfinite(mv) and mv > 0:
+                    mcap_usd = round(mv, 0)
+            except (TypeError, ValueError):
+                pass
+        if mcap_usd is None and sr.get("Market_Cap_B") is not None:
+            try:
+                mb = float(sr["Market_Cap_B"])
+                if math.isfinite(mb) and mb > 0:
+                    mcap_usd = round(mb * 1_000_000_000.0, 0)
+            except (TypeError, ValueError):
+                pass
+
+        domain = _extract_domain(cur.get("domain") or "") or _extract_domain(w.get("d") or "")
+        industry = str(cur.get("industry") or "").strip() or str(w.get("s") or "").strip() or str(sr.get("Industry") or "").strip()
+        sub_industry = str(cur.get("sub_industry") or "").strip() or str(w.get("sub") or "").strip() or str(sr.get("Sub_Industry") or "").strip()
+
+        desc_zh = str(cur.get("desc_zh") or "").strip()
+        desc_src = str(cur.get("desc_src") or "").strip().lower()
+        cur_is_stub = _is_stub_zh(desc_zh, name, desc_src)
+
+        w_zh = str(w.get("zh") or "").strip()
+        w_src_raw = str(w.get("src") or "").strip().lower()
+        if w_zh and not _is_stub_zh(w_zh, name, w_src_raw):
+            w_eff_src = "ai" if w_src_raw == "ai" else "wiki"
+            if cur_is_stub or (w_eff_src == "ai" and desc_src != "ai"):
+                desc_zh = w_zh
+                desc_src = w_eff_src
+                cur_is_stub = False
+
+        if cur_is_stub:
+            desc_src = "stub"
+        elif desc_src not in ("ai", "wiki"):
+            desc_src = "wiki"
+
+        sr_ne = str(sr.get("Next_Earnings_Date") or "").strip()
+        w_ne = str(w.get("ne") or "").strip()
+        cur_ne = str(cur.get("next_earnings") or "").strip()
+        next_earnings = (sr_ne[:10] if _ISO_DATE_RE.match(sr_ne[:10]) else sr_ne) or (
+            w_ne[:10] if _ISO_DATE_RE.match(w_ne[:10]) else w_ne
+        ) or cur_ne
+        past_earnings = _merge_iso_dates(cur.get("past_earnings"), w.get("pe"))
+
+        entry = {
+            "name": name,
+            "mcap_usd": mcap_usd,
+            "domain": domain,
+            "industry": industry,
+            "sub_industry": sub_industry,
+            "desc_zh": desc_zh,
+            "desc_src": desc_src,
+            "next_earnings": next_earnings,
+            "past_earnings": past_earnings,
+        }
+        if tk in scr_map:
+            cat_zh = _build_dynamic_catalyst_zh(sr)
+            if cat_zh:
+                entry["catalyst_zh"] = cat_zh
+        meta[tk] = entry
+
+    if not API_KEY:
+        return meta
+
+    # Pass 2: Refresh missing Massive details & queue stub intros (up to 105 Gemini upgrades/run)
+    gemini_queue = []
+    sic_fallback = {}
+    ref_cnt = 0
+    pe_cnt = 0
+    refreshed_syms = set()
+    for tk in ordered_tickers:
+        entry = meta[tk]
+        is_stub = _is_stub_zh(entry.get("desc_zh"), entry.get("name"), entry.get("desc_src"))
+        wants_gemini = is_stub and (len(gemini_queue) < 105)
+        needs_ref = (entry.get("mcap_usd") is None) or (not entry.get("domain")) or wants_gemini
+        if needs_ref and ref_cnt < 105:
+            try:
+                url = f"{BASE_URL}/v3/reference/tickers/{urllib.parse.quote(tk)}?apiKey={API_KEY}"
+                res = http_json(url).get("results") or {}
+            except Exception:
+                res = {}
+            if res:
+                ref_cnt += 1
+                refreshed_syms.add(tk)
+                mcap = res.get("market_cap")
+                if mcap is not None:
+                    try:
+                        mv = float(mcap)
+                        if math.isfinite(mv) and mv > 0:
+                            entry["mcap_usd"] = round(mv, 0)
+                    except (TypeError, ValueError):
+                        pass
+                res_name = str(res.get("name") or "").strip()
+                if res_name:
+                    entry["name"] = res_name
+                res_dom = _extract_domain(res.get("homepage_url") or "")
+                if res_dom:
+                    entry["domain"] = res_dom
+                sic = str(res.get("sic_description") or "").strip()
+                desc_en = str(res.get("description") or "").strip()[:360]
+                if sic:
+                    sic_fallback[tk] = sic
+                    if not entry.get("industry"):
+                        sec_lbl, _ = map_sic_to_sector_etf(sic.upper())
+                        if sec_lbl != "美股普通股":
+                            entry["industry"] = sec_lbl
+                if wants_gemini and (desc_en or sic or entry.get("name")):
+                    gemini_queue.append({
+                        "ticker": tk,
+                        "name": entry["name"],
+                        "industry": entry.get("industry", ""),
+                        "sub_industry": entry.get("sub_industry", ""),
+                        "sic": sic,
+                        "description": desc_en,
+                    })
+        elif wants_gemini and (entry.get("name") or entry.get("industry")):
+            gemini_queue.append({
+                "ticker": tk,
+                "name": entry["name"],
+                "industry": entry.get("industry", ""),
+                "sub_industry": entry.get("sub_industry", ""),
+            })
+
+        if (
+            pe_cnt < 25
+            and not entry.get("past_earnings")
+            and (tk in scr_map or tk in refreshed_syms)
+        ):
+            pe_dates = _fetch_past_earnings_massive(tk)
+            pe_cnt += 1
+            if pe_dates:
+                entry["past_earnings"] = _merge_iso_dates(entry.get("past_earnings"), pe_dates)
+
+    # Pass 3: Batch generate Cantonese intros (35 tickers/call, up to 3 calls = 105 tickers)
+    if gemini_queue and GEMINI_KEY:
+        generated = _batch_generate_cantonese_intros(gemini_queue[:105])
+        for sym, zh in generated.items():
+            if sym in meta and zh and not _is_stub_zh(zh, meta[sym].get("name"), "ai"):
+                meta[sym]["desc_zh"] = zh
+                meta[sym]["desc_src"] = "ai"
+
+    for item in gemini_queue:
+        sym = item["ticker"]
+        entry = meta.get(sym)
+        if not entry:
+            continue
+        if _is_stub_zh(entry.get("desc_zh"), entry.get("name"), entry.get("desc_src")):
+            if not entry.get("desc_zh"):
+                sec_lbl, _ = map_sic_to_sector_etf(sic_fallback.get(sym, "").upper())
+                entry["desc_zh"] = f"{entry['name']}（{sec_lbl}）"
+            entry["desc_src"] = "stub"
+
     return meta
 
 
@@ -4071,8 +4489,18 @@ def main():
             {"version": "6.0", "updated_at": trade_date, "count": len(ticker_cards_out), "cards": ticker_cards_out},
             f, ensure_ascii=False, separators=(",", ":"),
         )
+    sc_rs_bench = (screener_data or {}).get("rs_benchmarks") if isinstance(screener_data, dict) else None
+    if (
+        isinstance(sc_rs_bench, dict)
+        and isinstance(sc_rs_bench.get("p_3m"), list)
+        and len(sc_rs_bench["p_3m"]) == 99
+    ):
+        rs_benchmarks_out = sc_rs_bench
+    else:
+        rs_benchmarks_out = compute_rs_benchmarks_from_candles()
+
     summary_out = {
-        "version": "5.9",
+        "version": "6.1",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
@@ -4084,6 +4512,7 @@ def main():
         "themes_emergent": themes_emergent_out,
         "theme_atlas": theme_atlas_out,
         "ticker_cards_count": len(ticker_cards_out),
+        "rs_benchmarks": rs_benchmarks_out,
         "signal_ledger_meta": {
             "days": len(signal_ledger_out.get("days") or {}),
             "scorecard": signal_ledger_out.get("scorecard") or {},
@@ -4094,6 +4523,7 @@ def main():
     }
 
     existing_meta = load_json_safe(TICKER_META_FILE, {})
+    wiki_data = load_json_safe(TICKER_WIKI_FILE, {})
     meta_targets = list(universe_tickers)
     if screener_data:
         for r in (screener_data.get("candidates") or screener_data.get("Candidates") or []):
@@ -4110,7 +4540,9 @@ def main():
             tu = str(t or "").upper()
             if tu and tu not in meta_targets:
                 meta_targets.append(tu)
-    ticker_meta = fetch_and_update_ticker_meta(meta_targets, existing_meta)
+    ticker_meta = fetch_and_update_ticker_meta(
+        meta_targets, existing_meta, screener_data=screener_data, wiki_data=wiki_data
+    )
     with open(TICKER_META_FILE, "w", encoding="utf-8") as f:
         json.dump(ticker_meta, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -4118,9 +4550,10 @@ def main():
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
     print(
-        f"SUCCESS: V5.9/V6.0-P1 built! health={health_status}, breadth={breadth_source}, "
+        f"SUCCESS: V6.1 built! health={health_status}, breadth={breadth_source}, "
         f"gates2y={gh_2y_cnt}, ind_qt={ind_qt_cnt}/{len(industry_momentum_out.get('industries') or [])}, "
         f"themes={len((theme_atlas_out or {}).get('themes') or [])}, cards={len(ticker_cards_out or {})}, "
+        f"rs_bench={rs_benchmarks_out.get('source', 'none')}(n1m={rs_benchmarks_out.get('n_1m', 0)},n3m={rs_benchmarks_out.get('n_3m', 0)},n6m={rs_benchmarks_out.get('n_6m', 0)}), "
         f"ledger_days={len(signal_ledger_out.get('days') or {})}, "
         f"summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}."
     )
