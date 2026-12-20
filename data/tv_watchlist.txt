@@ -1,5 +1,7 @@
 ###Open Positions
 KNSA,GKOS
+###Pending Orders
+QNST,TGLS
 ###Weinstein Early S2
 BMI,IBM,UNFI,BOBS
 ###Martin Luk Pullback
