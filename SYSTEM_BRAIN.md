@@ -253,3 +253,8 @@ flowchart LR
    * 個人教練研究室：`notebooks/08_Trader_Coach_Lab.ipynb`（Drive `Trading_總庫/`）
 2. **文件單一真相自動同步**：只修改母本 `qm-screener-auto/SYSTEM_BRAIN.md`，完成後執行 `python3 sync_docs_ssot.py --sync-drive` 自動同步 `us-momentum-daily` 與 Google Drive（保留原 File ID），並歸檔舊版過渡文件至 `00_QM_AI_Markdown_Archive`。
 3. **雙對話線協作**：系統開發線負責引擎、Actions、前端 UI 與 `SYSTEM_BRAIN.md` 維護；實盤覆盤與每週診斷善用 `08_Trader_Coach_Lab.ipynb` 避免情緒化改參數。
+4. **V6.0 戰情升級與系統改動鐵律（審計員準則）**：
+   * **Part ③ 重製 & Theme Atlas**：41 個三層主題（種子股 ∪ `summary_kw` ∪ 63 日相關性 ≥ `0.30` 去雜訊）＋ `data/ticker_cards.json` 懶載入迷你陰陽燭卡 ＋ 5 點 `quad_trail` 順時針四象圖動畫與旁白 ＋ 白話指標（`真強定撞彩` / `近期油門`）＋ **生命週期時鐘**（萌芽/加速/擠迫/衰退）。
+   * **五大實戰工具**：**系統成績表**（`data/signal_ledger.json` T+5/T+20 vs SPY）、**錯誤鏡**（Coach Lab 模組 6 匯出 JSON，100% 存本機 `localStorage`）、**60 秒任務簡報**（手機全螢幕故事模式）、**時光機回放**、以及**紅隊挑戰**（網站自動填數複製 Prompt，零 API Key）＋ `build_ai_brief` `[事實]/[推論]/[待驗證]` 事實分層。
+   * **系統改動鐵律**：每次週度／月度檢討**最多只准改 2 樣規則**，每項修改必須寫明預期代價（少幾多訊號、會漏食邊類行情），並通過前 70% / 後 30% 時間切分樣本外（OOS）測試先可上線。
+   * **標準化 Prompt 母本**：`Trading_總庫/` 下之 `Prompt_紅隊挑戰假設.md` 及 `Prompt_交易日誌審計員.md`（嚴禁用 AI 直接對原始 CSV 計數）。

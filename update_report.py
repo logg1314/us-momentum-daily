@@ -3547,24 +3547,30 @@ def build_ai_brief(trade_date, indices, breadth, sectors):
     dir_txt = "企上5D均轉強" if diff5 >= 0 else "低於5D均偏弱"
     fallback = {
         "tldr": f"{trade_date} 收市：Regime {breadth['score']}/100（{dir_txt} {diff5:+.1f}），SPY {spy['chg1d']:+.2f}%，升4%+ {breadth['up4']} vs 跌4%+ {breadth['dn4']}。",
+        "invalidation": f"若下日 SPY 轉弱且升跌4%比失守或 Regime 明顯回落低於 5D 均（目前 {breadth['score_ema5']}），今日判斷失效。",
         "bullets": [
-            f"五維寬度：5D/10D比 {breadth['ratio5d']}/{breadth['ratio10d']}、T2108 {breadth['t2108']}%、四大指數均線達標 {breadth['idx_ma_pass']}/8、SPY ATR% {breadth['spy_atr_pct']}%。",
-            f"強勢領先：{top_sec[0]['name']}({top_sec[0]['ticker']} REL20 {top_sec[0]['rel20']:+.1f}%) 與 {top_sec[1]['name']}({top_sec[1]['ticker']} REL20 {top_sec[1]['rel20']:+.1f}%)。",
-            f"弱勢落後：{bot_sec[0]['name']}({bot_sec[0]['ticker']}) 及 {bot_sec[1]['name']}({bot_sec[1]['ticker']}) 偏弱，留意 RRG 箭咀方向與風控倉位。",
+            f"[事實] (信心:高) 五維寬度：5D/10D比 {breadth['ratio5d']}/{breadth['ratio10d']}、T2108 {breadth['t2108']}%、四大指數均線達標 {breadth['idx_ma_pass']}/8、SPY ATR% {breadth['spy_atr_pct']}%。",
+            f"[事實] (信心:高) 強勢領先：{top_sec[0]['name']}({top_sec[0]['ticker']} REL20 {top_sec[0]['rel20']:+.1f}%) 與 {top_sec[1]['name']}({top_sec[1]['ticker']} REL20 {top_sec[1]['rel20']:+.1f}%)；弱勢落後：{bot_sec[0]['name']}({bot_sec[0]['ticker']}) 及 {bot_sec[1]['name']}({bot_sec[1]['ticker']})。",
+            f"[推論] (信心:中) Regime 較 5D 均 {diff5:+.1f}，建議跟 RRG 箭咀方向配置強弱，並按倉位風控嚴守止損。",
+            f"[待驗證] (信心:中) 失效條件：若後市寬度轉弱令 Regime 跌破 5D 均（{breadth['score_ema5']}）且跌4%+ 股數反超升4%+，須重新評估多頭倉位。",
         ],
     }
     if not GEMINI_KEY:
         return fallback
     try:
         prompt = (
-            "你係香港資深美股動能交易員。嚴格根據以下已核實數據，用貼地香港廣東話輸出純 JSON "
-            '{"tldr": "一句38字內總定調", "bullets": ["重點1", "重點2", "重點3"]}，嚴禁捏造數據：\n'
+            "你係香港資深量化美股動能交易員兼紅隊分析師。嚴格根據以下已核實 JSON 數據，用貼地香港廣東話輸出純 JSON：\n"
+            '{"tldr": "一句38字內總定調", "invalidation": "一句具體失效條件", "bullets": ["[事實] (信心:高) ...", "[推論] (信心:中) ...", "[待驗證] (信心:低/中) 失效條件：..."]}\n'
+            "鐵律：\n"
+            "1. 每條 bullet 必須以 [事實] / [推論] / [待驗證] 開頭並標註 (信心:高/中/低)。\n"
+            "2. 嚴禁出現輸入 JSON 以外嘅任何數字、價位或年份，唔准捏造數據。\n"
+            "3. 必須包含至少 1 條具體「失效條件」。\n"
             + json.dumps({"date": trade_date, "indices": indices, "breadth": breadth, "top_sectors": top_sec, "bottom_sectors": bot_sec}, ensure_ascii=False)
         )
         g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
         g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}})
         parsed = json.loads(g_res["candidates"][0]["content"]["parts"][0]["text"])
-        if "tldr" in parsed and isinstance(parsed.get("bullets"), list):
+        if "tldr" in parsed and isinstance(parsed.get("bullets"), list) and parsed["bullets"]:
             return parsed
     except Exception:
         pass

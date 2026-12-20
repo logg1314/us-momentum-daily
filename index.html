@@ -1088,6 +1088,10 @@
               </button>
               <button type="button" id="btn-compact" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud">收起副圖</button>
               <button type="button" id="btn-copy-brief" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-slate-200">複製早盤摘要</button>
+              <button type="button" id="more-v60-story" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-[#E5C158]">📱 60秒簡報</button>
+              <button type="button" id="more-v60-timemachine" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-cyan-300">⏳ 時光機</button>
+              <button type="button" id="more-v60-scorecard" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-sky-300">📊 成績表</button>
+              <button type="button" id="more-v60-mirror" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-rose-200">🪞 錯誤鏡</button>
               <button type="button" id="btn-replay-gate" class="col-span-2 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]">重播開場閘門</button>
             </div>
           </div>
@@ -1160,6 +1164,10 @@
         <a href="#v53-industry-section" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">③ 行業動力</a>
         <a href="#sec-leaders" class="px-3 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-slate-200">④ 強股雷達</a>
         <button type="button" id="btn-open-ep-radar" class="px-3 py-1 rounded-[3px] bg-[#1a0d12] hover:bg-[#2a121a] border border-[#FF2A5F]/75 text-xs font-extrabold text-[#ffd1dc]">⚡ 開盤異動雷達</button>
+        <button type="button" id="btn-v60-story" class="px-2.5 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/60 text-xs font-bold text-[#E5C158]">📱 60秒簡報</button>
+        <button type="button" id="btn-v60-timemachine" class="px-2.5 py-1 rounded-[3px] bg-[#0c161d] hover:bg-[#142530] border border-cyan-500/50 text-xs font-bold text-cyan-200">⏳ 時光機</button>
+        <button type="button" id="btn-v60-scorecard" class="px-2.5 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-xs font-bold text-sky-300">📊 成績表</button>
+        <button type="button" id="btn-v60-mirror" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1c3025] border border-rose-500/40 text-xs font-bold text-rose-200"><span id="v60-mirror-dot" class="hidden w-1.5 h-1.5 rounded-full bg-emerald-400"></span>🪞 錯誤鏡</button>
         <button type="button" id="btn-v30-open-chart" class="xl:hidden ml-auto px-3 py-1 rounded-[3px] hud-btn-gold text-xs font-extrabold">📈 開 K 線圖</button>
       </div>
     </section>
@@ -1224,6 +1232,7 @@
       </div>
 
       <!-- V5.5c Stat Strip (Mobile: 2x2 Big Tiles / Desktop >=1280px: Ultra-Slim 1-Row HUD Bar) -->
+      <div id="v60-mirror-banner" class="hidden mb-2 px-3 py-2 rounded-[3px] border border-rose-500/70 bg-rose-950/45 text-xs text-rose-100 space-y-1"></div>
       <div id="candle-stat-tiles" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
         <div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]">
           <div class="text-[11px] text-slate-400 flex items-center justify-between">
@@ -1472,6 +1481,7 @@
                 <input id="g08-audio-input" type="file" accept="audio/*" class="hidden" />
                 <button type="button" id="g08-btn-clear-audio" class="hidden px-1.5 py-1 rounded-[2px] bg-[#1a0d12] border border-rose-500/50 text-rose-200 font-bold" title="清除本機自載音檔">✕清音檔</button>
                 <button type="button" id="btn-open-blind-trainer" class="px-2 py-1 rounded-[2px] bg-[#0c161d] border border-cyan-500/60 text-cyan-200 font-bold" title="匿名歷史 K 線 + 真實 GATE-08 盲測訓練">🎯 盲測訓練</button>
+                <button type="button" id="g08-btn-redteam" class="px-2 py-1 rounded-[2px] bg-rose-950/70 border border-rose-500/60 text-rose-200 font-bold" title="自動填入今日 GATE-08 數據並複製紅隊挑戰 Prompt">🔴 紅隊挑戰</button>
                 <button type="button" id="g08-btn-skip" class="hidden px-2 py-1 rounded-[2px] border border-[#EA8C1E] bg-[#0B0F0D] text-[#EA8C1E] font-bold">⏭ 跳過</button>
                 <button type="button" id="g08-btn-replay" class="px-2.5 py-1 rounded-[2px] bg-[#EA8C1E] text-[#050706] font-extrabold">⚡ 重播</button>
               </div>
@@ -1770,7 +1780,10 @@
       <!-- PART 02: 板塊 RRG & 排行 -->
       <section id="sec-sectors" class="hud-card hud-corners p-3.5 sm:p-5 scroll-mt-24">
         <div class="rounded-[3px] bg-[#0a120f] border border-[#22322b] p-3 sm:p-4 mb-4">
-          <p id="ai-tldr" class="text-sm font-bold text-amber-200 mb-1.5">--</p>
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-1.5">
+            <p id="ai-tldr" class="text-sm font-bold text-amber-200 flex-1 min-w-[200px]">--</p>
+            <button type="button" id="btn-v60-brief-redteam" class="px-2 py-1 rounded-[3px] bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200 text-xs font-bold whitespace-nowrap" title="自動填入今日 AI 簡報與數據，複製紅隊挑戰 Prompt 去 Gemini">🔴 紅隊挑戰</button>
+          </div>
           <ul id="ai-bullets" class="compact-hide list-disc pl-5 space-y-1 text-xs sm:text-sm text-slate-300"></ul>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -4365,6 +4378,7 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
   window._v56WasSilent = !!silentRefresh;
   highlightLockedCard(ACTIVE_SYMBOL);
   updateChartStarButton();
+  if (window.v60EvalMistakeMirror) window.v60EvalMistakeMirror(ACTIVE_SYMBOL);
   if (tfOverride) ACTIVE_TF = tfOverride;
   saveUiPrefs();
   document.querySelectorAll(".tf-btn").forEach(function(b) {
@@ -5699,7 +5713,7 @@ function renderIndustryAndThemes() {
     if (!atlasThemes.length) {
       atlasHtml += '<div class="p-3.5 rounded-[3px] bg-amber-950/35 border border-[#C9A24D]/60 text-xs text-amber-100 space-y-1">'
         + '<div class="font-extrabold text-sm text-[#E5C158]">🗺️ 41 個主題地圖後端已就緒（等待下次 Screener 運行自動填入）</div>'
-        + '<p>P1 已喺 `qm-screener-auto` 部署網絡安全、量子運算、太空衛星、核能 SMR 等 41 個三層去雜訊主題；下個交易日早上跑完 `daily_qm_screener.yml` 後呢度會自動出現完整熱力格與生命週期時鐘。</p></div>';
+        + '<p>P1 已喺 <code>qm-screener-auto</code> 部署網絡安全、量子運算、太空衛星、核能 SMR 等 41 個三層去雜訊主題；下個交易日早上跑完 <code>daily_qm_screener.yml</code> 後呢度會自動出現完整熱力格與生命週期時鐘。</p></div>';
     } else {
       var lcCounts = (atlasObj.summary && atlasObj.summary.lifecycle_counts) || {};
       atlasHtml += '<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[3px] bg-[#080e0c] border border-[#243B2E]">'
@@ -11927,6 +11941,15 @@ function triggerBlastGateOpen() {
       gb.textContent = "GATE-08 初始化中...";
     }
 
+    if (window.v60GetMirrorWarnings && gb) {
+      var mw = window.v60GetMirrorWarnings(sym);
+      if (mw.length) {
+        var mDiv = document.createElement("div");
+        mDiv.className = "mt-1.5 pt-1.5 border-t border-rose-500/40 text-rose-200 font-semibold space-y-0.5";
+        mDiv.innerHTML = mw.map(function(w) { return "<div>🪞 " + escHtml(w) + "</div>"; }).join("");
+        gb.appendChild(mDiv);
+      }
+    }
     var chkWrap = document.getElementById("v59-guard-checks");
     chkWrap.innerHTML = GUARD_QUESTIONS.map(function(q, i) {
       return '<label class="flex items-start gap-2 p-2 rounded-[3px] bg-[#0a130f] border border-[#243B2E] cursor-pointer hover:border-[#C9A24D]/60"><input type="checkbox" class="v59-gd-chk mt-0.5 accent-emerald-400" data-q="' + i + '" /><span class="text-slate-200">' + escHtml((i + 1) + ". " + q) + '</span></label>';
@@ -12546,6 +12569,253 @@ function v60BindPart3Actions() {
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", v60BindPart3Actions);
 else v60BindPart3Actions();
+
+
+// ==================== V6.0 P5 SCORECARD & P6 MISTAKE MIRROR + RED TEAM WIRING ====================
+(function() {
+  var LS_MIRROR = "v60_mistake_mirror_v1";
+
+  function loadMirror() {
+    try {
+      var raw = localStorage.getItem(LS_MIRROR);
+      if (!raw) return null;
+      var j = JSON.parse(raw);
+      return (j && typeof j === "object") ? j : null;
+    } catch (e) { return null; }
+  }
+  function syncMirrorDot() {
+    var dot = document.getElementById("v60-mirror-dot");
+    if (dot) dot.classList.toggle("hidden", !loadMirror());
+  }
+
+  window.v60GetMirrorWarnings = function(sym) {
+    var prof = loadMirror();
+    if (!prof) return [];
+    var tk = String(sym || "").trim().toUpperCase();
+    var warns = [];
+    // 1) Repeat loser ticker
+    var rls = Array.isArray(prof.repeat_loser_tickers) ? prof.repeat_loser_tickers : [];
+    var hitRl = rls.find(function(x) { return String(x.ticker || "").toUpperCase() === tk; });
+    if (hitRl) {
+      warns.push("歷史痛點股：" + tk + " 你曾經交易 " + hitRl.n + " 次，淨蝕 $" + Math.abs(Number(hitRl.net_pnl || 0)).toLocaleString() + "！落單前問多自己一次係咪情緒報復單。");
+    }
+    // 2) Extended > max_ext_adr
+    var maxExt = Number(prof.max_ext_adr || 3.0);
+    var card = (window.V60_TICKER_CARDS || {})[tk];
+    var scr = (typeof findScreenerCandidate === "function") ? findScreenerCandidate(tk) : null;
+    if ((card && card.ext) || (scr && Number(scr.Ext_EMA10_ADR || 0) > maxExt)) {
+      warns.push("已嚴重延伸（距 10EMA > " + maxExt + " ADR）：極易中伏回踩止損，等縮量回調先考慮。");
+    }
+    // 3) Current GATE-08 personal stats
+    var gt = (CURRENT_REPORT && CURRENT_REPORT.trading_system_gates) || (SUMMARY && SUMMARY.trading_system_gates) || {};
+    var vKey = String(gt.verdict_v24 || gt.verdict || "").toUpperCase();
+    var gsKey = vKey.indexOf("LOCK") >= 0 || vKey.indexOf("RED") >= 0 ? "RED_LOCK" : (vKey.indexOf("COND") >= 0 || vKey.indexOf("RESTR") >= 0 ? "CONDITIONAL" : "OPEN");
+    var gStat = (prof.gate_stats || {})[gsKey];
+    if (gsKey !== "OPEN" && gStat && gStat.n >= 5) {
+      warns.push("目前 GATE-08 為 " + gsKey + "：你歷史喺同類閘門共 " + gStat.n + " 筆（勝率 " + gStat.win_pct + "%，淨盈虧 $" + Number(gStat.pnl || 0).toLocaleString() + "），建議嚴守細注或觀望。");
+    }
+    // 4) Ticker inside a CROWDED theme
+    var themes = (SUMMARY && SUMMARY.theme_atlas && SUMMARY.theme_atlas.themes) || [];
+    var crowdedTh = themes.find(function(t) { return t.lifecycle === "CROWDED" && Array.isArray(t.members) && t.members.indexOf(tk) >= 0; });
+    if (crowdedTh) {
+      warns.push("主題擠迫提醒：" + tk + " 屬於【" + crowdedTh.name_zh + "】，該主題正處 🔥 擠迫階段，慎防集體高位派發。");
+    }
+    // 5) #1 historical leak reminder if big stop-loss leak exists
+    if (Array.isArray(prof.top_leaks) && prof.top_leaks.length && prof.top_leaks.some(function(l) { return Number(l.cost_usd || 0) >= 5000 && String(l.name || "").indexOf("止損") >= 0; })) {
+      var stopLeak = prof.top_leaks.find(function(l) { return String(l.name || "").indexOf("止損") >= 0; });
+      if (stopLeak) warns.push("頭號紀律提醒：" + stopLeak.name + "（歷史 " + stopLeak.detail + "）— 入場同時必須掛伺服器硬止損！");
+    }
+    return warns;
+  };
+
+  window.v60EvalMistakeMirror = function(sym) {
+    syncMirrorDot();
+    var banner = document.getElementById("v60-mirror-banner");
+    if (!banner) return;
+    var warns = window.v60GetMirrorWarnings(sym);
+    if (!warns.length) { banner.classList.add("hidden"); banner.innerHTML = ""; return; }
+    banner.classList.remove("hidden");
+    banner.innerHTML = '<div class="font-extrabold text-rose-300 flex items-center justify-between gap-2"><span>🪞 錯誤鏡即時提醒（' + v60Esc(sym) + '）</span><button type="button" id="v60-mb-open" class="underline text-[11px] text-amber-200">管理檔案</button></div>'
+      + warns.map(function(w) { return '<div class="leading-snug">• ' + v60Esc(w) + '</div>'; }).join("");
+    var bo = document.getElementById("v60-mb-open");
+    if (bo) bo.onclick = window.v60OpenMirrorModal;
+  };
+
+  function ensureV60Modals() {
+    if (document.getElementById("v60-scorecard-modal")) return;
+    var wrap = document.createElement("div");
+    wrap.innerHTML = ''
+      // P5 System Scorecard Modal
+      + '<div id="v60-scorecard-modal" class="hidden fixed inset-0 z-[92] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">'
+      + '  <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[4px] bg-[#080e0c] border-2 border-[#C9A24D] shadow-2xl p-4 space-y-3">'
+      + '    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243B2E]">'
+      + '      <div><h3 class="text-base font-extrabold text-[#E5C158]">📊 系統成績表（T+5 / T+20 實際表現 vs SPY）</h3>'
+      + '      <p class="text-xs text-slate-400">邊類訊號真係準、邊類只係雜訊，全部公開記錄（來源：data/signal_ledger.json）</p></div>'
+      + '      <div class="flex items-center gap-1.5">'
+      + '        <button type="button" id="v60-sc-redteam" class="px-2.5 py-1 rounded bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs font-bold">🔴 週度紅隊覆盤</button>'
+      + '        <button type="button" id="v60-sc-close" class="px-2.5 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-200 text-xs font-bold">✕ 關閉</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div id="v60-sc-body" class="space-y-3 text-xs">載入成績表...</div>'
+      + '  </div>'
+      + '</div>'
+      // P6 Mistake Mirror Modal
+      + '<div id="v60-mirror-modal" class="hidden fixed inset-0 z-[92] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">'
+      + '  <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[4px] bg-[#080e0c] border-2 border-rose-500/70 shadow-2xl p-4 space-y-3">'
+      + '    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243B2E]">'
+      + '      <div><h3 class="text-base font-extrabold text-rose-200">🪞 錯誤鏡 (Mistake Mirror) — 個人化防犯錯提醒</h3>'
+      + '      <span class="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-[10px] font-bold">🔒 100% 存於本機瀏覽器 localStorage，絕不上傳公開網站</span></div>'
+      + '      <button type="button" id="v60-mr-close" class="px-2.5 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-200 text-xs font-bold">✕ 關閉</button>'
+      + '    </div>'
+      + '    <div id="v60-mr-status" class="p-2.5 rounded bg-[#0c1510] border border-[#243B2E] text-xs text-slate-200"></div>'
+      + '    <div class="space-y-2 text-xs">'
+      + '      <div class="flex flex-wrap items-center gap-2">'
+      + '        <label class="px-3 py-1.5 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/60 text-[#E5C158] font-bold cursor-pointer">📁 上傳 mistake_mirror_profile.json<input id="v60-mr-file" type="file" accept=".json,application/json" class="hidden"/></label>'
+      + '        <button type="button" id="v60-mr-clear" class="px-3 py-1.5 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/50 text-rose-200 font-bold">🗑 清除本機檔案</button>'
+      + '      </div>'
+      + '      <label class="block text-slate-400">或直接貼上 Colab Coach Lab 模組 6 印出嘅單行 JSON：</label>'
+      + '      <textarea id="v60-mr-paste" rows="4" placeholder=\'{"version":"6.0","top_leaks":[...],...}\' class="hud-input w-full p-2 text-xs font-mono-hud rounded"></textarea>'
+      + '      <button type="button" id="v60-mr-save" class="px-3 py-1.5 rounded hud-btn-gold text-xs font-extrabold">💾 儲存至本機錯誤鏡</button>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>';
+    document.body.appendChild(wrap);
+
+    document.getElementById("v60-sc-close").onclick = function() { document.getElementById("v60-scorecard-modal").classList.add("hidden"); };
+    document.getElementById("v60-sc-redteam").onclick = function() { window.v60CopyRedTeamPrompt("scorecard", {}); };
+    document.getElementById("v60-mr-close").onclick = function() { document.getElementById("v60-mirror-modal").classList.add("hidden"); };
+    document.getElementById("v60-mirror-modal").addEventListener("click", function(ev) { if (ev.target === this) this.classList.add("hidden"); });
+    document.getElementById("v60-scorecard-modal").addEventListener("click", function(ev) { if (ev.target === this) this.classList.add("hidden"); });
+
+    function applyJsonText(txt) {
+      try {
+        var obj = JSON.parse(txt);
+        if (!obj || typeof obj !== "object") throw new Error("格式不正確");
+        localStorage.setItem(LS_MIRROR, JSON.stringify(obj));
+        renderMirrorStatus();
+        syncMirrorDot();
+        window.v60EvalMistakeMirror(ACTIVE_SYMBOL);
+        showToast("[OK] 已將錯誤鏡 Profile 存落本機瀏覽器！");
+      } catch (e) {
+        showToast("JSON 解析失敗：" + e.message);
+      }
+    }
+    document.getElementById("v60-mr-save").onclick = function() {
+      var val = (document.getElementById("v60-mr-paste").value || "").trim();
+      if (!val) { showToast("請先貼上 JSON 或上傳檔案"); return; }
+      applyJsonText(val);
+    };
+    document.getElementById("v60-mr-file").addEventListener("change", function(ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function() { applyJsonText(String(rd.result || "")); };
+      rd.readAsText(f);
+    });
+    document.getElementById("v60-mr-clear").onclick = function() {
+      try { localStorage.removeItem(LS_MIRROR); } catch (e) {}
+      renderMirrorStatus();
+      syncMirrorDot();
+      window.v60EvalMistakeMirror(ACTIVE_SYMBOL);
+      showToast("已清除本機錯誤鏡檔案");
+    };
+  }
+
+  function renderMirrorStatus() {
+    var st = document.getElementById("v60-mr-status");
+    if (!st) return;
+    var prof = loadMirror();
+    if (!prof) {
+      st.innerHTML = '<span class="text-slate-300">目前未載入個人錯誤鏡。請於 Colab <code>08_Trader_Coach_Lab.ipynb</code> 跑完模組 6，匯出 <code>mistake_mirror_profile.json</code> 或複製單行 JSON 貼喺下面。</span>';
+      return;
+    }
+    var rls = (prof.repeat_loser_tickers || []).slice(0, 6).map(function(x) { return '<span class="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200 font-mono-hud">' + v60Esc(x.ticker) + ' ($' + Math.round(x.net_pnl) + ')</span>'; }).join(" ");
+    st.innerHTML = '<div class="font-bold text-emerald-300">✅ 已載入本機檔案（更新至 ' + v60Esc(prof.generated_date || "--") + ' · ' + (prof.total_trades || 0) + ' 筆交易）</div>'
+      + '<div class="mt-1 text-slate-300">建議出場：<b>' + v60Esc(prof.recommended_exit || "Exit A") + '</b> · 延伸警戒：<b>&gt;' + (prof.max_ext_adr || 3.0) + ' ADR</b></div>'
+      + (rls ? '<div class="mt-1.5 flex flex-wrap gap-1"><span class="text-slate-400">歷史痛點股：</span>' + rls + '</div>' : '');
+  }
+
+  window.v60OpenMirrorModal = function() {
+    ensureV60Modals();
+    renderMirrorStatus();
+    document.getElementById("v60-mirror-modal").classList.remove("hidden");
+  };
+
+  window.v60OpenScorecardModal = function() {
+    ensureV60Modals();
+    var m = document.getElementById("v60-scorecard-modal");
+    var body = document.getElementById("v60-sc-body");
+    m.classList.remove("hidden");
+    body.innerHTML = '<p class="text-slate-400 py-4 text-center">讀取歷史成績表中...</p>';
+    window.v60EnsureSignalLedger(function(led) {
+      if (!led || !led.days) {
+        body.innerHTML = '<p class="text-amber-200 py-4 text-center">暫未能讀取 data/signal_ledger.json。</p>';
+        return;
+      }
+      var sc = led.scorecard || {};
+      var defs = [
+        ["leaders_ind", "🔥 主力熱炒行業", "border-emerald-600/50 text-emerald-300"],
+        ["early_ind", "🌱 資金偷步行業", "border-[#C9A24D]/60 text-[#E5C158]"],
+        ["top_themes", "🗺️ 最強主題", "border-sky-500/50 text-sky-300"],
+      ];
+      var kpiHtml = '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' + defs.map(function(d) {
+        var o = sc[d[0]] || {};
+        var a5 = o.avg_alpha_5d != null ? ((o.avg_alpha_5d >= 0 ? "+" : "") + o.avg_alpha_5d + "%") : "累積中";
+        var a20 = o.avg_alpha_20d != null ? ((o.avg_alpha_20d >= 0 ? "+" : "") + o.avg_alpha_20d + "%") : "累積中";
+        var h5 = o.hit_5d_pct != null ? (o.hit_5d_pct + "% (n=" + o.n_5d + ")") : ("n=" + (o.n_5d || 0));
+        var h20 = o.hit_20d_pct != null ? (o.hit_20d_pct + "% (n=" + o.n_20d + ")") : ("n=" + (o.n_20d || 0));
+        return '<div class="p-3 rounded-[3px] bg-[#0b1310] border ' + d[2].split(" ")[0] + ' space-y-1">'
+          + '<div class="font-extrabold text-sm ' + d[2].split(" ")[1] + '">' + d[1] + '</div>'
+          + '<div class="flex justify-between font-mono-hud"><span>T+5 vs SPY</span><b class="' + pctClass(o.avg_alpha_5d) + '">' + a5 + '</b></div>'
+          + '<div class="flex justify-between text-[11px] text-slate-400 font-mono-hud"><span>命中率</span><span>' + h5 + '</span></div>'
+          + '<div class="flex justify-between font-mono-hud pt-1 border-t border-[#1c2f25]"><span>T+20 vs SPY</span><b class="' + pctClass(o.avg_alpha_20d) + '">' + a20 + '</b></div>'
+          + '<div class="flex justify-between text-[11px] text-slate-400 font-mono-hud"><span>命中率</span><span>' + h20 + '</span></div></div>';
+      }).join("") + '</div>';
+
+      var totalN = defs.reduce(function(acc, d) { var o = sc[d[0]] || {}; return acc + (o.n_5d || 0) + (o.n_20d || 0); }, 0);
+      var noteHtml = totalN === 0
+        ? '<div class="p-2.5 rounded bg-amber-950/35 border border-[#C9A24D]/50 text-amber-200">ℹ️ 已記錄 <b>' + Object.keys(led.days).length + '</b> 日歷史快照。因為個股 T+5 / T+20 觀察期尚未滿（需要隨收市日累積），目前如實顯示「累積中」，絕不估算假成績！</div>'
+        : '<div class="text-slate-400">已累積 <b>' + Object.keys(led.days).length + '</b> 個交易日歷史；所有 alpha 均為等權扣 SPY 實際收市計算。</div>';
+
+      var dKeys = Object.keys(led.days).sort().reverse().slice(0, 20);
+      var tblHtml = '<div class="overflow-x-auto max-h-[300px] overflow-y-auto border border-[#1d2e26] rounded">'
+        + '<table class="w-full text-[11px] font-mono-hud"><thead class="sticky top-0 bg-[#0d1613] text-slate-300 border-b border-[#243B2E]"><tr><th class="text-left p-2">日期</th><th>GATE</th><th>Regime</th><th class="text-left p-2">主力熱炒行業</th><th class="text-left p-2">最強主題</th></tr></thead><tbody>'
+        + dKeys.map(function(dk) {
+            var e = led.days[dk] || {};
+            var ld = (e.leaders_ind || []).slice(0, 3).map(function(x) { return INDUSTRY_ZH_MAP[x.name] || x.name; }).join("、") || "—";
+            var th = (e.top_themes || []).slice(0, 2).map(function(x) { return x.name_zh || x.id; }).join("、") || "—";
+            return '<tr class="border-b border-[#16221d]"><td class="p-2 text-amber-200 font-bold whitespace-nowrap">' + dk + '</td>'
+              + '<td class="text-center px-1 text-slate-300 whitespace-nowrap">' + v60Esc(e.gate_verdict || "—") + '</td>'
+              + '<td class="text-center px-1 text-white">' + (e.breadth_score != null ? e.breadth_score : "—") + '</td>'
+              + '<td class="p-2 font-sans text-slate-200">' + v60Esc(ld) + '</td>'
+              + '<td class="p-2 font-sans text-sky-300">' + v60Esc(th) + '</td></tr>';
+          }).join("") + '</tbody></table></div>';
+      body.innerHTML = kpiHtml + noteHtml + tblHtml;
+    });
+  };
+
+  function bindB2Buttons() {
+    ensureV60Modals();
+    syncMirrorDot();
+    var bind = function(id, fn) { var el = document.getElementById(id); if (el && !el.dataset.v60b2) { el.dataset.v60b2 = "1"; el.addEventListener("click", fn); } };
+    bind("btn-v60-open-scorecard", window.v60OpenScorecardModal);
+    bind("btn-v60-scorecard", window.v60OpenScorecardModal);
+    bind("more-v60-scorecard", function() { var mp = document.getElementById("more-menu-panel"); if (mp) mp.classList.add("hidden"); window.v60OpenScorecardModal(); });
+    bind("btn-v60-mirror", window.v60OpenMirrorModal);
+    bind("more-v60-mirror", function() { var mp = document.getElementById("more-menu-panel"); if (mp) mp.classList.add("hidden"); window.v60OpenMirrorModal(); });
+    bind("g08-btn-redteam", function() { window.v60CopyRedTeamPrompt("gate", {}); });
+    bind("btn-v60-brief-redteam", function() { window.v60CopyRedTeamPrompt("brief", {}); });
+    document.addEventListener("keydown", function(ev) {
+      if (ev.key === "Escape") {
+        ["v60-scorecard-modal", "v60-mirror-modal"].forEach(function(id) {
+          var el = document.getElementById(id); if (el) el.classList.add("hidden");
+        });
+      }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindB2Buttons);
+  else bindB2Buttons();
+})();
 
 function bootApp() {
   fetch("./data/summary.json?t=" + Date.now())
