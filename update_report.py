@@ -44,6 +44,8 @@ TICKER_META_FILE = os.path.join(DATA_DIR, "ticker_meta.json")
 MACRO_CALENDAR_FILE = os.path.join(DATA_DIR, "macro_calendar.json")
 FUTURES_SPECS_FILE = os.path.join(DATA_DIR, "futures_specs.json")
 FUTURES_VIEWS_LEDGER_FILE = os.path.join(DATA_DIR, "futures_views_ledger.json")
+SIGNAL_LEDGER_FILE = os.path.join(DATA_DIR, "signal_ledger.json")
+TICKER_CARDS_FILE = os.path.join(DATA_DIR, "ticker_cards.json")
 
 MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
@@ -3013,41 +3015,352 @@ def export_gates_history_2y(breadth_history_fallback=None):
     return len(rows)
 
 
-def enrich_industry_quad_trail(industry_momentum_out):
-    """Attach 4-week quad_trail [[lift, delta_lift], ...] per industry from industry_history.json."""
+def _fetch_industry_history():
+    txt = _fetch_screener_raw_text("data/industry_history.json")
+    if not txt:
+        return None
+    try:
+        j = json.loads(txt)
+        return j if isinstance(j, dict) else None
+    except Exception:
+        return None
+
+
+def _normalize_industry_history(hist):
+    """Normalize industry_history.json (real {'dates': [...]} OR legacy {date: {ind: ...}}) into sorted [(date, {ind: row})]."""
+    if not isinstance(hist, dict) or not hist:
+        return []
+    out = []
+    if isinstance(hist.get("dates"), list):
+        for snap in hist["dates"]:
+            if not isinstance(snap, dict):
+                continue
+            d = str(snap.get("date") or "")[:10]
+            inds = snap.get("industries")
+            if not d or not isinstance(inds, list):
+                continue
+            by_ind = {}
+            for row in inds:
+                if isinstance(row, dict) and row.get("industry"):
+                    by_ind[str(row["industry"])] = row
+            if by_ind:
+                out.append((d, by_ind))
+    else:
+        for k, v in hist.items():
+            d = str(k)[:10]
+            if len(d) == 10 and isinstance(v, dict):
+                out.append((d, v))
+    out.sort(key=lambda x: x[0])
+    return out
+
+
+def enrich_industry_quad_trail(industry_momentum_out, hist_override=None):
+    """Attach up to 5-point quad_trail [[lift, delta_lift], ...] per industry from industry_history.json."""
     if not isinstance(industry_momentum_out, dict) or not industry_momentum_out.get("industries"):
         return industry_momentum_out
-    hist = None
-    txt = _fetch_screener_raw_text("data/industry_history.json")
-    if txt:
-        try:
-            hist = json.loads(txt)
-        except Exception:
-            hist = None
-    if not isinstance(hist, dict) or not hist:
+    hist = hist_override if hist_override is not None else _fetch_industry_history()
+    norm = _normalize_industry_history(hist)
+    if len(norm) < 2:
         return industry_momentum_out
-    dates_sorted = sorted(hist.keys())
-    if len(dates_sorted) < 2:
-        return industry_momentum_out
-    idxs = [max(0, len(dates_sorted) - 1 - k * 5) for k in (3, 2, 1, 0)]
-    seen = []
-    for ix in idxs:
-        if ix not in seen:
-            seen.append(ix)
+
+    n = len(norm)
+    if n <= 5:
+        idxs = list(range(n))
+    else:
+        # 5 evenly-spaced indices including earliest & latest
+        idxs = sorted(set(int(round(i * (n - 1) / 4.0)) for i in range(5)))
+    trail_dates = [norm[ix][0] for ix in idxs]
+
+    filled = 0
     for row in industry_momentum_out["industries"]:
+        existing_qt = row.get("quad_trail")
+        if isinstance(existing_qt, list) and len(existing_qt) >= 3:
+            continue
         ind_nm = row.get("industry")
         trail = []
-        for ix in seen:
-            snap = hist.get(dates_sorted[ix]) or {}
-            ent = snap.get(ind_nm) if isinstance(snap, dict) else None
+        for ix in idxs:
+            ent = norm[ix][1].get(ind_nm)
             if isinstance(ent, dict) and ent.get("lift") is not None:
                 dl = ent.get("delta_lift")
-                if dl is None:
-                    dl = 0.0
-                trail.append([round(safe_float(ent.get("lift"), 0.0), 2), round(safe_float(dl, 0.0), 2)])
+                trail.append([
+                    round(safe_float(ent.get("lift"), 0.0), 2),
+                    round(safe_float(dl, 0.0) if dl is not None else 0.0, 2),
+                ])
         if len(trail) >= 2:
             row["quad_trail"] = trail
+            filled += 1
+    if filled > 0 or not industry_momentum_out.get("quad_trail_dates"):
+        industry_momentum_out["quad_trail_dates"] = trail_dates
     return industry_momentum_out
+
+
+def _load_candle_close_map(sym, cache_dict):
+    su = str(sym or "").upper()
+    if not su:
+        return None
+    if su in cache_dict:
+        return cache_dict[su]
+    p = os.path.join(CANDLES_DIR, f"{su}.json")
+    if not os.path.exists(p):
+        cache_dict[su] = None
+        return None
+    try:
+        j = load_json_safe(p, {})
+        bars = j.get("1D") or []
+        dates = []
+        closes = {}
+        for b in bars:
+            dt = str(b.get("time") or "")[:10]
+            cl = safe_float(b.get("close"), None)
+            if dt and cl is not None and cl > 0:
+                dates.append(dt)
+                closes[dt] = cl
+        val = (sorted(set(dates)), closes) if dates else None
+        cache_dict[su] = val
+        return val
+    except Exception:
+        cache_dict[su] = None
+        return None
+
+
+def enrich_theme_atlas_etf(theme_atlas_out, sectors_out):
+    """Fill missing etf_ret21 on Theme Atlas entries using sectors_out or cached data/candles/{ETF}.json."""
+    if not isinstance(theme_atlas_out, dict) or not theme_atlas_out.get("themes"):
+        return theme_atlas_out
+    sec_ret = {}
+    for s in (sectors_out or []):
+        tk = str(s.get("ticker") or "").upper()
+        if tk and s.get("chg20d") is not None:
+            sec_ret[tk] = round(safe_float(s.get("chg20d"), 0.0), 1)
+    c_cache = {}
+    for th in theme_atlas_out["themes"]:
+        if th.get("etf_ret21") is not None:
+            continue
+        etf = str(th.get("etf") or "").upper()
+        if not etf:
+            continue
+        if etf in sec_ret:
+            th["etf_ret21"] = sec_ret[etf]
+            continue
+        cm = _load_candle_close_map(etf, c_cache)
+        if cm and len(cm[0]) >= 22:
+            ds, mp = cm
+            c0, c1 = mp.get(ds[-22]), mp.get(ds[-1])
+            if c0 and c0 > 0 and c1 is not None:
+                th["etf_ret21"] = round((c1 / c0 - 1.0) * 100.0, 1)
+    return theme_atlas_out
+
+
+def update_signal_ledger(
+    trade_date,
+    spy_close,
+    gate_verdict,
+    breadth_score,
+    industry_momentum_out,
+    theme_atlas_out,
+    themes_emergent_out,
+    sectors_out,
+    reports_by_date,
+    hist_override=None,
+    ledger_path=None,
+):
+    """Maintain rolling 365D data/signal_ledger.json and auto-score T+5 / T+20 alpha vs SPY."""
+    out_path = ledger_path or SIGNAL_LEDGER_FILE
+    ledger = load_json_safe(out_path, {"version": "6.0", "days": {}, "scorecard": {}})
+    if not isinstance(ledger, dict):
+        ledger = {"version": "6.0", "days": {}, "scorecard": {}}
+    days = dict(ledger.get("days") or {})
+
+    # Bootstrap historical days from reports_by_date & industry_history.json when starting fresh
+    if len(days) < 5:
+        for d_key, rep in sorted((reports_by_date or {}).items()):
+            dk = str(d_key)[:10]
+            if not dk or dk in days or not isinstance(rep, dict):
+                continue
+            sp_c = None
+            for idx_r in (rep.get("indices") or []):
+                if str(idx_r.get("ticker") or "").upper() == "SPY":
+                    sp_c = round(safe_float(idx_r.get("close"), 0.0), 2)
+                    break
+            gv = str((rep.get("trading_system_gates") or {}).get("verdict_v24") or (rep.get("trading_system_gates") or {}).get("verdict") or "")
+            bs = round(safe_float((rep.get("breadth") or {}).get("score"), 0.0), 1)
+            sec_rrg = {}
+            for s in (rep.get("sectors") or []):
+                tk = str(s.get("ticker") or "").upper()
+                if tk:
+                    sec_rrg[tk] = [
+                        round(safe_float(s.get("rs_ratio"), 100.0), 2),
+                        round(safe_float(s.get("rs_momentum"), 100.0), 2),
+                        round(safe_float(s.get("rel20"), 0.0), 2),
+                    ]
+            days[dk] = {
+                "spy_close": sp_c,
+                "gate_verdict": gv,
+                "breadth_score": bs,
+                "leaders_ind": [],
+                "early_ind": [],
+                "top_themes": [],
+                "sectors_rrg": sec_rrg,
+            }
+        hist = hist_override if hist_override is not None else _fetch_industry_history()
+        for dk, by_ind in _normalize_industry_history(hist):
+            ent = days.setdefault(dk, {
+                "spy_close": None, "gate_verdict": "", "breadth_score": None,
+                "leaders_ind": [], "early_ind": [], "top_themes": [], "sectors_rrg": {},
+            })
+            if not ent.get("leaders_ind"):
+                leaders = []
+                earlies = []
+                for nm, r in by_ind.items():
+                    z_v = safe_float(r.get("z"), 0.0)
+                    l_v = safe_float(r.get("lift"), 0.0)
+                    dl_v = safe_float(r.get("delta_lift"), 0.0)
+                    p_v = safe_float(r.get("pace"), 0.0)
+                    if z_v > 1.96 and dl_v >= 0:
+                        leaders.append({"name": nm, "lift": round(l_v, 2), "delta_lift": round(dl_v, 2), "med21": None, "top": []})
+                    elif l_v < 1.0 and dl_v > 0 and p_v > 0:
+                        earlies.append({"name": nm, "lift": round(l_v, 2), "delta_lift": round(dl_v, 2), "med21": None, "top": []})
+                ent["leaders_ind"] = sorted(leaders, key=lambda x: x["lift"], reverse=True)[:8]
+                ent["early_ind"] = sorted(earlies, key=lambda x: x["delta_lift"], reverse=True)[:6]
+
+    # Upsert today's snapshot
+    inds = (industry_momentum_out or {}).get("industries") or []
+    leaders_today = [
+        {
+            "name": r.get("industry"),
+            "lift": round(safe_float(r.get("lift"), 0.0), 2),
+            "delta_lift": round(safe_float(r.get("delta_lift"), 0.0), 2),
+            "med21": round(safe_float(r.get("med21"), 0.0), 1) if r.get("med21") is not None else None,
+            "top": list(r.get("top_tickers") or [])[:5],
+        }
+        for r in inds if r.get("quadrant") == "LEADER"
+    ][:8]
+    early_today = [
+        {
+            "name": r.get("industry"),
+            "lift": round(safe_float(r.get("lift"), 0.0), 2),
+            "delta_lift": round(safe_float(r.get("delta_lift"), 0.0), 2),
+            "med21": round(safe_float(r.get("med21"), 0.0), 1) if r.get("med21") is not None else None,
+            "top": list(r.get("top_tickers") or [])[:5],
+        }
+        for r in inds if r.get("quadrant") in ("EARLY_TURN", "EARLY_TURN_WATCH")
+    ][:6]
+    ta_themes = (theme_atlas_out or {}).get("themes") or []
+    if ta_themes:
+        top_themes_today = [
+            {
+                "id": t.get("id"),
+                "name_zh": t.get("name_zh"),
+                "rel21": t.get("rel21"),
+                "rs_rank": t.get("rs_rank"),
+                "lifecycle": t.get("lifecycle"),
+                "top": list(t.get("top_tickers") or [])[:5],
+            }
+            for t in ta_themes[:8]
+        ]
+    else:
+        top_themes_today = [
+            {
+                "id": str(c.get("name") or ""),
+                "name_zh": str(c.get("name") or ""),
+                "rel21": c.get("med_ret21"),
+                "rs_rank": c.get("med_rs"),
+                "lifecycle": "EMERGING",
+                "top": list(c.get("top_tickers") or [])[:5],
+            }
+            for c in (themes_emergent_out or [])[:5]
+        ]
+    sec_rrg_today = {}
+    for s in (sectors_out or []):
+        tk = str(s.get("ticker") or "").upper()
+        if tk:
+            sec_rrg_today[tk] = [
+                round(safe_float(s.get("rs_ratio"), 100.0), 2),
+                round(safe_float(s.get("rs_momentum"), 100.0), 2),
+                round(safe_float(s.get("rel20"), 0.0), 2),
+            ]
+    if trade_date:
+        days[str(trade_date)[:10]] = {
+            "spy_close": round(safe_float(spy_close, 0.0), 2) if spy_close is not None else None,
+            "gate_verdict": str(gate_verdict or ""),
+            "breadth_score": round(safe_float(breadth_score, 0.0), 1) if breadth_score is not None else None,
+            "leaders_ind": leaders_today,
+            "early_ind": early_today,
+            "top_themes": top_themes_today,
+            "sectors_rrg": sec_rrg_today,
+        }
+
+    # Trim to last 365 trading days
+    sorted_d = sorted(days.keys())[-365:]
+    days = {d: days[d] for d in sorted_d}
+
+    # Auto-score T+5 / T+20 forward equal-weight alpha vs SPY using cached candles
+    c_cache = {}
+    spy_cm = _load_candle_close_map("SPY", c_cache)
+    spy_dates = spy_cm[0] if spy_cm else []
+    spy_map = spy_cm[1] if spy_cm else {}
+    spy_idx = {d: i for i, d in enumerate(spy_dates)}
+
+    def _fwd_alpha(sym_list, d0, horizon):
+        i0 = spy_idx.get(d0)
+        if i0 is None or i0 + horizon >= len(spy_dates):
+            return None
+        d1 = spy_dates[i0 + horizon]
+        sc0, sc1 = spy_map.get(d0), spy_map.get(d1)
+        if not sc0 or not sc1 or sc0 <= 0:
+            return None
+        spy_r = (sc1 / sc0 - 1.0) * 100.0
+        rets = []
+        for tk in sym_list:
+            cm = _load_candle_close_map(tk, c_cache)
+            if not cm:
+                continue
+            p0, p1 = cm[1].get(d0), cm[1].get(d1)
+            if p0 and p1 and p0 > 0:
+                rets.append((p1 / p0 - 1.0) * 100.0)
+        if not rets:
+            return None
+        return (sum(rets) / len(rets)) - spy_r
+
+    buckets = {
+        "leaders_ind": {"5d": [], "20d": []},
+        "early_ind": {"5d": [], "20d": []},
+        "top_themes": {"5d": [], "20d": []},
+    }
+    for dk in sorted_d:
+        ent = days[dk]
+        for bkey in ("leaders_ind", "early_ind", "top_themes"):
+            for item in (ent.get(bkey) or []):
+                tks = item.get("top") or []
+                if not tks:
+                    continue
+                for h_days, h_lbl in ((5, "5d"), (20, "20d")):
+                    al = _fwd_alpha(tks, dk, h_days)
+                    if al is not None:
+                        buckets[bkey][h_lbl].append(al)
+
+    scorecard = {}
+    for bkey, vals in buckets.items():
+        v5, v20 = vals["5d"], vals["20d"]
+        scorecard[bkey] = {
+            "n_5d": len(v5),
+            "avg_alpha_5d": round(sum(v5) / len(v5), 2) if v5 else None,
+            "hit_5d_pct": round(sum(1 for x in v5 if x > 0) / len(v5) * 100.0, 1) if v5 else None,
+            "n_20d": len(v20),
+            "avg_alpha_20d": round(sum(v20) / len(v20), 2) if v20 else None,
+            "hit_20d_pct": round(sum(1 for x in v20 if x > 0) / len(v20) * 100.0, 1) if v20 else None,
+        }
+
+    ledger_out = {
+        "version": "6.0",
+        "updated_at": trade_date,
+        "days_count": len(days),
+        "days": days,
+        "scorecard": scorecard,
+    }
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(ledger_out, f, ensure_ascii=False, separators=(",", ":"))
+    return ledger_out
 
 
 def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_reports, trade_date, paper_data=None, index_bars_map=None):
@@ -3486,14 +3799,18 @@ def main():
     breadth_dual_out = {}
     industry_momentum_out = {}
     themes_emergent_out = []
+    theme_atlas_out = {}
+    ticker_cards_out = {}
 
     screener_data, ohlcv_by_sym, scr_meta = sync_qm_screener(universe_tickers, today_dyn_set, latest_date=trade_date)
     if screener_data:
+        ticker_cards_out = screener_data.pop("ticker_cards", None) or {}
         with open(SCREENER_FILE, "w", encoding="utf-8") as f:
             json.dump(screener_data, f, ensure_ascii=False, separators=(",", ":"))
         bd = screener_data.get("breadth_dual") or {}
         industry_momentum_out = screener_data.get("industry_momentum") or {}
         themes_emergent_out = screener_data.get("themes_emergent") or []
+        theme_atlas_out = screener_data.get("theme_atlas") or {}
 
         if bd.get("history"):
             # V5.3: Build continuous true breadth history (A Stockbee + B Kelileo) with zero synthetic estimates
@@ -3723,9 +4040,31 @@ def main():
     sorted_dates = sorted(prev_reports.keys())[-MAX_HISTORY_DAYS:]
     reports_by_date = {k: prev_reports[k] for k in sorted_dates}
 
-    industry_momentum_out = enrich_industry_quad_trail(industry_momentum_out)
+    ind_hist_raw = _fetch_industry_history()
+    industry_momentum_out = enrich_industry_quad_trail(industry_momentum_out, hist_override=ind_hist_raw)
+    theme_atlas_out = enrich_theme_atlas_etf(theme_atlas_out, sectors_out)
+    spy_c_now = next((safe_float(x.get("close"), None) for x in indices_out if str(x.get("ticker") or "").upper() == "SPY"), None)
+    gate_v_now = str(trading_system_gates_out.get("verdict_v24") or trading_system_gates_out.get("verdict") or "")
+    signal_ledger_out = update_signal_ledger(
+        trade_date=trade_date,
+        spy_close=spy_c_now,
+        gate_verdict=gate_v_now,
+        breadth_score=breadth_out.get("score"),
+        industry_momentum_out=industry_momentum_out,
+        theme_atlas_out=theme_atlas_out,
+        themes_emergent_out=themes_emergent_out,
+        sectors_out=sectors_out,
+        reports_by_date=reports_by_date,
+        hist_override=ind_hist_raw,
+    )
+    ind_qt_cnt = sum(1 for r in (industry_momentum_out.get("industries") or []) if isinstance(r.get("quad_trail"), list) and len(r["quad_trail"]) >= 2)
     gh_2y_cnt = export_gates_history_2y(breadth_history_20d)
     pdf_list = fetch_drive_pdfs()
+    with open(TICKER_CARDS_FILE, "w", encoding="utf-8") as f:
+        json.dump(
+            {"version": "6.0", "updated_at": trade_date, "count": len(ticker_cards_out), "cards": ticker_cards_out},
+            f, ensure_ascii=False, separators=(",", ":"),
+        )
     summary_out = {
         "version": "5.9",
         "latest_date": sorted_dates[-1],
@@ -3737,6 +4076,12 @@ def main():
         "trading_system_gates": trading_system_gates_out,
         "industry_momentum": industry_momentum_out,
         "themes_emergent": themes_emergent_out,
+        "theme_atlas": theme_atlas_out,
+        "ticker_cards_count": len(ticker_cards_out),
+        "signal_ledger_meta": {
+            "days": len(signal_ledger_out.get("days") or {}),
+            "scorecard": signal_ledger_out.get("scorecard") or {},
+        },
         "mini_candles": mini_candles,
         "pdf_reports": pdf_list if pdf_list else existing.get("pdf_reports", []),
         "scanner_history": scan_hist,
@@ -3766,7 +4111,13 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"SUCCESS: V5.9 built! health={health_status}, breadth={breadth_source}, gates2y={gh_2y_cnt}, summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}.")
+    print(
+        f"SUCCESS: V5.9/V6.0-P1 built! health={health_status}, breadth={breadth_source}, "
+        f"gates2y={gh_2y_cnt}, ind_qt={ind_qt_cnt}/{len(industry_momentum_out.get('industries') or [])}, "
+        f"themes={len((theme_atlas_out or {}).get('themes') or [])}, cards={len(ticker_cards_out or {})}, "
+        f"ledger_days={len(signal_ledger_out.get('days') or {})}, "
+        f"summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}."
+    )
 
 
 if __name__ == "__main__":
