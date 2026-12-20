@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V5.9 · 08 TACTICAL UNIT 動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V6.0 · 08 TACTICAL UNIT 動能戰情終端</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1030,7 +1030,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V5.9</span>
+              <span class="hud-gold-text font-bold text-xs">V6.0</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TACTICAL UNIT</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
@@ -1906,6 +1906,7 @@
             <span id="emergent-themes-meta" class="text-xs text-slate-400">--</span>
           </div>
           <div id="emergent-themes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+          <div id="v60-emergent-drawer" class="hidden rounded-[3px] bg-[#070d0a] border border-[#C9A24D]/60 p-2.5"></div>
         </div>
 
         <!-- 行業動力統計條 + 主表 / 主題地圖 / 四象圖 -->
@@ -2386,7 +2387,7 @@
     </section>
 
     <footer class="text-center text-xs text-slate-500 py-4">
-      TACTICAL WAR ROOM V5.9 · 08 TACTICAL UNIT · 僅供個人覆盤參考
+      TACTICAL WAR ROOM V6.0 · 08 TACTICAL UNIT · 僅供個人覆盤參考
     </footer>
   </main>
 
@@ -5053,7 +5054,7 @@ function v60TruthBadge(r) {
   return '<div class="inline-flex flex-col items-center leading-tight">' + badge + '<span class="' + raw + ' v60-raw-val">' + rawStr + '</span></div>';
 }
 
-function v60ThrottleBadge(paceVal, med21Val, med63Val) {
+function v60ThrottleBadge(paceVal, med21Val, med63Val, compact) {
   var pace = Number(paceVal || 0), m21 = Number(med21Val || 0), m63 = Number(med63Val || 0);
   var qAvg = m63 / 3.0;
   var lbl = "", cls = "", barCol = "", tipNote = "";
@@ -5061,15 +5062,21 @@ function v60ThrottleBadge(paceVal, med21Val, med63Val) {
   else if (pace >= 1.0) { lbl = "🟢 穩步加速"; cls = "text-emerald-400"; barCol = "#34d399"; tipNote = "升速逐步加快"; }
   else if (pace > -1.0) { lbl = "➖ 巡航均速"; cls = "text-slate-300"; barCol = "#94a3b8"; tipNote = "大致維持原速"; }
   else if (pace < -4.0 && m21 < 0) { lbl = "🛑 急煞失速"; cls = "text-rose-400"; barCol = "#f43f5e"; tipNote = "轉跌而且急劇放慢"; }
+  else if (m21 < 0) { lbl = "📉 偏弱下行"; cls = "text-rose-300"; barCol = "#fb7185"; tipNote = "近月轉跌兼比季均弱"; }
   else {
     lbl = "🟡 收油唞氣"; cls = "text-amber-300"; barCol = "#f59e0b";
-    tipNote = (m21 >= 0) ? "仍然上升中，只係比前 3 個月慢咗，唔係跌！" : "走勢偏弱兼放慢";
+    tipNote = "仍然上升中，只係比前 3 個月慢咗，唔係跌！";
   }
   var pctW = Math.min(48, Math.max(4, Math.abs(pace) / 10.0 * 48));
   var barStyle = pace >= 0 ? ("left:50%;width:" + pctW.toFixed(1) + "%;") : ("left:" + (50 - pctW).toFixed(1) + "%;width:" + pctW.toFixed(1) + "%;");
   var cmpTxt = "近月 " + (m21 >= 0 ? "+" : "") + m21.toFixed(1) + "% vs 季均 " + (qAvg >= 0 ? "+" : "") + qAvg.toFixed(1) + "%/月";
-  var extraNote = (pace <= -1.0 && !(pace < -4.0 && m21 < 0) && m21 >= 0) ? ' · 仍升' : '';
-  var title = tipNote + " (" + cmpTxt + " | Pace=" + (pace >= 0 ? "+" : "") + pace.toFixed(1) + "%)";
+  var extraNote = (pace <= -1.0 && m21 >= 0) ? ' · 仍升' : '';
+  var paceStr = (pace >= 0 ? "+" : "") + pace.toFixed(1) + "%";
+  var title = tipNote + " (" + cmpTxt + " | Pace=" + paceStr + ")";
+  if (compact) {
+    return '<span class="inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap ' + cls + '" title="' + title + '">'
+      + lbl + extraNote + ' <span class="text-[10px] font-mono-hud font-normal text-slate-400">(' + paceStr + ')</span></span>';
+  }
   return '<div class="inline-flex flex-col items-center leading-tight min-w-[116px]" title="' + title + '">'
     + '<span class="text-xs font-bold whitespace-nowrap ' + cls + '">' + lbl + extraNote + '</span>'
     + '<div class="relative w-24 h-1.5 rounded-full bg-[#060a09] border border-[#1d2e26] overflow-hidden my-0.5"><div class="absolute top-0 bottom-0 left-1/2 w-px bg-slate-500/70"></div><div class="absolute top-0 bottom-0 rounded-full" style="' + barStyle + 'background:' + barCol + '"></div></div>'
@@ -5112,9 +5119,13 @@ function renderIndustryAndThemes() {
   var thWrap = document.getElementById("emergent-themes-wrap");
   var thGrid = document.getElementById("emergent-themes-grid");
   var thMeta = document.getElementById("emergent-themes-meta");
+  var emDr = document.getElementById("v60-emergent-drawer");
 
   // Show emergent themes strip above table on non-atlas tabs (atlas tab renders it inside bottom section)
   if (thWrap) thWrap.classList.toggle("hidden", ACTIVE_IVIEW === "atlas");
+  if (emDr && (ACTIVE_IVIEW === "atlas" || window.V60_ACTIVE_EMERGENT == null)) {
+    emDr.classList.add("hidden");
+  }
 
   function openThemeDrawer(opts) {
     var td = document.getElementById("v60-theme-drawer");
@@ -5122,7 +5133,7 @@ function renderIndustryAndThemes() {
     td.classList.remove("hidden");
     var doRender = function() {
       if (window.v60RenderTickerDrawer) {
-        window.v60RenderTickerDrawer(td, Object.assign({ onClose: function() { td.classList.add("hidden"); } }, opts));
+        window.v60RenderTickerDrawer(td, Object.assign({ compact: true, onClose: function() { td.classList.add("hidden"); } }, opts));
       }
       td.scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
@@ -5131,8 +5142,85 @@ function renderIndustryAndThemes() {
   }
   window.v60OpenThemeDrawer = openThemeDrawer;
 
+  function collapseEmergentDrawer() {
+    window.V60_ACTIVE_EMERGENT = null;
+    if (emDr) { emDr.classList.add("hidden"); emDr.innerHTML = ""; }
+    if (thGrid) {
+      thGrid.querySelectorAll(".v60-em-card").forEach(function(el) {
+        el.classList.remove("border-[#E5C158]", "ring-1", "ring-[#E5C158]/40");
+      });
+    }
+  }
+
+  function renderEmergentInline(idx) {
+    if (!emDr) return;
+    var c = themes[idx];
+    if (!c) { collapseEmergentDrawer(); return; }
+    window.V60_ACTIVE_EMERGENT = idx;
+    if (thGrid) {
+      thGrid.querySelectorAll(".v60-em-card").forEach(function(el) {
+        var on = Number(el.getAttribute("data-emidx")) === idx;
+        el.classList.toggle("border-[#E5C158]", on);
+        el.classList.toggle("ring-1", on);
+        el.classList.toggle("ring-[#E5C158]/40", on);
+      });
+    }
+    emDr.classList.remove("hidden");
+    var mems = (Array.isArray(c.members) && c.members.length) ? c.members : (c.top_tickers || []);
+    var doRender = function() {
+      if (window.v60RenderTickerDrawer) {
+        window.v60RenderTickerDrawer(emDr, {
+          title: "🆕 自動強勢主題：" + indZhPlain(c.name),
+          subtitle: "股數 " + c.size + " · RS " + c.med_rs + " · 近21日 " + ((c.med_ret21 >= 0 ? "+" : "") + Number(c.med_ret21 || 0).toFixed(1)) + "%",
+          sectionName: "Emergent_" + String(c.name || "Group").replace(/\s+/g, "_"),
+          tickers: mems,
+          compact: true,
+          context: { kind: "theme", name: c.name, ret21: c.med_ret21, rs_rank: c.med_rs, tickers: mems.slice(0, 8) },
+          onClose: collapseEmergentDrawer
+        });
+      }
+    };
+    if (window.v60EnsureTickerCards) window.v60EnsureTickerCards(doRender);
+    else doRender();
+  }
+
+  function toggleInlineGridDrawer(gridEl, clickedCard, activeKey, stateVarName, drawerOpts) {
+    if (!gridEl || !clickedCard) return;
+    var clearGrid = function() {
+      gridEl.querySelectorAll(".v60-grid-inline-drawer").forEach(function(n) { n.remove(); });
+      gridEl.querySelectorAll("[data-tid], [data-emidx]").forEach(function(el) {
+        el.classList.remove("ring-1", "ring-[#E5C158]", "border-[#E5C158]");
+      });
+    };
+    var hasOpen = !!gridEl.querySelector(".v60-grid-inline-drawer");
+    if (hasOpen && window[stateVarName] === activeKey) {
+      clearGrid();
+      window[stateVarName] = null;
+      return;
+    }
+    clearGrid();
+    window[stateVarName] = activeKey;
+    clickedCard.classList.add("ring-1", "ring-[#E5C158]", "border-[#E5C158]");
+    var anchor = clickedCard;
+    var baseTop = clickedCard.offsetTop;
+    while (anchor.nextElementSibling && !anchor.nextElementSibling.classList.contains("v60-grid-inline-drawer") && Math.abs(anchor.nextElementSibling.offsetTop - baseTop) <= 6) {
+      anchor = anchor.nextElementSibling;
+    }
+    var drEl = document.createElement("div");
+    drEl.className = "v60-grid-inline-drawer col-span-full rounded-[3px] bg-[#070d0a] border border-[#C9A24D]/70 p-2.5";
+    anchor.insertAdjacentElement("afterend", drEl);
+    var collapseFn = function() { clearGrid(); window[stateVarName] = null; };
+    var doRender = function() {
+      if (window.v60RenderTickerDrawer) {
+        window.v60RenderTickerDrawer(drEl, Object.assign({ compact: true, onClose: collapseFn }, drawerOpts));
+      }
+    };
+    if (window.v60EnsureTickerCards) window.v60EnsureTickerCards(doRender);
+    else doRender();
+  }
+
   if (themes.length && thGrid) {
-    if (thMeta) thMeta.textContent = "系統捉到 " + themes.length + " 組齊升強勢群組（撳卡片睇迷你 K 線）";
+    if (thMeta) thMeta.textContent = "系統捉到 " + themes.length + " 組齊升強勢群組（撳卡片喺下面即刻展開）";
     thGrid.innerHTML = themes.map(function(c, idx) {
       var ageBadge = c.age_days <= 2 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">新發現 D' + c.age_days + '</span>' : '<span class="px-1.5 py-0.5 rounded bg-[#15221d] text-slate-300 text-[10px]">持續 ' + c.age_days + ' 日</span>';
       var ov = overlapMap[c.name];
@@ -5140,7 +5228,8 @@ function renderIndustryAndThemes() {
       var tks = (c.top_tickers || []).slice(0, 4).map(function(tk) {
         return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn px-2 py-0.5 rounded bg-[#14221c] hover:bg-[#1e332a] text-[#E5C158] font-mono-hud text-xs font-bold">' + v60Esc(tk) + '</button>';
       }).join(" ");
-      return '<div data-emidx="' + idx + '" class="v60-em-card cursor-pointer p-3 rounded-[3px] bg-[#0b1310] border border-[#243B2E] hover:border-[#E5C158]/70 flex flex-col justify-between gap-2 transition">'
+      var activeCls = (window.V60_ACTIVE_EMERGENT === idx) ? ' border-[#E5C158] ring-1 ring-[#E5C158]/40' : '';
+      return '<div data-emidx="' + idx + '" class="v60-em-card cursor-pointer p-3 rounded-[3px] bg-[#0b1310] border border-[#243B2E] hover:border-[#E5C158]/70 flex flex-col justify-between gap-2 transition' + activeCls + '">'
         + '<div class="flex items-start justify-between gap-1"><span class="text-sm font-extrabold text-white leading-tight">' + indZhPlain(c.name) + '</span>' + ageBadge + '</div>'
         + (ovTag ? '<div>' + ovTag + '</div>' : '')
         + '<div class="grid grid-cols-3 gap-1 text-xs font-mono-hud text-slate-300"><div>股數 <b class="text-white">' + c.size + '</b></div><div>強度 <b class="text-[#E5C158]">' + c.med_rs + '</b></div><div>油門 <b class="' + pctClass(c.pace) + '">' + (c.pace >= 0 ? "+" : "") + c.pace + '</b></div></div>'
@@ -5149,18 +5238,14 @@ function renderIndustryAndThemes() {
     thGrid.querySelectorAll(".v60-em-card").forEach(function(card) {
       card.addEventListener("click", function(ev) {
         if (ev.target && ev.target.closest && ev.target.closest(".view-candle-btn")) return;
-        var c = themes[Number(card.getAttribute("data-emidx"))];
-        if (!c) return;
-        var mems = (Array.isArray(c.members) && c.members.length) ? c.members : (c.top_tickers || []);
-        openThemeDrawer({
-          title: "🆕 自動強勢主題：" + indZhPlain(c.name),
-          subtitle: "股數 " + c.size + " · RS " + c.med_rs + " · 近21日 " + ((c.med_ret21 >= 0 ? "+" : "") + Number(c.med_ret21 || 0).toFixed(1)) + "%",
-          sectionName: "Emergent_" + String(c.name || "Group").replace(/\s+/g, "_"),
-          tickers: mems,
-          context: { kind: "theme", name: c.name, ret21: c.med_ret21, rs_rank: c.med_rs, tickers: mems.slice(0, 8) }
-        });
+        var idx = Number(card.getAttribute("data-emidx"));
+        if (window.V60_ACTIVE_EMERGENT === idx) { collapseEmergentDrawer(); return; }
+        renderEmergentInline(idx);
       });
     });
+    if (ACTIVE_IVIEW !== "atlas" && window.V60_ACTIVE_EMERGENT != null && themes[window.V60_ACTIVE_EMERGENT]) {
+      renderEmergentInline(window.V60_ACTIVE_EMERGENT);
+    }
     bindCandleButtons();
   } else if (thGrid) {
     if (thMeta) thMeta.textContent = "等待數據更新...";
@@ -5222,8 +5307,11 @@ function renderIndustryAndThemes() {
     return out;
   }
 
-  function openIndustrySubDrawer(targetInd) {
-    if (!drawer) return;
+  function renderIndustrySubPanel(container, targetInd, opts) {
+    if (!container) return;
+    opts = opts || {};
+    var isCompact = opts.compact !== false;
+    var showTitle = !!opts.showTitle;
     var rawSubs = (im.sub_industries || []).filter(function(s) { return s.industry === targetInd; });
     var parentRow = rows.find(function(r) { return r.industry === targetInd; }) || null;
     var ss = window.V59_SUB_SORT || { key: "lift_shrunk", dir: -1 };
@@ -5235,23 +5323,26 @@ function renderIndustryAndThemes() {
     var expandedSub = window.V60_EXPANDED_SUB || null;
     function subArrow(k) { return ss.key === k ? (ss.dir < 0 ? " ▼" : " ▲") : ""; }
 
-    drawer.classList.remove("hidden");
-    var html = '<div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#1c2f25]">'
-      + '<span class="text-sm font-extrabold text-[#E5C158]">📂 子行業細分：' + indZhPlain(targetInd) + ' <span class="text-xs text-slate-400 font-normal">（撳任何子行業展開迷你陰陽燭卡）</span></span>'
-      + '<div class="flex flex-wrap items-center gap-1.5">'
-      + '<button type="button" id="v60-export-parent-tv" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">📥 匯出全行業 TV (.txt)</button>'
-      + '<button type="button" id="v60-ind-redteam" class="px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200 text-xs font-bold">🔴 紅隊挑戰</button>'
-      + '<button type="button" id="close-sub-drawer" class="text-xs px-2 py-1 rounded bg-[#132019] text-slate-300 hover:text-white font-bold">✕ 關閉</button>'
+    var hdrTitle = showTitle
+      ? ('<span class="text-xs sm:text-sm font-extrabold text-[#E5C158]">📂 子行業細分：' + indZhPlain(targetInd) + ' <span class="text-[11px] text-slate-400 font-normal">（撳子行業展開迷你K線）</span></span>')
+      : ('<span class="text-xs font-extrabold text-[#E5C158]">↳ 子行業細分（' + subs.length + ' 組） <span class="text-[11px] text-slate-400 font-normal">撳子行業展開迷你K線</span></span>');
+
+    var html = '<div class="flex flex-wrap items-center justify-between gap-1.5 pb-1 border-b border-[#1c2f25]">'
+      + hdrTitle
+      + '<div class="flex flex-wrap items-center gap-1">'
+      + '<button type="button" class="v60-exp-parent-tv px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">📥 全行業 TV</button>'
+      + '<button type="button" class="v60-ind-redteam px-2 py-0.5 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200 text-[11px] font-bold">🔴 紅隊</button>'
+      + (opts.onClose ? '<button type="button" class="v60-close-sub text-[11px] px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-slate-300 hover:text-white font-bold">▲ 收摺</button>' : '')
       + '</div></div>';
 
     if (subs.length) {
-      html += '<div class="overflow-x-auto"><table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr>'
-        + '<th data-subsort="sub_industry" class="sub-sort-th cursor-pointer hover:text-white text-left py-1.5 pr-2">子行業（點擊展開 K 線卡）' + subArrow("sub_industry") + '</th>'
-        + '<th data-subsort="lift_shrunk" class="sub-sort-th cursor-pointer hover:text-white px-1">強股密度' + subArrow("lift_shrunk") + '</th>'
-        + '<th data-subsort="med21" class="sub-sort-th cursor-pointer hover:text-white px-1">21日表現' + subArrow("med21") + '</th>'
-        + '<th data-subsort="pace" class="sub-sort-th cursor-pointer hover:text-white px-1">近期油門' + subArrow("pace") + '</th>'
-        + '<th data-subsort="penetration_pct" class="sub-sort-th cursor-pointer hover:text-white px-1">強股/總數' + subArrow("penetration_pct") + '</th>'
-        + '<th class="text-left pl-2">龍頭股</th></tr></thead><tbody>';
+      html += '<div class="overflow-x-auto"><table class="w-full text-[11px] font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr>'
+        + '<th data-subsort="sub_industry" class="sub-sort-th cursor-pointer hover:text-white text-left py-1 pr-2">子行業（點擊展開 K 線卡）' + subArrow("sub_industry") + '</th>'
+        + '<th data-subsort="lift_shrunk" class="sub-sort-th cursor-pointer hover:text-white py-1 px-1">強股密度' + subArrow("lift_shrunk") + '</th>'
+        + '<th data-subsort="med21" class="sub-sort-th cursor-pointer hover:text-white py-1 px-1">21日表現' + subArrow("med21") + '</th>'
+        + '<th data-subsort="pace" class="sub-sort-th cursor-pointer hover:text-white py-1 px-1">近期油門' + subArrow("pace") + '</th>'
+        + '<th data-subsort="penetration_pct" class="sub-sort-th cursor-pointer hover:text-white py-1 px-1">強股/總數' + subArrow("penetration_pct") + '</th>'
+        + '<th class="text-left py-1 pl-2">龍頭股</th></tr></thead><tbody>';
       subs.forEach(function(s, sIdx) {
         var tks = (Array.isArray(s.members) && s.members.length) ? s.members : ((Array.isArray(s.top_tickers) && s.top_tickers.length) ? s.top_tickers : findSubTickers(targetInd, s.sub_industry));
         var isExp = expandedSub === (targetInd + "::" + s.sub_industry);
@@ -5259,27 +5350,27 @@ function renderIndustryAndThemes() {
           return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn px-1.5 py-0.5 rounded bg-[#14221c] hover:bg-[#1e332a] text-[#E5C158] text-[10px] font-bold mr-1">' + v60Esc(tk) + '</button>';
         }).join("") + (tks.length > 4 ? '<span class="text-[10px] text-slate-400">+' + (tks.length - 4) + '</span>' : '') : '<span class="text-slate-500 text-[10px]">—</span>';
         html += '<tr data-subkey="' + v60Esc(s.sub_industry) + '" data-subidx="' + sIdx + '" class="v60-sub-row cursor-pointer border-b border-[#16221d] hover:bg-[#13221c] ' + (isExp ? 'bg-[#13221c]' : '') + '">'
-          + '<td class="py-2 pr-2 font-sans text-slate-100 font-bold">' + (isExp ? '▾ ' : '▸ ') + subIndZh(s.sub_industry) + (s.small_sample ? ' <span class="text-[10px] text-amber-400 font-normal">[細樣本]</span>' : '') + '</td>'
-          + '<td class="text-center font-bold text-white px-1">' + Number(s.lift_shrunk || 0).toFixed(2) + 'x</td>'
-          + '<td class="text-center px-1 ' + pctClass(s.med21) + '">' + (Number(s.med21 || 0) >= 0 ? "+" : "") + Number(s.med21 || 0).toFixed(1) + '%</td>'
-          + '<td class="text-center px-1">' + v60ThrottleBadge(s.pace, s.med21, s.med63) + '</td>'
-          + '<td class="text-center text-slate-300 px-1 whitespace-nowrap">' + s.mom_n + '/' + s.base + ' (' + Number(s.penetration_pct || 0).toFixed(1) + '%)</td>'
+          + '<td class="py-1.5 pr-2 font-sans text-slate-100 font-bold">' + (isExp ? '▾ ' : '▸ ') + subIndZh(s.sub_industry) + (s.small_sample ? ' <span class="text-[10px] text-amber-400 font-normal">[細樣本]</span>' : '') + '</td>'
+          + '<td class="text-center font-bold text-white px-1 py-1.5">' + Number(s.lift_shrunk || 0).toFixed(2) + 'x</td>'
+          + '<td class="text-center px-1 py-1.5 ' + pctClass(s.med21) + '">' + (Number(s.med21 || 0) >= 0 ? "+" : "") + Number(s.med21 || 0).toFixed(1) + '%</td>'
+          + '<td class="text-center px-1 py-1.5">' + v60ThrottleBadge(s.pace, s.med21, s.med63, isCompact) + '</td>'
+          + '<td class="text-center text-slate-300 px-1 py-1.5 whitespace-nowrap">' + s.mom_n + '/' + s.base + ' (' + Number(s.penetration_pct || 0).toFixed(1) + '%)</td>'
           + '<td class="py-1 pl-2 whitespace-nowrap">' + tkHtml + '</td></tr>';
         if (isExp) {
-          html += '<tr class="v60-sub-expand-row bg-[#070C09] border-b border-[#C9A24D]/40"><td colspan="6" class="p-2.5"><div id="v60-inline-sub-box"></div></td></tr>';
+          html += '<tr class="v60-sub-expand-row bg-[#050a08] border-b border-[#C9A24D]/40"><td colspan="6" class="p-2"><div class="v60-inline-sub-box"></div></td></tr>';
         }
       });
       html += '</tbody></table></div>';
     } else if (parentRow && Array.isArray(parentRow.top_tickers) && parentRow.top_tickers.length) {
-      html += '<div id="v60-inline-sub-box"></div>';
+      html += '<div class="v60-inline-sub-box"></div>';
     } else {
-      html += '<p class="text-xs text-slate-400">此行業暫無足夠樣本嘅細分子行業（下次 Screener 跑完後會自動補齊個股清單）。</p>';
+      html += '<p class="text-[11px] text-slate-400 py-1">此行業暫無足夠樣本嘅細分子行業（下次 Screener 跑完後會自動補齊個股清單）。</p>';
     }
 
-    drawer.innerHTML = html;
+    container.innerHTML = html;
 
     // Bind inline expanded ticker drawer (default mini candle cards!)
-    var inlineBox = document.getElementById("v60-inline-sub-box");
+    var inlineBox = container.querySelector(".v60-inline-sub-box");
     if (inlineBox) {
       var targetObj = null;
       if (expandedSub && expandedSub.indexOf(targetInd + "::") === 0) {
@@ -5301,11 +5392,12 @@ function renderIndustryAndThemes() {
         if (window.v60RenderTickerDrawer) {
           window.v60RenderTickerDrawer(inlineBox, {
             title: dTitle,
-            subtitle: syms.length ? ("共 " + syms.length + " 隻強勢/代表股 · 預設顯示 Top 12 迷你陰陽燭卡") : "暫無已匯出股名（下次 Screener 自動更新）",
+            subtitle: syms.length ? ("共 " + syms.length + " 隻強勢/代表股 · 預設 Top 12 迷你陰陽燭卡") : "",
             sectionName: secTitle,
             tickers: syms,
+            compact: isCompact,
             context: { kind: "industry", name: targetObj ? targetObj.sub_industry : targetInd, parent: targetInd, lift: parentRow ? parentRow.lift : null, tickers: syms.slice(0, 8) },
-            onClose: targetObj ? function() { window.V60_EXPANDED_SUB = null; openIndustrySubDrawer(targetInd); } : null
+            onClose: targetObj ? function() { window.V60_EXPANDED_SUB = null; renderIndustrySubPanel(container, targetInd, opts); } : null
           });
         }
       };
@@ -5313,25 +5405,25 @@ function renderIndustryAndThemes() {
       else renderInline();
     }
 
-    drawer.querySelectorAll(".sub-sort-th").forEach(function(th) {
+    container.querySelectorAll(".sub-sort-th").forEach(function(th) {
       th.addEventListener("click", function() {
         var k = th.getAttribute("data-subsort");
         if (!window.V59_SUB_SORT) window.V59_SUB_SORT = { key: "lift_shrunk", dir: -1 };
         if (window.V59_SUB_SORT.key === k) window.V59_SUB_SORT.dir *= -1;
         else { window.V59_SUB_SORT.key = k; window.V59_SUB_SORT.dir = (k === "sub_industry") ? 1 : -1; }
-        openIndustrySubDrawer(targetInd);
+        renderIndustrySubPanel(container, targetInd, opts);
       });
     });
-    drawer.querySelectorAll(".v60-sub-row").forEach(function(tr) {
+    container.querySelectorAll(".v60-sub-row").forEach(function(tr) {
       tr.addEventListener("click", function(ev) {
         if (ev.target && ev.target.closest && ev.target.closest(".view-candle-btn")) return;
         var sk = tr.getAttribute("data-subkey");
         var key = targetInd + "::" + sk;
         window.V60_EXPANDED_SUB = (window.V60_EXPANDED_SUB === key) ? null : key;
-        openIndustrySubDrawer(targetInd);
+        renderIndustrySubPanel(container, targetInd, opts);
       });
     });
-    var expParentBtn = document.getElementById("v60-export-parent-tv");
+    var expParentBtn = container.querySelector(".v60-exp-parent-tv");
     if (expParentBtn) expParentBtn.onclick = function() {
       var secs = [];
       var pShort = (INDUSTRY_ZH_MAP[targetInd] || targetInd);
@@ -5346,7 +5438,7 @@ function renderIndustryAndThemes() {
       var dt = (CURRENT_REPORT && CURRENT_REPORT.trade_date) || "LATEST";
       window.v60DownloadTvSections(secs, "QM_IND_" + targetInd.replace(/[^A-Za-z0-9]+/g, "_") + "_" + dt + ".txt");
     };
-    var rtBtn = document.getElementById("v60-ind-redteam");
+    var rtBtn = container.querySelector(".v60-ind-redteam");
     if (rtBtn) rtBtn.onclick = function() {
       if (window.v60CopyRedTeamPrompt) {
         window.v60CopyRedTeamPrompt("industry", {
@@ -5360,8 +5452,68 @@ function renderIndustryAndThemes() {
       }
     };
     bindCandleButtons();
-    var cb = document.getElementById("close-sub-drawer");
-    if (cb) cb.onclick = function() { drawer.classList.add("hidden"); };
+    var cb = container.querySelector(".v60-close-sub");
+    if (cb && opts.onClose) cb.onclick = opts.onClose;
+  }
+
+  function openIndustrySubDrawer(targetInd) {
+    if (!drawer) return;
+    drawer.classList.remove("hidden");
+    renderIndustrySubPanel(drawer, targetInd, {
+      compact: true,
+      showTitle: true,
+      onClose: function() { drawer.classList.add("hidden"); }
+    });
+  }
+
+  function collapseInlineIndustryAccordions(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll(".v60-ind-accordion-row").forEach(function(n) { n.remove(); });
+    rootEl.querySelectorAll("tr.ind-drill-btn").forEach(function(r) {
+      r.classList.remove("bg-[#12221b]", "border-l-2", "border-l-[#E5C158]");
+      var chev = r.querySelector(".v60-ind-chev");
+      if (chev) chev.textContent = "▸";
+    });
+  }
+
+  function toggleInlineIndustryAccordion(trEl, targetInd, preserveSub) {
+    if (!trEl || !box) return;
+    var next = trEl.nextElementSibling;
+    if (next && next.classList.contains("v60-ind-accordion-row") && next.getAttribute("data-acc-ind") === targetInd) {
+      collapseInlineIndustryAccordions(box);
+      window.V60_EXPANDED_IND = null;
+      window.V60_EXPANDED_SUB = null;
+      return;
+    }
+    collapseInlineIndustryAccordions(box);
+    window.V60_EXPANDED_IND = targetInd;
+    if (!preserveSub || !window.V60_EXPANDED_SUB || window.V60_EXPANDED_SUB.indexOf(targetInd + "::") !== 0) {
+      window.V60_EXPANDED_SUB = null;
+    }
+    trEl.classList.add("bg-[#12221b]", "border-l-2", "border-l-[#E5C158]");
+    var chev = trEl.querySelector(".v60-ind-chev");
+    if (chev) chev.textContent = "▾";
+    var colSpan = (trEl.cells && trEl.cells.length) ? trEl.cells.length : 10;
+    var accTr = document.createElement("tr");
+    accTr.className = "v60-ind-accordion-row";
+    accTr.setAttribute("data-acc-ind", targetInd);
+    var td = document.createElement("td");
+    td.colSpan = colSpan;
+    td.className = "p-0 bg-[#070d0a] border-b-2 border-[#C9A24D]/50";
+    var innerEl = document.createElement("div");
+    innerEl.className = "v60-ind-acc-inner px-2.5 py-2 space-y-1.5 border-l-2 border-l-[#E5C158]/70";
+    td.appendChild(innerEl);
+    accTr.appendChild(td);
+    trEl.insertAdjacentElement("afterend", accTr);
+    renderIndustrySubPanel(innerEl, targetInd, {
+      compact: true,
+      showTitle: false,
+      onClose: function() {
+        collapseInlineIndustryAccordions(box);
+        window.V60_EXPANDED_IND = null;
+        window.V60_EXPANDED_SUB = null;
+      }
+    });
   }
 
   // ==================== P3: RRG-GRADE QUADRANT ANIMATION (INDUSTRY <-> THEME) ====================
@@ -5842,7 +5994,7 @@ function renderIndustryAndThemes() {
         var tid = tile.getAttribute("data-tid");
         var t = atlasThemes.find(function(x) { return x.id === tid; });
         if (!t) return;
-        openThemeDrawer({
+        toggleInlineGridDrawer(tile.parentElement, tile, tid, "V60_ACTIVE_ATLAS_TILE", {
           title: "🗺️ " + t.name_zh + (t.etf ? (" (" + t.etf + ")") : ""),
           subtitle: (t.lifecycle_zh || "") + " · " + (t.n || 0) + " 股 · RS #" + (t.rs_rank || "--") + " · 21D vs SPY " + ((t.rel21 >= 0 ? "+" : "") + Number(t.rel21 || 0).toFixed(1)) + "% · >21EMA " + Number(t.pct_above_21ema || 0).toFixed(0) + "%" + (t.lifecycle === "CROWDED" ? " · ⚠️ 擠迫勿追" : ""),
           sectionName: t.name_zh,
@@ -5853,10 +6005,11 @@ function renderIndustryAndThemes() {
     });
     box.querySelectorAll(".v60-atlas-em").forEach(function(card) {
       card.addEventListener("click", function() {
-        var c = themes[Number(card.getAttribute("data-emidx"))];
+        var idx = Number(card.getAttribute("data-emidx"));
+        var c = themes[idx];
         if (!c) return;
         var mems = (Array.isArray(c.members) && c.members.length) ? c.members : (c.top_tickers || []);
-        openThemeDrawer({
+        toggleInlineGridDrawer(card.parentElement, card, "em::" + idx, "V60_ACTIVE_ATLAS_EM", {
           title: "🆕 系統新發現：" + indZhPlain(c.name),
           subtitle: "股數 " + c.size + " · RS " + c.med_rs,
           sectionName: "Emergent_" + String(c.name || "Group").replace(/\s+/g, "_"),
@@ -5973,7 +6126,7 @@ function renderIndustryAndThemes() {
         + '<table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5 pr-2">行業</th><th>近月變化</th><th class="pro-only">21日→今</th><th>近期油門</th><th>連升</th></tr></thead><tbody>'
         + (list || []).map(function(r) {
           return '<tr class="border-b border-[#16221d] hover:bg-[#111c18] cursor-pointer ind-drill-btn" data-ind="' + encodeURIComponent(r.industry) + '">'
-            + '<td class="py-2 pr-2 font-sans font-bold text-slate-100">' + indZh(r.industry) + '</td>'
+            + '<td class="py-2 pr-2 font-sans font-bold text-slate-100"><span class="v60-ind-chev inline-block w-3.5 text-[#E5C158] font-mono-hud">▸</span>' + indZh(r.industry) + '</td>'
             + '<td class="text-center font-bold ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + Number(r.delta_lift || 0).toFixed(2) + '</td>'
             + '<td class="pro-only text-center text-slate-400">' + Number(r.lift_21d_ago || 0).toFixed(2) + '→' + Number(r.lift || 0).toFixed(2) + '</td>'
             + '<td class="text-center py-1">' + v60ThrottleBadge(r.pace, r.med21, r.med63) + '</td>'
@@ -6013,7 +6166,7 @@ function renderIndustryAndThemes() {
         var rowCls = r.z > 1.96 ? "bg-emerald-950/20" : (r.z < -1.96 ? "bg-rose-950/15" : "");
         var liftHot = r.lift >= 1.8 ? ' 🔥' : '';
         return '<tr class="border-b border-[#16221d] hover:bg-[#13221c] cursor-pointer ind-drill-btn ' + rowCls + '" data-ind="' + encodeURIComponent(r.industry) + '">'
-          + '<td class="py-2 pr-2 font-sans"><span class="font-bold text-slate-100">' + indZh(r.industry) + '</span> <span class="pro-only text-[11px] text-slate-500">' + secZh(r.sector) + '</span></td>'
+          + '<td class="py-2 pr-2 font-sans"><span class="v60-ind-chev inline-block w-3.5 text-[#E5C158] font-mono-hud">▸</span><span class="font-bold text-slate-100">' + indZh(r.industry) + '</span> <span class="pro-only text-[11px] text-slate-500">' + secZh(r.sector) + '</span></td>'
           + '<td class="text-center px-1">' + qBadge(r.quadrant) + '</td>'
           + '<td class="text-center px-1 font-bold text-white whitespace-nowrap">' + Number(r.lift || 0).toFixed(2) + 'x' + liftHot + '</td>'
           + '<td class="text-center px-1 font-bold whitespace-nowrap ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + Number(r.delta_lift || 0).toFixed(2) + '</td>'
@@ -6039,15 +6192,25 @@ function renderIndustryAndThemes() {
   box.querySelectorAll(".ind-drill-btn").forEach(function(el) {
     el.addEventListener("click", function() {
       var targetInd = decodeURIComponent(el.getAttribute("data-ind") || "");
-      window.V60_EXPANDED_SUB = null;
       if (ACTIVE_IVIEW === "quad") {
+        window.V60_EXPANDED_SUB = null;
         ACTIVE_IQUAD_SPOT = targetInd;
         IQUAD_ENTITY_MODE = "industry";
         renderIndustryQuadSvg(false);
+        openIndustrySubDrawer(targetInd);
+      } else {
+        toggleInlineIndustryAccordion(el, targetInd, false);
       }
-      openIndustrySubDrawer(targetInd);
     });
   });
+  if ((ACTIVE_IVIEW === "level" || ACTIVE_IVIEW === "dir") && window.V60_EXPANDED_IND) {
+    var encExp = encodeURIComponent(window.V60_EXPANDED_IND);
+    var matchTr = null;
+    box.querySelectorAll("tr.ind-drill-btn").forEach(function(r) {
+      if (!matchTr && r.getAttribute("data-ind") === encExp) matchTr = r;
+    });
+    if (matchTr) toggleInlineIndustryAccordion(matchTr, window.V60_EXPANDED_IND, true);
+  }
   renderVerdict30sCard();
 }
 
@@ -9565,6 +9728,13 @@ function bindEventsOnce() {
     btn.addEventListener("click", function(ev) {
       ACTIVE_IVIEW = ev.currentTarget.getAttribute("data-iview");
       document.querySelectorAll(".iview-btn").forEach(function(b) { b.className = (b.getAttribute("data-iview") === ACTIVE_IVIEW) ? "iview-btn px-2.5 py-1 rounded bg-amber-500/20 text-amber-300" : "iview-btn px-2.5 py-1 rounded text-slate-400 hover:text-white"; });
+      window.V60_EXPANDED_IND = null;
+      window.V60_EXPANDED_SUB = null;
+      window.V60_ACTIVE_EMERGENT = null;
+      window.V60_ACTIVE_ATLAS_TILE = null;
+      window.V60_ACTIVE_ATLAS_EM = null;
+      var emDr = document.getElementById("v60-emergent-drawer"); if (emDr) emDr.classList.add("hidden");
+      var subDr = document.getElementById("sub-industry-drawer"); if (subDr) subDr.classList.add("hidden");
       var thDr = document.getElementById("v60-theme-drawer"); if (thDr) thDr.classList.add("hidden");
       renderIndustryAndThemes();
       if (ACTIVE_IVIEW === "quad" && typeof window.playIndustryQuadAnimation === "function") {
@@ -12420,26 +12590,49 @@ window.v60RenderTickerDrawer = function(container, opts) {
   var syms = Array.isArray(opts.tickers) ? opts.tickers : [];
   var mode = opts.viewMode || window.V60_DRAWER_MODE || "cards"; // Default: mini candlestick cards!
   var showAll = !!opts.showAll;
+  var isCompact = !!opts.compact;
   var vis = showAll ? syms : syms.slice(0, 12);
   var cardsMap = window.V60_TICKER_CARDS || {};
   var title = opts.title || "強勢股";
-  var subtitle = opts.subtitle || ("共 " + syms.length + " 隻");
+  var subtitle = !vis.length ? "" : (opts.subtitle || ("共 " + syms.length + " 隻"));
 
-  var hdr = '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#1c2f25]">'
-    + '<div><div class="text-sm font-extrabold text-[#E5C158]">' + title + '</div>'
-    + '<div class="text-[11px] text-slate-400">' + subtitle + '</div></div>'
-    + '<div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">'
-    + '<button type="button" class="v60-dr-mode px-2 py-1 rounded border ' + (mode === "cards" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="cards">🖼️ 迷你K線卡</button>'
-    + '<button type="button" class="v60-dr-mode px-2 py-1 rounded border ' + (mode === "list" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="list">📋 緊湊清單</button>'
-    + '<button type="button" class="v60-dr-copy px-2 py-1 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-slate-200">📋 複製代號</button>'
-    + '<button type="button" class="v60-dr-tv px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300">📥 下載此組 TV (.txt)</button>'
-    + (opts.context ? '<button type="button" class="v60-dr-rt px-2 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200">🔴 紅隊挑戰</button>' : '')
-    + (opts.onClose ? '<button type="button" class="v60-dr-close px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-300 hover:text-white">✕ 關閉</button>' : '')
-    + '</div></div>';
+  var hdr = '';
+  if (!vis.length) {
+    hdr = '<div class="flex flex-wrap items-center justify-between gap-1.5 pb-1 mb-1 border-b border-[#1c2f25]">'
+      + '<div class="text-xs font-extrabold text-[#E5C158]">' + title + '</div>'
+      + '<div class="flex items-center gap-1 text-[11px] font-bold">'
+      + (opts.context ? '<button type="button" class="v60-dr-rt px-1.5 py-0.5 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200">🔴 紅隊</button>' : '')
+      + (opts.onClose ? '<button type="button" class="v60-dr-close px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-slate-300 hover:text-white">▲ 收摺</button>' : '')
+      + '</div></div>';
+  } else if (isCompact) {
+    hdr = '<div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-[#1c2f25]">'
+      + '<div class="flex flex-wrap items-baseline gap-x-2 min-w-0"><span class="text-xs font-extrabold text-[#E5C158]">' + title + '</span>'
+      + (subtitle ? '<span class="text-[10px] text-slate-400">' + subtitle + '</span>' : '') + '</div>'
+      + '<div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">'
+      + '<button type="button" class="v60-dr-mode px-1.5 py-0.5 rounded border ' + (mode === "cards" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="cards">🖼️ K線卡</button>'
+      + '<button type="button" class="v60-dr-mode px-1.5 py-0.5 rounded border ' + (mode === "list" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="list">📋 清單</button>'
+      + '<button type="button" class="v60-dr-copy px-1.5 py-0.5 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-slate-200">📋 複製</button>'
+      + '<button type="button" class="v60-dr-tv px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300">📥 TV</button>'
+      + (opts.context ? '<button type="button" class="v60-dr-rt px-1.5 py-0.5 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200">🔴 紅隊</button>' : '')
+      + (opts.onClose ? '<button type="button" class="v60-dr-close px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-slate-300 hover:text-white">▲ 收摺</button>' : '')
+      + '</div></div>';
+  } else {
+    hdr = '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#1c2f25]">'
+      + '<div><div class="text-sm font-extrabold text-[#E5C158]">' + title + '</div>'
+      + (subtitle ? '<div class="text-[11px] text-slate-400">' + subtitle + '</div>' : '') + '</div>'
+      + '<div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">'
+      + '<button type="button" class="v60-dr-mode px-2 py-1 rounded border ' + (mode === "cards" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="cards">🖼️ 迷你K線卡</button>'
+      + '<button type="button" class="v60-dr-mode px-2 py-1 rounded border ' + (mode === "list" ? "bg-amber-500/20 border-[#C9A24D] text-[#E5C158]" : "bg-[#132019] border-[#243B2E] text-slate-300") + '" data-m="list">📋 緊湊清單</button>'
+      + '<button type="button" class="v60-dr-copy px-2 py-1 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#243B2E] text-slate-200">📋 複製代號</button>'
+      + '<button type="button" class="v60-dr-tv px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300">📥 下載此組 TV (.txt)</button>'
+      + (opts.context ? '<button type="button" class="v60-dr-rt px-2 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200">🔴 紅隊挑戰</button>' : '')
+      + (opts.onClose ? '<button type="button" class="v60-dr-close px-2 py-1 rounded bg-[#132019] border border-[#243B2E] text-slate-300 hover:text-white">✕ 關閉</button>' : '')
+      + '</div></div>';
+  }
 
   var body = "";
   if (!vis.length) {
-    body = '<p class="text-xs text-slate-400 py-3">暫無可顯示股名（下個交易日 Screener 更新後會自動填滿）。</p>';
+    body = '<p class="text-[11px] text-slate-400 py-1">暫無可顯示股名（下個交易日 Screener 更新後會自動補齊）。</p>';
   } else if (mode === "list") {
     body = '<div class="overflow-x-auto"><table class="w-full text-xs font-mono-hud"><thead class="text-slate-400 border-b border-[#22322b]"><tr><th class="text-left py-1.5">代號</th><th>現價</th><th>1D%</th><th>21D%</th><th>63D%</th><th>走勢</th><th>狀態</th></tr></thead><tbody>'
       + vis.map(function(tk) {
@@ -12455,16 +12648,19 @@ window.v60RenderTickerDrawer = function(container, opts) {
             + '<td class="text-center">' + (c.ext ? '<span class="px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-200 text-[10px]">已延伸⚠️</span>' : '<span class="text-emerald-400 text-[10px]">常態</span>') + '</td></tr>';
         }).join("") + '</tbody></table></div>';
   } else {
-    body = '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">'
+    var cardCls = isCompact ? "p-1.5 gap-1" : "p-2 gap-1.5";
+    body = '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ' + (isCompact ? 'gap-1.5' : 'gap-2') + '">'
       + vis.map(function(tk) {
           var c = cardsMap[tk] || {};
           var scrHit = (typeof findScreenerCandidate === "function") ? findScreenerCandidate(tk) : null;
           var tier = c.tier || (scrHit && scrHit.Tier) || "";
           var tierBadge = (tier === "S" || tier === "A") ? ('<span class="px-1 py-0.5 rounded bg-amber-500/25 border border-[#C9A24D]/60 text-[#E5C158] text-[10px] font-extrabold">Tier ' + v60Esc(tier) + '</span>') : '';
           var extBadge = c.ext ? '<span class="px-1 py-0.5 rounded bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[10px] font-bold">已延伸⚠️</span>' : '';
-          return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn v60-ticker-card text-left p-2 rounded-[3px] bg-[#0b1310] border border-[#243B2E] flex flex-col gap-1.5">'
-            + '<div class="flex items-center justify-between gap-1"><span class="text-sm font-extrabold font-mono-hud text-[#E5C158]">' + v60Esc(tk) + '</span><span class="flex items-center gap-1">' + tierBadge + extBadge + '</span></div>'
-            + '<div class="v60-mini-slot" data-sym="' + v60Esc(tk) + '">' + window.v60BuildSpark20Svg(c.s, c.r21) + '</div>'
+          var sparkSvg = window.v60BuildSpark20Svg(c.s, c.r21);
+          if (isCompact) sparkSvg = sparkSvg.replace('h-[88px]', 'h-[70px]');
+          return '<button type="button" data-sym="' + v60Esc(tk) + '" class="view-candle-btn v60-ticker-card text-left ' + cardCls + ' rounded-[3px] bg-[#0b1310] border border-[#243B2E] flex flex-col">'
+            + '<div class="flex items-center justify-between gap-1"><span class="' + (isCompact ? 'text-xs' : 'text-sm') + ' font-extrabold font-mono-hud text-[#E5C158]">' + v60Esc(tk) + '</span><span class="flex items-center gap-1">' + tierBadge + extBadge + '</span></div>'
+            + '<div class="v60-mini-slot" data-sym="' + v60Esc(tk) + '">' + sparkSvg + '</div>'
             + '<div class="flex items-center justify-between text-[11px] font-mono-hud">'
             + '<span class="text-white font-bold">' + (c.px != null ? ("$" + Number(c.px).toFixed(2)) : "--") + '</span>'
             + '<span class="' + pctClass(c.r1) + '">1D ' + (c.r1 != null ? ((c.r1 >= 0 ? "+" : "") + Number(c.r1).toFixed(1) + "%") : "--") + '</span>'
@@ -12472,8 +12668,11 @@ window.v60RenderTickerDrawer = function(container, opts) {
             + '</div></button>';
         }).join("") + '</div>';
   }
+  if (vis.length && isCompact) {
+    body = '<div class="max-h-[320px] overflow-y-auto pr-1">' + body + '</div>';
+  }
   if (syms.length > 12 && !showAll) {
-    body += '<div class="pt-2 text-center"><button type="button" class="v60-dr-more px-3 py-1 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-[#E5C158] text-xs font-bold">顯示全部 (' + syms.length + ' 隻)</button></div>';
+    body += '<div class="pt-1.5 text-center"><button type="button" class="v60-dr-more px-2.5 py-0.5 rounded bg-[#132019] hover:bg-[#1c3025] border border-[#C9A24D]/50 text-[#E5C158] text-[11px] font-bold">顯示全部 (' + syms.length + ' 隻)</button></div>';
   }
 
   container.innerHTML = hdr + body;
@@ -12498,7 +12697,7 @@ window.v60RenderTickerDrawer = function(container, opts) {
   var mrBtn = container.querySelector(".v60-dr-more");
   if (mrBtn) mrBtn.onclick = function() { window.v60RenderTickerDrawer(container, Object.assign({}, opts, { showAll: true })); };
   bindCandleButtons();
-  if (mode === "cards") window.v60HydrateMiniCandles(container);
+  if (mode === "cards" && vis.length) window.v60HydrateMiniCandles(container);
 };
 
 window.v60CopyRedTeamPrompt = function(kind, ctx) {
