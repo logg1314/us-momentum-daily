@@ -3660,8 +3660,11 @@ def _batch_generate_cantonese_intros(items):
         if not compact_rows:
             continue
         prompt = (
-            "請為以下美股各寫 1 至 2 句精簡香港廣東話（繁體中文）業務簡介（35 至 65 字），"
-            "重點交代核心業務及主要收入來源。口吻專業客觀，唔好加引號、編號或開頭廢話。\n"
+            "你係專幫香港散戶朋友用日常廣東話解釋美股嘅研究員。請為以下每隻美股寫一段貼地易明、真正「講人話」嘅【香港廣東話（繁體中文）】公司簡介：\n"
+            "1. 每隻寫 2 至 3 句，長度約 75 至 120 個中文字（可保留必要英文簡稱如 AI、GPU、ETF、SaaS）。\n"
+            "2. 必須用普通人都聽得明嘅日常講法交代：(a) 間公司究竟賣咩產品／提供咩服務（唔好淨係拋行內術語）、(b) 佢點樣賺錢同主要客群係邊類人、(c) 市場地位或賣點。\n"
+            "3. 好似寫 CRWD 嘅標準例子：「美國大型企業防毒同防黑客軟件龍頭，專門幫公司保護電腦、伺服器同雲端系統，防止中勒索病毒同資料外洩。主力透過單一雲端平台 Falcon 按月收訂閱費，好多美國大企業同政府機構都係佢長客，一用慣就唔會輕易轉會。」\n"
+            "4. 禁止引號、編號、廢話開頭（「這是一家」「該公司」等），亦禁止寫任何過時季度營收、股價或目標價。\n"
             "只回傳一個 JSON object，key 為大寫股票代號，value 為廣東話簡介字串：\n"
             + json.dumps(compact_rows, ensure_ascii=False)
         )
@@ -3683,7 +3686,7 @@ def _batch_generate_cantonese_intros(items):
                     continue
                 txt = re.sub(r"\s+", " ", str(v or "").strip()).strip("\"'「」")
                 if txt:
-                    results[sym] = txt[:120]
+                    results[sym] = txt[:220]
         except Exception:
             continue
     return results
