@@ -4465,7 +4465,11 @@ function renderSmartPriceLines(force) {
     try { LW_CANDLE.removePriceLine(LW_AUTOSR_LINES[j]); } catch (e) {}
   }
   LW_AUTOSR_LINES = [];
-  if (!LW_CHART || !LW_CANDLE || !LAST_BARS || !LAST_BARS.length) return;
+  window._v60CanvasLinePills = [];
+  if (!LW_CHART || !LW_CANDLE || !LAST_BARS || !LAST_BARS.length) {
+    if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
+    return;
+  }
 
   var cont = document.getElementById("lw-chart-container");
   var plotH = Math.max(120, (cont && cont.clientHeight ? cont.clientHeight : 380) - 26);
@@ -4551,7 +4555,12 @@ function renderSmartPriceLines(force) {
         occupiedTitleYs.push(y);
       } else if (titleClear) {
         showAxis = false;
-        showTitle = (spec.label || "") + " $" + px.toFixed(LAST_DEC);
+        showTitle = "";
+        window._v60CanvasLinePills.push({
+          price: px,
+          color: spec.color,
+          text: (spec.label || "") + " $" + px.toFixed(LAST_DEC)
+        });
         occupiedTitleYs.push(y);
       }
       LW_PRICE_LINES.push(LW_CANDLE.createPriceLine({
@@ -4598,7 +4607,10 @@ function renderSmartPriceLines(force) {
   }
 
   // Step B: Auto S/R lines with real pixel clearance and top/bottom clipping protection
-  if (!IND_STATE.autosr || LAST_BARS.length < 15 || !(lastClose > 0)) return;
+  if (!IND_STATE.autosr || LAST_BARS.length < 15 || !(lastClose > 0)) {
+    if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
+    return;
+  }
 
   var sub = LAST_BARS.slice(-Math.min(130, LAST_BARS.length));
   var n = sub.length;
@@ -4701,6 +4713,7 @@ function renderSmartPriceLines(force) {
       }));
     }
   }
+  if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
 }
 
 function renderAutoSrLines() {
@@ -12628,7 +12641,7 @@ function triggerBlastGateOpen() {
     var ctx = cvs.getContext("2d");
     var w = cont.clientWidth || 0, h = cont.clientHeight || 0;
     var tvHidden = !document.getElementById("tv-embed-container") || document.getElementById("tv-embed-container").classList.contains("hidden");
-    if (!window.V59_RBOX_ON || IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS || !LAST_BARS.length || w < 120 || h < 120) {
+    if (IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS || !LAST_BARS.length || w < 120 || h < 120) {
       cvs.width = Math.max(1, w); cvs.height = Math.max(1, h);
       ctx.clearRect(0, 0, cvs.width, cvs.height);
       return;
@@ -12641,102 +12654,144 @@ function triggerBlastGateOpen() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    var scrRow = typeof findScreenerCandidate === "function" ? findScreenerCandidate(ACTIVE_SYMBOL) : null;
-    var ptTrade = typeof findPaperTrade === "function" ? findPaperTrade(ACTIVE_SYMBOL) : null;
-    var entry = 0, stop = 0, zLo = 0, zHi = 0;
-    if (ptTrade && Number(ptTrade.fill_price) > 0 && Number(ptTrade.current_stop) > 0) {
-      entry = Number(ptTrade.fill_price); stop = Number(ptTrade.current_stop);
-    } else if (scrRow) {
-      entry = Number(scrRow.Buy_Stop_Price || scrRow.Pivot_Price || 0);
-      stop = Number(scrRow.Hard_Stop_Price || scrRow.Swing_Low_5D || 0);
-      zLo = Number(scrRow.Zone_Low || 0); zHi = Number(scrRow.Zone_High || 0);
-    }
     var psW = 64;
     try { var rp = LW_CHART.priceScale("right"); if (rp && rp.width) psW = Math.max(46, Math.min(100, rp.width() || 64)); } catch (e) {}
     var xEnd = w - psW - 4;
-    var xLast = null;
-    try { xLast = LW_CHART.timeScale().logicalToCoordinate(LAST_BARS.length - 1); } catch (e) {}
-    var boxX0 = (xLast != null && !isNaN(xLast)) ? Math.max(12, Math.min(xEnd - 44, xLast + 6)) : Math.max(12, xEnd - 86);
-    var titleLaneW = 84;
-    var availW = Math.max(0, xEnd - boxX0);
-    var boxW = (availW > titleLaneW + 38) ? Math.min(72, availW - titleLaneW) : Math.max(30, Math.min(52, Math.floor(availW * 0.46)));
-    if (boxX0 + boxW > xEnd - 4) boxW = Math.max(24, xEnd - 4 - boxX0);
 
-    // Shaded ReclaimZone band across right portion
-    if (zLo > 0 && zHi > zLo) {
-      var yZTop = LW_CANDLE.priceToCoordinate(zHi), yZBot = LW_CANDLE.priceToCoordinate(zLo);
-      if (yZTop != null && yZBot != null) {
-        var zTop = Math.min(yZTop, yZBot), zH = Math.max(4, Math.abs(yZBot - yZTop));
-        ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
-        ctx.fillRect(0, zTop, xEnd, zH);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
-        ctx.setLineDash([4, 3]);
-        ctx.strokeRect(0, zTop, xEnd, zH);
-        ctx.setLineDash([]);
-        ctx.font = "bold 9px monospace"; ctx.fillStyle = "#7dd3fc";
-        ctx.fillText("RECLAIM $" + zLo.toFixed(2) + "–$" + zHi.toFixed(2), 10, Math.max(14, zTop - 3));
+    if (window.V59_RBOX_ON) {
+      var scrRow = typeof findScreenerCandidate === "function" ? findScreenerCandidate(ACTIVE_SYMBOL) : null;
+      var ptTrade = typeof findPaperTrade === "function" ? findPaperTrade(ACTIVE_SYMBOL) : null;
+      var entry = 0, stop = 0, zLo = 0, zHi = 0;
+      if (ptTrade && Number(ptTrade.fill_price) > 0 && Number(ptTrade.current_stop) > 0) {
+        entry = Number(ptTrade.fill_price); stop = Number(ptTrade.current_stop);
+      } else if (scrRow) {
+        entry = Number(scrRow.Buy_Stop_Price || scrRow.Pivot_Price || 0);
+        stop = Number(scrRow.Hard_Stop_Price || scrRow.Swing_Low_5D || 0);
+        zLo = Number(scrRow.Zone_Low || 0); zHi = Number(scrRow.Zone_High || 0);
+      }
+      var xLast = null;
+      try { xLast = LW_CHART.timeScale().logicalToCoordinate(LAST_BARS.length - 1); } catch (e) {}
+      var boxX0 = (xLast != null && !isNaN(xLast)) ? Math.max(12, Math.min(xEnd - 44, xLast + 10)) : Math.max(12, xEnd - 86);
+      var titleLaneW = 84;
+      var availW = Math.max(0, xEnd - boxX0);
+      var boxW = (availW > titleLaneW + 38) ? Math.min(72, availW - titleLaneW) : Math.max(30, Math.min(52, Math.floor(availW * 0.46)));
+      if (boxX0 + boxW > xEnd - 4) boxW = Math.max(24, xEnd - 4 - boxX0);
+
+      // Shaded ReclaimZone band across right portion
+      if (zLo > 0 && zHi > zLo) {
+        var yZTop = LW_CANDLE.priceToCoordinate(zHi), yZBot = LW_CANDLE.priceToCoordinate(zLo);
+        if (yZTop != null && yZBot != null) {
+          var zTop = Math.min(yZTop, yZBot), zH = Math.max(4, Math.abs(yZBot - yZTop));
+          ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+          ctx.fillRect(0, zTop, xEnd, zH);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+          ctx.setLineDash([4, 3]);
+          ctx.strokeRect(0, zTop, xEnd, zH);
+          ctx.setLineDash([]);
+          ctx.font = "bold 9px monospace"; ctx.fillStyle = "#7dd3fc";
+          ctx.fillText("RECLAIM $" + zLo.toFixed(2) + "–$" + zHi.toFixed(2), 10, Math.max(14, zTop - 3));
+        }
+      }
+
+      if (entry > 0 && stop > 0 && entry > stop) {
+        var rRisk = entry - stop;
+        var yE = LW_CANDLE.priceToCoordinate(entry);
+        var yS = LW_CANDLE.priceToCoordinate(stop);
+        var y2 = LW_CANDLE.priceToCoordinate(entry + 2 * rRisk);
+        var y3 = LW_CANDLE.priceToCoordinate(entry + 3 * rRisk);
+        if (yE != null && yS != null) {
+          var minY = 4, maxY = Math.max(20, h - 26);
+          var clampY = function(v) { return Math.max(minY, Math.min(maxY, v)); };
+          var cE = clampY(yE), cS = clampY(yS);
+          var rTop = Math.min(cE, cS), rBot = Math.max(cE, cS), rH = Math.max(2, rBot - rTop);
+
+          // -1R risk zone
+          ctx.fillStyle = "rgba(244, 63, 94, 0.17)";
+          ctx.fillRect(boxX0, rTop, boxW, rH);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.55)"; ctx.lineWidth = 1;
+          ctx.strokeRect(boxX0, rTop, boxW, rH);
+
+          // +2R / +3R reward zone
+          var p2Top = null, p2H = 0;
+          if (y2 != null) {
+            var c2 = clampY(y2);
+            p2Top = Math.min(cE, c2);
+            p2H = Math.max(0, Math.abs(cE - c2));
+            if (p2H >= 2) {
+              ctx.fillStyle = "rgba(16, 185, 129, 0.14)";
+              ctx.fillRect(boxX0, p2Top, boxW, p2H);
+              ctx.strokeStyle = "rgba(16, 185, 129, 0.50)";
+              ctx.strokeRect(boxX0, p2Top, boxW, p2H);
+            }
+          }
+          var p3Top = null, p3H = 0;
+          if (y3 != null) {
+            var refY = y2 != null ? clampY(y2) : cE;
+            var c3 = clampY(y3);
+            p3Top = Math.min(refY, c3);
+            p3H = Math.max(0, Math.abs(refY - c3));
+            if (p3H >= 2) {
+              ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
+              ctx.fillRect(boxX0, p3Top, boxW, p3H);
+            }
+          }
+
+          ctx.font = "bold 9px monospace";
+          if (rH >= 13) {
+            var rLbl = boxW >= 66 ? ("-1R $" + stop.toFixed(LAST_DEC)) : "-1R";
+            ctx.fillStyle = "#fda4af";
+            ctx.fillText(rLbl, boxX0 + 4, (rTop + rBot) * 0.5 + 3);
+          }
+          if (y2 != null && p2H >= 13 && y2 >= 18 && y2 <= h - 34) {
+            var p2Lbl = boxW >= 66 ? ("+2R $" + (entry + 2 * rRisk).toFixed(LAST_DEC)) : "+2R";
+            ctx.fillStyle = "#6ee7b7";
+            ctx.fillText(p2Lbl, boxX0 + 4, p2Top + 10);
+          }
+          if (y3 != null && p3H >= 13 && y3 >= 18 && y3 <= h - 34) {
+            var p3Lbl = boxW >= 66 ? ("+3R $" + (entry + 3 * rRisk).toFixed(LAST_DEC)) : "+3R";
+            ctx.fillStyle = "#a7f3d0";
+            ctx.fillText(p3Lbl, boxX0 + 4, p3Top + 10);
+          }
+        }
       }
     }
 
-    if (!(entry > 0 && stop > 0 && entry > stop)) return;
-    var rRisk = entry - stop;
-    var yE = LW_CANDLE.priceToCoordinate(entry);
-    var yS = LW_CANDLE.priceToCoordinate(stop);
-    var y2 = LW_CANDLE.priceToCoordinate(entry + 2 * rRisk);
-    var y3 = LW_CANDLE.priceToCoordinate(entry + 3 * rRisk);
-    if (yE == null || yS == null) return;
-
-    var minY = 4, maxY = Math.max(20, h - 26);
-    function clampY(v) { return Math.max(minY, Math.min(maxY, v)); }
-    var cE = clampY(yE), cS = clampY(yS);
-    var rTop = Math.min(cE, cS), rBot = Math.max(cE, cS), rH = Math.max(2, rBot - rTop);
-
-    // -1R risk zone
-    ctx.fillStyle = "rgba(244, 63, 94, 0.17)";
-    ctx.fillRect(boxX0, rTop, boxW, rH);
-    ctx.strokeStyle = "rgba(244, 63, 94, 0.55)"; ctx.lineWidth = 1;
-    ctx.strokeRect(boxX0, rTop, boxW, rH);
-
-    // +2R / +3R reward zone
-    var p2Top = null, p2H = 0;
-    if (y2 != null) {
-      var c2 = clampY(y2);
-      p2Top = Math.min(cE, c2);
-      p2H = Math.max(0, Math.abs(cE - c2));
-      if (p2H >= 2) {
-        ctx.fillStyle = "rgba(16, 185, 129, 0.14)";
-        ctx.fillRect(boxX0, p2Top, boxW, p2H);
-        ctx.strokeStyle = "rgba(16, 185, 129, 0.50)";
-        ctx.strokeRect(boxX0, p2Top, boxW, p2H);
+    // Tight-collision Tier 1 price-line pills (rendered independently of R-box toggle)
+    var pills = window._v60CanvasLinePills || [];
+    if (pills.length) {
+      var brightSet = { "#10b981": 1, "#22c55e": 1, "#38bdf8": 1, "#e5c158": 1 };
+      ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      for (var pi = 0; pi < pills.length; pi++) {
+        var pill = pills[pi];
+        if (!pill || !pill.text) continue;
+        var py = LW_CANDLE.priceToCoordinate(pill.price);
+        if (py == null || isNaN(py) || py < 12 || py > h - 32) continue;
+        var tw = ctx.measureText(pill.text).width;
+        var pillH = 16;
+        var pillW = Math.ceil(tw) + 10;
+        var pillX = xEnd - pillW - 1;
+        var pillY = Math.round(py - pillH / 2);
+        var pCol = String(pill.color || "#10b981");
+        ctx.fillStyle = pCol;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+          ctx.roundRect(pillX, pillY, pillW, pillH, 2);
+        } else {
+          ctx.moveTo(pillX + 2, pillY);
+          ctx.lineTo(pillX + pillW - 2, pillY);
+          ctx.quadraticCurveTo(pillX + pillW, pillY, pillX + pillW, pillY + 2);
+          ctx.lineTo(pillX + pillW, pillY + pillH - 2);
+          ctx.quadraticCurveTo(pillX + pillW, pillY + pillH, pillX + pillW - 2, pillY + pillH);
+          ctx.lineTo(pillX + 2, pillY + pillH);
+          ctx.quadraticCurveTo(pillX, pillY + pillH, pillX, pillY + pillH - 2);
+          ctx.lineTo(pillX, pillY + 2);
+          ctx.quadraticCurveTo(pillX, pillY, pillX + 2, pillY);
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.fillStyle = brightSet[pCol.toLowerCase()] ? "#07130d" : "#ffffff";
+        ctx.fillText(pill.text, pillX + 5, pillY + 11.5);
       }
-    }
-    var p3Top = null, p3H = 0;
-    if (y3 != null) {
-      var refY = y2 != null ? clampY(y2) : cE;
-      var c3 = clampY(y3);
-      p3Top = Math.min(refY, c3);
-      p3H = Math.max(0, Math.abs(refY - c3));
-      if (p3H >= 2) {
-        ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
-        ctx.fillRect(boxX0, p3Top, boxW, p3H);
-      }
-    }
-
-    ctx.font = "bold 9px monospace";
-    if (rH >= 13) {
-      var rLbl = boxW >= 66 ? ("-1R $" + stop.toFixed(LAST_DEC)) : "-1R";
-      ctx.fillStyle = "#fda4af";
-      ctx.fillText(rLbl, boxX0 + 4, (rTop + rBot) * 0.5 + 3);
-    }
-    if (y2 != null && p2H >= 13 && y2 >= 18 && y2 <= h - 34) {
-      var p2Lbl = boxW >= 66 ? ("+2R $" + (entry + 2 * rRisk).toFixed(LAST_DEC)) : "+2R";
-      ctx.fillStyle = "#6ee7b7";
-      ctx.fillText(p2Lbl, boxX0 + 4, p2Top + 10);
-    }
-    if (y3 != null && p3H >= 13 && y3 >= 18 && y3 <= h - 34) {
-      var p3Lbl = boxW >= 66 ? ("+3R $" + (entry + 3 * rRisk).toFixed(LAST_DEC)) : "+3R";
-      ctx.fillStyle = "#a7f3d0";
-      ctx.fillText(p3Lbl, boxX0 + 4, p3Top + 10);
     }
   };
 
