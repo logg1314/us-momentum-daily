@@ -1262,7 +1262,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="flex items-center bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[10px] font-bold font-mono-hud">
-              <button type="button" id="btn-preset-clean" class="px-1.5 py-0.5 text-slate-300 hover:text-white" title="乾淨 5 均線圖 (EMA9/20/50/30W/SMA200)">乾淨5線</button>
+              <button type="button" id="btn-preset-clean" class="px-1.5 py-0.5 text-slate-300 hover:text-white" title="乾淨 5 均線圖 (EMA9/21/50/30W/SMA200)">乾淨5線</button>
               <button type="button" id="btn-preset-vp" class="px-1.5 py-0.5 text-[#E5C158] hover:text-white border-l border-[#243B2E]" title="5 均線 + 籌碼峰 + 支阻 + 盈虧框">籌碼支阻</button>
               <button type="button" id="btn-preset-mom" class="px-1.5 py-0.5 text-sky-300 hover:text-white border-l border-[#243B2E]" title="全開均線 + RSI + MACD + RS + AVWAP">動能全開</button>
             </div>
@@ -1369,7 +1369,7 @@
           <div id="chart-left-col" class="min-w-0">
             <div id="indicator-toolbar" class="flex flex-wrap items-center gap-1 mb-1.5 px-0.5 text-[11px] font-bold">
               <button type="button" data-ind="ema10" style="--led-color:#ffffff" class="ind-toggle ind-btn-on" title="EMA 9 (白線)">9E</button>
-              <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on" title="EMA 20 (Tiffany Blue)">20E</button>
+              <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on" title="EMA 21 (Tiffany Blue)">21E</button>
               <button type="button" data-ind="ema50" style="--led-color:#fbbf24" class="ind-toggle ind-btn-on" title="EMA 50 (黃線)">50E</button>
               <button type="button" data-ind="ma30w" style="--led-color:#3b82f6" class="ind-toggle ind-btn-on" title="30 週移動平均線 (日線 150SMA / 週線 30W SMA · 藍線)">30W</button>
               <button type="button" data-ind="ma200" style="--led-color:#ef4444" class="ind-toggle ind-btn-on" title="SMA 200 (紅線)">200M</button>
@@ -1388,7 +1388,7 @@
 
             <div id="chart-stage" class="w-full h-[340px] sm:h-[420px] xl:h-[500px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
               <div id="chart-watermark" class="pointer-events-none select-none absolute inset-0 z-[1] flex flex-col items-center justify-center text-center opacity-[0.07] px-4"></div>
-              <div id="chart-ohlc-legend" class="pointer-events-none absolute top-1.5 left-2 z-10 px-2 py-1 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E]/80 text-[11px] font-mono-hud text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[92%]">--</div>
+              <div id="chart-ohlc-legend" class="pointer-events-none absolute top-1.5 left-2 z-10 px-2 py-1 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E]/80 text-[11px] font-mono-hud text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[66%] sm:max-w-[68%]">--</div>
               <div id="vpvr-zone-badge" class="hidden pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border"></div>
               <div id="tv-measure-badge" class="hidden pointer-events-none absolute top-10 left-2 z-20 px-2.5 py-1 rounded-[2px] bg-[#070C09]/95 border border-[#C9A24D] text-xs font-mono-hud text-slate-100 shadow-lg"></div>
               <div id="chart-loading-mask" class="hidden absolute inset-0 z-20 bg-[#070C09]/85 flex items-center justify-center text-xs font-bold font-mono-hud text-[#E5C158]">載入 K 線數據中...</div>
@@ -1439,7 +1439,7 @@
               </div>
               <div id="lw-cot-container" class="w-full h-[120px] rounded-[2px] overflow-hidden border border-[#243B2E]"></div>
             </div>
-            <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線預設約 6 個月；EMA9 白、EMA20 Tiffany藍、EMA50 黃、30週線 藍、SMA200 紅；E 為業績日</div>
+            <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線預設約 6 個月；EMA9 白、EMA21 Tiffany藍、EMA50 黃、30週線 藍、SMA200 紅；E 為業績日</div>
           </div>
 
           <!-- Right Column: Stock Profile & Quantitative Metrics Card -->
@@ -3966,7 +3966,7 @@ function initCharts() {
       + (rvolVal != null ? '<span class="' + (rvolVal >= 1.5 ? "text-[#E5C158] font-bold" : "text-cyan-300") + '">RVOL:' + rvolVal.toFixed(2) + 'x</span>' : '')
       + (dcrVal != null ? '<span class="' + (dcrVal >= 65 ? "text-emerald-300" : (dcrVal <= 30 ? "text-rose-300" : "text-slate-300")) + '">DCR:' + dcrVal + '%</span>' : '')
       + (e10 != null ? '<span style="color:#ffffff" class="font-bold">EMA9 ' + e10.toFixed(LAST_DEC) + '</span>' : '')
-      + (e21 != null ? '<span style="color:#2dd4bf" class="font-bold">EMA20 ' + e21.toFixed(LAST_DEC) + '</span>' : '')
+      + (e21 != null ? '<span style="color:#2dd4bf" class="font-bold">EMA21 ' + e21.toFixed(LAST_DEC) + '</span>' : '')
       + (e50 != null ? '<span style="color:#fbbf24" class="font-bold">EMA50 ' + e50.toFixed(LAST_DEC) + '</span>' : '')
       + (m30w != null ? '<span style="color:#3b82f6" class="font-bold">30W ' + m30w.toFixed(LAST_DEC) + '</span>' : '')
       + (m200 != null ? '<span style="color:#ef4444" class="font-bold">SMA200 ' + m200.toFixed(LAST_DEC) + '</span>' : '')
@@ -4647,7 +4647,7 @@ function plotNativeBars(symbol, tf, bars, isReal) {
 
   LW_CANDLE.applyOptions({ priceFormat: { type: "price", precision: dec, minMove: Math.pow(10, -dec) } });
   LW_CANDLE.setData(bars.map(function(b) { return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }));
-  var e10Arr = calcEma(bars, 9), e21Arr = calcEma(bars, 20), e50Arr = calcEma(bars, 50), ma200Arr = calcSma(bars, 200);
+  var e10Arr = calcEma(bars, 9), e21Arr = calcEma(bars, 21), e50Arr = calcEma(bars, 50), ma200Arr = calcSma(bars, 200);
   var ma30wArr = (tf === "1W") ? calcSma(bars, 30) : (tf === "1D" ? calcSma(bars, 150) : []);
   LW_EMA10.setData(e10Arr);
   LW_EMA21.setData(e21Arr);
@@ -6094,6 +6094,12 @@ function renderIndustryAndThemes() {
   }
 
   // ==================== P3: RRG-GRADE QUADRANT ANIMATION (INDUSTRY <-> THEME) ====================
+  function cleanQuadShortLbl(rawTxt, fallback) {
+    var base = String(rawTxt || fallback || "").replace(/\s*\([^)]*\)/g, "").replace(/\s*（[^）]*）/g, "").trim();
+    if (!base) base = String(fallback || "");
+    return base.length > 6 ? (base.slice(0, 6) + "…") : base;
+  }
+
   function getQuadEntities() {
     if (IQUAD_ENTITY_MODE === "theme" && atlasThemes.length) {
       return atlasThemes.map(function(t) {
@@ -6101,7 +6107,7 @@ function renderIndustryAndThemes() {
         return {
           key: t.id,
           label: t.name_zh,
-          shortLbl: String(t.name_zh || t.id).slice(0, 7),
+          shortLbl: cleanQuadShortLbl(t.name_zh, t.id),
           lift: Number(t.lift || 1.0),
           lift_21d_ago: Number(t.lift_21d_ago != null ? t.lift_21d_ago : t.lift || 1.0),
           delta_lift: Number(t.delta_lift || 0),
@@ -6121,7 +6127,7 @@ function renderIndustryAndThemes() {
       return {
         key: r.industry,
         label: indZhPlain(r.industry),
-        shortLbl: zh.length > 8 ? zh.slice(0, 7) + "…" : zh,
+        shortLbl: cleanQuadShortLbl(zh, r.industry),
         lift: Number(r.lift || 0),
         lift_21d_ago: Number(r.lift_21d_ago != null ? r.lift_21d_ago : r.lift || 0),
         delta_lift: Number(r.delta_lift || 0),
@@ -6164,6 +6170,77 @@ function renderIndustryAndThemes() {
     { q: "DEFENSIVE_ONLY", title: "④ ❄️ 冷清／避險區（左下）", desc: "強股少又欠動能，資金暫時唔喺度。除非大市落紅閘避險，否則少花時間喺呢區。" },
   ];
 
+  function estQuadLabelW(txt, fs) {
+    var wSum = 0;
+    for (var ci = 0; ci < txt.length; ci++) {
+      wSum += txt.charCodeAt(ci) > 255 ? (fs * 1.04) : (fs * 0.62);
+    }
+    return Math.ceil(wSum + 12);
+  }
+
+  function layoutQuadNodes(nodes, cx0, cy0, w, h, padL, padR, padT, padB) {
+    var labelNodes = nodes.filter(function(nd) { return nd.showLabel; });
+    for (var i = 0; i < labelNodes.length; i++) {
+      var nd = labelNodes[i];
+      var dx = nd.px - cx0, dy = nd.py - cy0;
+      var sx = dx >= 0 ? 1 : -1;
+      var sy = dy >= 0 ? 1 : -1;
+      var offX = Math.max(24, nd.bw * 0.5 + 14);
+      var offY = Math.max(16, nd.bh * 0.5 + 8);
+      if (Math.abs(dx) < 28) sx = (i % 2 === 0) ? 1 : -1;
+      if (Math.abs(dy) < 20) sy = (i % 2 === 0) ? -1 : 1;
+      nd.ax = nd.px + sx * offX;
+      nd.ay = nd.py + sy * offY;
+      nd.cx = nd.ax;
+      nd.cy = nd.ay;
+    }
+    var gapX = 8, gapY = 6;
+    var minYBase = padT + 22;
+    var maxYBase = h - padB - 20;
+    for (var it = 0; it < 80; it++) {
+      for (var a = 0; a < labelNodes.length; a++) {
+        for (var b = a + 1; b < labelNodes.length; b++) {
+          var na = labelNodes[a], nb = labelNodes[b];
+          var needX = (na.bw + nb.bw) * 0.5 + gapX;
+          var needY = (na.bh + nb.bh) * 0.5 + gapY;
+          var ox = needX - Math.abs(na.cx - nb.cx);
+          var oy = needY - Math.abs(na.cy - nb.cy);
+          if (ox > 0 && oy > 0) {
+            if (oy <= ox * 1.15) {
+              var syP = (na.cy - nb.cy) >= 0 ? 1 : -1;
+              if (na.cy === nb.cy) syP = (a % 2 === 0) ? -1 : 1;
+              var pyPush = oy * 0.56 + 0.5;
+              na.cy += syP * pyPush;
+              nb.cy -= syP * pyPush;
+            } else {
+              var sxP = (na.cx - nb.cx) >= 0 ? 1 : -1;
+              if (na.cx === nb.cx) sxP = (a % 2 === 0) ? 1 : -1;
+              var pxPush = ox * 0.56 + 0.5;
+              na.cx += sxP * pxPush;
+              nb.cx -= sxP * pxPush;
+            }
+          }
+        }
+      }
+      for (var k = 0; k < labelNodes.length; k++) {
+        var nk = labelNodes[k];
+        if (it < 50) {
+          nk.cx += (nk.ax - nk.cx) * 0.04;
+          nk.cy += (nk.ay - nk.cy) * 0.04;
+        }
+        var minX = padL + nk.bw * 0.5 + 2;
+        var maxX = w - padR - nk.bw * 0.5 - 2;
+        var minY = minYBase + nk.bh * 0.5;
+        var maxY = maxYBase - nk.bh * 0.5;
+        if (nk.cx < minX) nk.cx = minX;
+        if (nk.cx > maxX) nk.cx = maxX;
+        if (nk.cy < minY) nk.cy = minY;
+        if (nk.cy > maxY) nk.cy = maxY;
+      }
+    }
+    return labelNodes;
+  }
+
   function renderIndustryQuadSvg(animFrameOnly) {
     var svgBox = document.getElementById("iquad-svg-box");
     var spotBar = document.getElementById("iquad-spotlight-bar");
@@ -6178,30 +6255,36 @@ function renderIndustryAndThemes() {
       });
     }
     var xCtr = 1.2, yCtr = 0.0;
-    var xMin = 0.0, xMax = 3.2, yMin = -1.2, yMax = 1.2;
+    function tx(v) { return Math.asinh((v - xCtr) / 0.55); }
+    function ty(v) { return Math.asinh((v - yCtr) / 0.28); }
+    var txMin = tx(0.0), txMax = tx(2.8), tyMin = ty(-0.9), tyMax = ty(0.9);
     pool.forEach(function(e) {
       var tr = (Array.isArray(e.quad_trail) && e.quad_trail.length) ? e.quad_trail : [[e.lift_21d_ago, 0], [e.lift, e.delta_lift]];
       tr.forEach(function(pt) {
-        xMax = Math.max(xMax, Number(pt[0] || 0) + 0.35);
-        yMin = Math.min(yMin, Number(pt[1] || 0) - 0.35);
-        yMax = Math.max(yMax, Number(pt[1] || 0) + 0.35);
+        var xv = tx(Number(pt[0] || 0));
+        var yv = ty(Number(pt[1] || 0));
+        if (xv - 0.16 < txMin) txMin = xv - 0.16;
+        if (xv + 0.16 > txMax) txMax = xv + 0.16;
+        if (yv - 0.16 < tyMin) tyMin = yv - 0.16;
+        if (yv + 0.16 > tyMax) tyMax = yv + 0.16;
       });
     });
-    var ySpanHalf = Math.max(Math.abs(yMin), Math.abs(yMax), 1.0);
-    yMin = -ySpanHalf; yMax = ySpanHalf;
+    var tyHalf = Math.max(Math.abs(tyMin), Math.abs(tyMax), ty(0.9));
+    tyMin = -tyHalf; tyMax = tyHalf;
 
-    // Quadrant zoom bounds
-    if (IQUAD_ZOOM === "LEADER") { xMin = xCtr - 0.3; yMin = -0.25; }
-    else if (IQUAD_ZOOM === "EARLY_TURN") { xMax = xCtr + 0.3; yMin = -0.25; }
-    else if (IQUAD_ZOOM === "FALSE_STRENGTH") { xMin = xCtr - 0.3; yMax = 0.25; }
-    else if (IQUAD_ZOOM === "DEFENSIVE_ONLY") { xMax = xCtr + 0.3; yMax = 0.25; }
+    // Quadrant zoom bounds (mapped in asinh space)
+    if (IQUAD_ZOOM === "LEADER") { txMin = tx(xCtr - 0.22); tyMin = ty(-0.2); }
+    else if (IQUAD_ZOOM === "EARLY_TURN") { txMax = tx(xCtr + 0.22); tyMin = ty(-0.2); }
+    else if (IQUAD_ZOOM === "FALSE_STRENGTH") { txMin = tx(xCtr - 0.22); tyMax = ty(0.2); }
+    else if (IQUAD_ZOOM === "DEFENSIVE_ONLY") { txMax = tx(xCtr + 0.22); tyMax = ty(0.2); }
 
-    var w = 720, h = 375, pad = 38, pw = w - pad * 2, ph = h - pad * 2;
-    function rx(v) { return pad + ((v - xMin) / Math.max(0.1, xMax - xMin)) * pw; }
-    function ry(v) { return pad + ph - ((v - yMin) / Math.max(0.1, yMax - yMin)) * ph; }
-    var cx0 = Math.max(pad, Math.min(w - pad, rx(xCtr))), cy0 = Math.max(pad, Math.min(h - pad, ry(yCtr)));
+    var w = 880, h = 470, padL = 42, padR = 42, padT = 38, padB = 38, pw = w - padL - padR, ph = h - padT - padB;
+    function rx(v) { return padL + ((tx(v) - txMin) / Math.max(0.1, txMax - txMin)) * pw; }
+    function ry(v) { return padT + ph - ((ty(v) - tyMin) / Math.max(0.1, tyMax - tyMin)) * ph; }
+    var cx0 = Math.max(padL, Math.min(w - padR, rx(xCtr))), cy0 = Math.max(padT, Math.min(h - padB, ry(yCtr)));
     var p = IQUAD_ANIM_PROG;
 
+    var tourQ = (IQUAD_TOUR_IDX >= 0 && IQUAD_TOUR_IDX < Q_TOUR.length) ? Q_TOUR[IQUAD_TOUR_IDX].q : null;
     var enteredLeader = [], enteredFade = [], biggestMover = null, bestDist = -1;
     var nodes = pool.map(function(e) {
       var sm = sampleQuadTrail(e, p);
@@ -6216,28 +6299,37 @@ function renderIndustryAndThemes() {
       var moveDist = Math.hypot(hx - Number(pStart[0] || 0), hy - Number(pStart[1] || 0));
       if (moveDist > bestDist) { bestDist = moveDist; biggestMover = { e: e, qNow: qNow, dx: hx - Number(pStart[0] || 0), dy: hy - Number(pStart[1] || 0) }; }
       var px = rx(hx), py = ry(hy);
-      return { e: e, pts: sm.pts, hx: hx, hy: hy, qNow: qNow, crossed: crossed, px: px, py: py, lx: px + 9, ly: py + 3 };
+      var isLit = ACTIVE_IQUAD_SPOT && ACTIVE_IQUAD_SPOT === e.key;
+      var dimmed = (ACTIVE_IQUAD_SPOT && !isLit) || (tourQ && qNow !== tourQ);
+      var fs = (isLit || (crossed && p != null)) ? 11.5 : 10.5;
+      var bw = estQuadLabelW(e.shortLbl, fs);
+      var bh = Math.ceil(fs * 1.55);
+      return { e: e, pts: sm.pts, hx: hx, hy: hy, qNow: qNow, crossed: crossed, px: px, py: py, isLit: isLit, dimmed: dimmed, fs: fs, bw: bw, bh: bh, showLabel: false, ax: px, ay: py, cx: px, cy: py };
     });
 
-    // Collision avoidance for labels
-    for (var it = 0; it < 20; it++) {
-      for (var a = 0; a < nodes.length; a++) {
-        for (var b = a + 1; b < nodes.length; b++) {
-          if (Math.abs(nodes[a].lx - nodes[b].lx) < 66 && Math.abs(nodes[a].ly - nodes[b].ly) < 13.5) {
-            var push = (nodes[a].ly - nodes[b].ly) >= 0 ? 4.2 : -4.2;
-            nodes[a].ly += push; nodes[b].ly -= push;
-          }
+    // Smart label budget: <= 24 pills total so 46 rows never pile up
+    if (nodes.length <= 24) {
+      nodes.forEach(function(nd) { nd.showLabel = !nd.dimmed || nd.isLit; });
+    } else {
+      var lblBudget = 24, used = 0;
+      nodes.forEach(function(nd) {
+        if (nd.isLit || ((nd.qNow === "LEADER" || nd.qNow === "FALSE_STRENGTH") && (!nd.dimmed))) {
+          nd.showLabel = true; used++;
         }
-        nodes[a].lx = Math.max(pad + 4, Math.min(w - pad - 74, nodes[a].lx));
-        nodes[a].ly = Math.max(pad + 14, Math.min(h - pad - 6, nodes[a].ly));
-      }
+      });
+      nodes.filter(function(nd) { return !nd.showLabel && !nd.dimmed; })
+        .sort(function(a, b) { return (Math.abs(b.e.z) + Math.abs(b.e.delta_lift)) - (Math.abs(a.e.z) + Math.abs(a.e.delta_lift)); })
+        .forEach(function(nd) {
+          if (used < lblBudget) { nd.showLabel = true; used++; }
+        });
     }
+
+    layoutQuadNodes(nodes, cx0, cy0, w, h, padL, padR, padT, padB);
     nodes.sort(function(a, b) {
-      return ((a.e.key === ACTIVE_IQUAD_SPOT) ? 1 : 0) - ((b.e.key === ACTIVE_IQUAD_SPOT) ? 1 : 0);
+      return ((a.isLit ? 2 : (a.showLabel ? 1 : 0)) - (b.isLit ? 2 : (b.showLabel ? 1 : 0)));
     });
 
-    var tourQ = (IQUAD_TOUR_IDX >= 0 && IQUAD_TOUR_IDX < Q_TOUR.length) ? Q_TOUR[IQUAD_TOUR_IDX].q : null;
-    var defs = '<defs><clipPath id="iq-clip"><rect x="' + pad + '" y="' + pad + '" width="' + pw + '" height="' + ph + '"/></clipPath>'
+    var defs = '<defs><clipPath id="iq-clip"><rect x="' + padL + '" y="' + padT + '" width="' + pw + '" height="' + ph + '"/></clipPath>'
       + '<filter id="iq-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
       + '<marker id="iq-arr-g" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>'
       + '<marker id="iq-arr-a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E5C158"/></marker>'
@@ -6247,41 +6339,49 @@ function renderIndustryAndThemes() {
 
     // Clockwise capital-rotation background arc guide
     var guideArc = '<g pointer-events="none" opacity="' + (IQUAD_ZOOM === "ALL" ? "0.6" : "0.18") + '">'
-      + '<path d="M ' + (cx0 - 95).toFixed(1) + ' ' + (cy0 - 52).toFixed(1) + ' Q ' + cx0.toFixed(1) + ' ' + (cy0 - 85).toFixed(1) + ' ' + (cx0 + 95).toFixed(1) + ' ' + (cy0 - 52).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.28)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
-      + '<path d="M ' + (cx0 + 108).toFixed(1) + ' ' + (cy0 - 38).toFixed(1) + ' Q ' + (cx0 + 132).toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + (cx0 + 108).toFixed(1) + ' ' + (cy0 + 38).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.24)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
-      + '<path d="M ' + (cx0 + 95).toFixed(1) + ' ' + (cy0 + 52).toFixed(1) + ' Q ' + cx0.toFixed(1) + ' ' + (cy0 + 85).toFixed(1) + ' ' + (cx0 - 95).toFixed(1) + ' ' + (cy0 + 52).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.22)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
-      + '<path d="M ' + (cx0 - 108).toFixed(1) + ' ' + (cy0 + 38).toFixed(1) + ' Q ' + (cx0 - 132).toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + (cx0 - 108).toFixed(1) + ' ' + (cy0 - 38).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.24)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 - 110).toFixed(1) + ' ' + (cy0 - 62).toFixed(1) + ' Q ' + cx0.toFixed(1) + ' ' + (cy0 - 100).toFixed(1) + ' ' + (cx0 + 110).toFixed(1) + ' ' + (cy0 - 62).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.28)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 + 125).toFixed(1) + ' ' + (cy0 - 44).toFixed(1) + ' Q ' + (cx0 + 154).toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + (cx0 + 125).toFixed(1) + ' ' + (cy0 + 44).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.24)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 + 110).toFixed(1) + ' ' + (cy0 + 62).toFixed(1) + ' Q ' + cx0.toFixed(1) + ' ' + (cy0 + 100).toFixed(1) + ' ' + (cx0 - 110).toFixed(1) + ' ' + (cy0 + 62).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.22)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
+      + '<path d="M ' + (cx0 - 125).toFixed(1) + ' ' + (cy0 + 44).toFixed(1) + ' Q ' + (cx0 - 154).toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + (cx0 - 125).toFixed(1) + ' ' + (cy0 - 44).toFixed(1) + '" fill="none" stroke="rgba(229,193,88,0.24)" stroke-width="1.3" stroke-dasharray="4,4" marker-end="url(#iq-guide)"/>'
       + '</g>';
 
-    var body = "";
+    var pathsLayer = "", leadersLayer = "", labelsLayer = "";
     for (var i = 0; i < nodes.length; i++) {
       var nd = nodes[i], e = nd.e;
       var q = nd.qNow;
       var col = (q === "LEADER") ? "#10b981" : (q === "EARLY_TURN" ? "#E5C158" : (q === "FALSE_STRENGTH" ? "#fb7185" : "#94a3b8"));
       var mId = (q === "LEADER") ? "iq-arr-g" : (q === "EARLY_TURN" ? "iq-arr-a" : (q === "FALSE_STRENGTH" ? "iq-arr-r" : "iq-arr-s"));
-      var isLit = ACTIVE_IQUAD_SPOT && ACTIVE_IQUAD_SPOT === e.key;
-      var dimmed = (ACTIVE_IQUAD_SPOT && !isLit) || (tourQ && q !== tourQ);
+      var tipTxt = v60Esc(e.label + " | 密度 " + nd.hx.toFixed(2) + "x | 近月 " + (nd.hy >= 0 ? "+" : "") + nd.hy.toFixed(2));
       var pixPts = nd.pts.map(function(pt) { return [rx(Number(pt[0] || 0)), ry(Number(pt[1] || 0))]; });
-      body += '<g class="iquad-node cursor-pointer" data-key="' + encodeURIComponent(e.key) + '" opacity="' + (dimmed ? "0.14" : "1") + '"' + (isLit ? ' filter="url(#iq-glow)"' : '') + '>';
-      if ((isLit || p != null || pixPts.length >= 2) && pixPts.length >= 2) {
-        var usePts = (isLit || p != null) ? pixPts : pixPts.slice(-3);
+      pathsLayer += '<g class="iquad-node cursor-pointer" data-key="' + encodeURIComponent(e.key) + '" opacity="' + (nd.dimmed ? "0.14" : "1") + '"' + (nd.isLit ? ' filter="url(#iq-glow)"' : '') + '><title>' + tipTxt + '</title>';
+      if ((nd.isLit || p != null || pixPts.length >= 2) && pixPts.length >= 2) {
+        var usePts = (nd.isLit || p != null) ? pixPts : pixPts.slice(-3);
         var pathD = (typeof buildSmoothSvgPath === "function") ? buildSmoothSvgPath(usePts) : ("M " + usePts.map(function(z){return z[0].toFixed(1)+","+z[1].toFixed(1);}).join(" L "));
-        body += '<path d="' + pathD + '" fill="none" stroke="' + (isLit ? "#E5C158" : col) + '" stroke-width="' + (isLit ? "2.8" : (p != null ? "1.9" : "1.3")) + '" stroke-linecap="round" opacity="' + (isLit ? "0.95" : "0.62") + '" marker-end="url(#' + mId + ')" />';
-        if (isLit || p != null) {
+        pathsLayer += '<path d="' + pathD + '" fill="none" stroke="' + (nd.isLit ? "#E5C158" : col) + '" stroke-width="' + (nd.isLit ? "2.6" : (p != null ? "1.7" : "1.15")) + '" stroke-linecap="round" opacity="' + (nd.isLit ? "0.95" : "0.48") + '" marker-end="url(#' + mId + ')" />';
+        if (nd.isLit || p != null) {
           for (var hi = 0; hi < usePts.length - 1; hi++) {
             var op = (0.2 + (hi + 1) / usePts.length * 0.55).toFixed(2);
-            body += '<circle cx="' + usePts[hi][0].toFixed(1) + '" cy="' + usePts[hi][1].toFixed(1) + '" r="' + (isLit ? "2.6" : "1.9") + '" fill="' + col + '" opacity="' + op + '" />';
+            pathsLayer += '<circle cx="' + usePts[hi][0].toFixed(1) + '" cy="' + usePts[hi][1].toFixed(1) + '" r="' + (nd.isLit ? "2.6" : "1.8") + '" fill="' + col + '" opacity="' + op + '" />';
           }
         }
       }
-      if (nd.crossed && !dimmed && p != null) {
-        body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="8" fill="none" stroke="' + col + '" class="v60-cross-pulse" />';
+      if (nd.crossed && !nd.dimmed && p != null) {
+        pathsLayer += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="8" fill="none" stroke="' + col + '" class="v60-cross-pulse" />';
       }
-      body += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="' + (isLit ? "6.2" : (nd.crossed && p != null ? "5.4" : "4.4")) + '" fill="' + col + '" stroke="' + (isLit ? "#ffffff" : "#070b0a") + '" stroke-width="' + (isLit ? "1.8" : "1.2") + '" />';
-      if (!dimmed || isLit) {
-        body += '<text x="' + nd.lx.toFixed(1) + '" y="' + nd.ly.toFixed(1) + '" fill="' + (isLit ? "#E5C158" : (nd.crossed && p != null ? "#ffffff" : "#e2e8f0")) + '" font-size="' + (isLit || (nd.crossed && p != null) ? "11.5" : "10") + '" font-weight="bold">' + v60Esc(e.shortLbl) + '</text>';
+      pathsLayer += '<circle cx="' + nd.px.toFixed(1) + '" cy="' + nd.py.toFixed(1) + '" r="' + (nd.isLit ? "6.2" : (nd.crossed && p != null ? "5.2" : "4.2")) + '" fill="' + col + '" stroke="' + (nd.isLit ? "#ffffff" : "#070b0a") + '" stroke-width="' + (nd.isLit ? "1.8" : "1.2") + '" /></g>';
+
+      if (nd.showLabel) {
+        if (!nd.dimmed && Math.hypot(nd.cx - nd.px, nd.cy - nd.py) > 16) {
+          leadersLayer += '<line x1="' + nd.px.toFixed(1) + '" y1="' + nd.py.toFixed(1) + '" x2="' + nd.cx.toFixed(1) + '" y2="' + nd.cy.toFixed(1) + '" stroke="rgba(148,163,184,0.45)" stroke-width="0.9" stroke-dasharray="2,2" pointer-events="none" />';
+        }
+        var rxBox = (nd.cx - nd.bw * 0.5).toFixed(1);
+        var ryBox = (nd.cy - nd.bh * 0.5).toFixed(1);
+        var strokeCol = nd.isLit ? "#E5C158" : (nd.crossed && p != null ? col : "rgba(148,163,184,0.38)");
+        var txtCol = nd.isLit ? "#E5C158" : (nd.crossed && p != null ? "#ffffff" : "#e2e8f0");
+        labelsLayer += '<g class="iquad-node cursor-pointer" data-key="' + encodeURIComponent(e.key) + '"><title>' + tipTxt + '</title>'
+          + '<rect x="' + rxBox + '" y="' + ryBox + '" width="' + nd.bw + '" height="' + nd.bh + '" rx="3" fill="rgba(7,12,9,0.88)" stroke="' + strokeCol + '" stroke-width="' + (nd.isLit ? "1.4" : "0.9") + '" />'
+          + '<text x="' + nd.cx.toFixed(1) + '" y="' + nd.cy.toFixed(1) + '" text-anchor="middle" dominant-baseline="central" fill="' + txtCol + '" font-size="' + nd.fs + '" font-weight="bold">' + v60Esc(e.shortLbl) + '</text></g>';
       }
-      body += '</g>';
     }
 
     var opLead = (tourQ && tourQ !== "LEADER") ? "0.02" : (tourQ === "LEADER" ? "0.18" : "0.06");
@@ -6289,20 +6389,22 @@ function renderIndustryAndThemes() {
     var opFade = (tourQ && tourQ !== "FALSE_STRENGTH") ? "0.02" : (tourQ === "FALSE_STRENGTH" ? "0.18" : "0.06");
     var opDef = (tourQ && tourQ !== "DEFENSIVE_ONLY") ? "0.02" : (tourQ === "DEFENSIVE_ONLY" ? "0.18" : "0.06");
     var modeLbl = (IQUAD_ENTITY_MODE === "theme" && atlasThemes.length) ? "主題地圖" : "行業動力";
-    svgBox.innerHTML = '<svg id="iquad-svg-el" viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[460px] select-none">' + defs
-      + '<rect x="' + cx0 + '" y="' + pad + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(16,185,129,' + opLead + ')" />'
-      + '<rect x="' + pad + '" y="' + pad + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, cy0 - pad) + '" fill="rgba(229,193,88,' + opEarly + ')" />'
-      + '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + Math.max(0, w - pad - cx0) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(244,63,94,' + opFade + ')" />'
-      + '<rect x="' + pad + '" y="' + cy0 + '" width="' + Math.max(0, cx0 - pad) + '" height="' + Math.max(0, h - pad - cy0) + '" fill="rgba(100,116,139,' + opDef + ')" />'
+    svgBox.innerHTML = '<svg id="iquad-svg-el" viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-auto min-w-[540px] select-none">' + defs
+      + '<rect x="' + cx0 + '" y="' + padT + '" width="' + Math.max(0, w - padR - cx0) + '" height="' + Math.max(0, cy0 - padT) + '" fill="rgba(16,185,129,' + opLead + ')" />'
+      + '<rect x="' + padL + '" y="' + padT + '" width="' + Math.max(0, cx0 - padL) + '" height="' + Math.max(0, cy0 - padT) + '" fill="rgba(229,193,88,' + opEarly + ')" />'
+      + '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + Math.max(0, w - padR - cx0) + '" height="' + Math.max(0, h - padB - cy0) + '" fill="rgba(244,63,94,' + opFade + ')" />'
+      + '<rect x="' + padL + '" y="' + cy0 + '" width="' + Math.max(0, cx0 - padL) + '" height="' + Math.max(0, h - padB - cy0) + '" fill="rgba(100,116,139,' + opDef + ')" />'
       + guideArc
-      + '<line x1="' + pad + '" y1="' + cy0 + '" x2="' + (w - pad) + '" y2="' + cy0 + '" stroke="#475569" stroke-dasharray="4,4" />'
-      + '<line x1="' + cx0 + '" y1="' + pad + '" x2="' + cx0 + '" y2="' + (h - pad) + '" stroke="#475569" stroke-dasharray="4,4" />'
-      + '<text x="' + (w - pad - 6) + '" y="' + (pad + 14) + '" text-anchor="end" fill="#10b981" font-size="10.5" font-weight="bold">🔥 主力熱炒（強股多＋繼續升）</text>'
-      + '<text x="' + (pad + 6) + '" y="' + (pad + 14) + '" text-anchor="start" fill="#E5C158" font-size="10.5" font-weight="bold">🌱 資金偷步（低位開始轉強）</text>'
-      + '<text x="' + (w - pad - 6) + '" y="' + (h - pad - 6) + '" text-anchor="end" fill="#fb7185" font-size="10.5" font-weight="bold">⚠️ 高位退潮（高密度但轉弱）</text>'
-      + '<text x="' + (pad + 6) + '" y="' + (h - pad - 6) + '" text-anchor="start" fill="#94a3b8" font-size="10.5" font-weight="bold">❄️ 冷清／避險（少強股）</text>'
-      + '<text x="' + (w / 2) + '" y="' + (h - 9) + '" text-anchor="middle" fill="#64748b" font-size="10">' + modeLbl + '四象雷達 · 順時針資金流向 (X: 強股密度 · Y: 近 21 日轉強/轉弱)</text>'
-      + '<g clip-path="url(#iq-clip)">' + body + '</g></svg>';
+      + '<line x1="' + padL + '" y1="' + cy0 + '" x2="' + (w - padR) + '" y2="' + cy0 + '" stroke="#475569" stroke-dasharray="4,4" />'
+      + '<line x1="' + cx0 + '" y1="' + padT + '" x2="' + cx0 + '" y2="' + (h - padB) + '" stroke="#475569" stroke-dasharray="4,4" />'
+      + '<text x="' + (w - padR - 6) + '" y="' + (padT + 14) + '" text-anchor="end" fill="#10b981" font-size="11" font-weight="bold">🔥 主力熱炒（強股多＋繼續升）</text>'
+      + '<text x="' + (padL + 6) + '" y="' + (padT + 14) + '" text-anchor="start" fill="#E5C158" font-size="11" font-weight="bold">🌱 資金偷步（低位開始轉強）</text>'
+      + '<text x="' + (w - padR - 6) + '" y="' + (h - padB - 6) + '" text-anchor="end" fill="#fb7185" font-size="11" font-weight="bold">⚠️ 高位退潮（高密度但轉弱）</text>'
+      + '<text x="' + (padL + 6) + '" y="' + (h - padB - 6) + '" text-anchor="start" fill="#94a3b8" font-size="11" font-weight="bold">❄️ 冷清／避險（少強股）</text>'
+      + '<text x="' + (w / 2) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#64748b" font-size="10.5">' + modeLbl + '四象雷達 · 順時針資金流向 (X: 強股密度 · Y: 近 21 日轉強/轉弱 · 非線性拉開防撞字)</text>'
+      + '<g clip-path="url(#iq-clip)">' + pathsLayer + '</g>'
+      + '<g>' + leadersLayer + '</g>'
+      + '<g>' + labelsLayer + '</g></svg>';
 
     // Dynamic Cantonese narration caption
     if (narrBar) {
@@ -6733,10 +6835,10 @@ function renderIndustryAndThemes() {
       + '<th data-indsort="delta_lift" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">近月變化' + ar("delta_lift") + ' <button type="button" class="tip-btn" data-tip="ΔLift：綠色向上 = 最近多咗強股入嚟；紅色向下 = 開始轉弱。">?</button></th>'
       + '<th data-indsort="z" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">真強定撞彩' + ar("z") + ' <button type="button" class="tip-btn" data-tip="用統計檢定分開『真係成班股齊升』同『細行業撞彩』。🏅 鐵證扎堆 / ✅ 真強過關 最值得信。">?</button></th>'
       + '<th data-indsort="pace" class="ind-sort-th cursor-pointer hover:text-[#E5C158] py-2 px-1">近期油門' + ar("pace") + ' <button type="button" class="tip-btn" data-tip="比較近 1 個月升幅同前 3 個月平均月升幅。🟡 收油唞氣代表『仍然升緊但放慢』，唔係跌！">?</button></th>'
-      + '<th data-indsort="med63" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">季Med' + ar("med63") + '</th>'
-      + '<th class="pro-only py-2 px-1">Pace-VN</th>'
-      + '<th data-indsort="group_rs_rank" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">Grp RS' + ar("group_rs_rank") + '</th>'
-      + '<th data-indsort="penetration_pct" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-1">滲透' + ar("penetration_pct") + '</th>'
+      + '<th data-indsort="med63" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-2 whitespace-nowrap">季Med' + ar("med63") + '</th>'
+      + '<th class="pro-only py-2 px-2 whitespace-nowrap">Pace-VN</th>'
+      + '<th data-indsort="group_rs_rank" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-2 whitespace-nowrap">Grp RS' + ar("group_rs_rank") + '</th>'
+      + '<th data-indsort="penetration_pct" class="ind-sort-th cursor-pointer hover:text-[#E5C158] pro-only py-2 px-2 whitespace-nowrap">滲透' + ar("penetration_pct") + '</th>'
       + '</tr></thead><tbody>'
       + sortedRows.map(function(r) {
         var grs = r.group_rs_rank != null ? (r.group_rs_rank + ' <span class="text-[10px] text-slate-400">(' + (r.rs_rank_1w_chg != null ? ((r.rs_rank_1w_chg >= 0 ? "+" : "") + r.rs_rank_1w_chg) : "-") + '/' + (r.rs_rank_4w_chg != null ? ((r.rs_rank_4w_chg >= 0 ? "+" : "") + r.rs_rank_4w_chg) : "-") + ')</span>') : "—";
@@ -6749,10 +6851,10 @@ function renderIndustryAndThemes() {
           + '<td class="text-center px-1 font-bold whitespace-nowrap ' + pctClass(r.delta_lift) + '">' + (r.delta_lift >= 0 ? "▲ +" : "▼ ") + Number(r.delta_lift || 0).toFixed(2) + '</td>'
           + '<td class="text-center px-1">' + v60TruthBadge(r) + '</td>'
           + '<td class="text-center px-1 py-1.5">' + v60ThrottleBadge(r.pace, r.med21, r.med63) + '</td>'
-          + '<td class="pro-only text-center px-1 ' + pctClass(r.med63) + '">' + (r.med63 >= 0 ? "+" : "") + Number(r.med63 || 0).toFixed(1) + '%</td>'
-          + '<td class="pro-only text-center px-1 ' + pctClass(r.pace_vn) + '">' + (r.pace_vn >= 0 ? "+" : "") + Number(r.pace_vn || 0).toFixed(2) + '</td>'
-          + '<td class="pro-only text-center px-1 text-sky-300 font-bold">' + grs + '</td>'
-          + '<td class="pro-only text-center px-1 text-slate-300">' + Number(r.penetration_pct || 0).toFixed(1) + '% (' + r.mom_n + '/' + r.base + ')</td></tr>';
+          + '<td class="pro-only text-center px-2 whitespace-nowrap ' + pctClass(r.med63) + '">' + (r.med63 >= 0 ? "+" : "") + Number(r.med63 || 0).toFixed(1) + '%</td>'
+          + '<td class="pro-only text-center px-2 whitespace-nowrap ' + pctClass(r.pace_vn) + '">' + (r.pace_vn >= 0 ? "+" : "") + Number(r.pace_vn || 0).toFixed(2) + '</td>'
+          + '<td class="pro-only text-center px-2 whitespace-nowrap text-sky-300 font-bold">' + grs + '</td>'
+          + '<td class="pro-only text-center px-2 whitespace-nowrap text-slate-300">' + Number(r.penetration_pct || 0).toFixed(1) + '% (' + r.mom_n + '/' + r.base + ')</td></tr>';
       }).join("") + '</tbody></table>';
     box.querySelectorAll(".ind-sort-th").forEach(function(th) {
       th.addEventListener("click", function(ev) {
@@ -9471,7 +9573,7 @@ function renderWallCell(idx, sym, bars) {
   });
   var cs = ch.addCandlestickSeries({ upColor: "#10b981", downColor: "#f43f5e", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e" });
   cs.setData(bars.map(function(b) { return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }));
-  ch.addLineSeries({ color: "#2dd4bf", lineWidth: 1.3, priceLineVisible: false }).setData(calcEma(bars, 20));
+  ch.addLineSeries({ color: "#2dd4bf", lineWidth: 1.3, priceLineVisible: false }).setData(calcEma(bars, 21));
   ch.addLineSeries({ color: "#fbbf24", lineWidth: 1.4, priceLineVisible: false }).setData(calcEma(bars, 50));
   ch.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 90), to: bars.length + 2 });
   WALL_CHARTS[idx] = ch;
@@ -12528,7 +12630,7 @@ function triggerBlastGateOpen() {
     var aboveStack = last.close > e10 && e10 > e21 && e21 > e50;
     var below50 = last.close < e50;
     lights.push(aboveStack
-      ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "趨勢：多頭排列", d: "現價企喺 9E / 20E / 50E 全部之上，升勢順暢。" }
+      ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "趨勢：多頭排列", d: "現價企喺 9E / 21E / 50E 全部之上，升勢順暢。" }
       : (below50 ? { c: "🔴", cls: "border-rose-500/50 bg-rose-950/30", t: "趨勢：跌穿 50MA 防線", d: "價位弱過中線均線，唔適合急住追貨。" }
                  : { c: "🟡", cls: "border-amber-500/50 bg-amber-950/30", t: "趨勢：整固築底中", d: "企喺 50E 上但短線均線仲纏繞，等放量突破。" }));
 
@@ -12540,8 +12642,8 @@ function triggerBlastGateOpen() {
 
     // Light 3: Extension / Chasing Risk
     lights.push((adr > 0 && distE21 > adr * 1.8)
-      ? { c: "🔴", cls: "border-rose-500/50 bg-rose-950/30", t: "位置：離 20EMA 太遠（忌追高）", d: "現價高出 20E +" + distE21.toFixed(1) + "%（超過 1.8× ADR " + adr.toFixed(1) + "%），等回踩先。" }
-      : (dist52 <= 8 ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "位置：貼近 52W 頂部準備區", d: "距 52W 高只差 -" + dist52.toFixed(1) + "% · 離 20E " + (distE21 >= 0 ? "+" : "") + distE21.toFixed(1) + "%。" }
+      ? { c: "🔴", cls: "border-rose-500/50 bg-rose-950/30", t: "位置：離 21EMA 太遠（忌追高）", d: "現價高出 21E +" + distE21.toFixed(1) + "%（超過 1.8× ADR " + adr.toFixed(1) + "%），等回踩先。" }
+      : (dist52 <= 8 ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "位置：貼近 52W 頂部準備區", d: "距 52W 高只差 -" + dist52.toFixed(1) + "% · 離 21E " + (distE21 >= 0 ? "+" : "") + distE21.toFixed(1) + "%。" }
                      : { c: "🟡", cls: "border-amber-500/50 bg-amber-950/30", t: "位置：半山區 / 修復中", d: "距 52W 高 -" + dist52.toFixed(1) + "%，上方可能有前高蟹貨阻力。" }));
 
     // Light 4: Relative Strength / Theme
