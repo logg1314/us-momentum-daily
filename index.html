@@ -1262,8 +1262,8 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="flex items-center bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[10px] font-bold font-mono-hud">
-              <button type="button" id="btn-preset-clean" class="px-1.5 py-0.5 text-slate-300 hover:text-white" title="乾淨 4 均線圖 (EMA9/21/50/SMA200)">乾淨4線</button>
-              <button type="button" id="btn-preset-vp" class="px-1.5 py-0.5 text-[#E5C158] hover:text-white border-l border-[#243B2E]" title="4 均線 + 籌碼峰 + 支阻 + 盈虧框">籌碼支阻</button>
+              <button type="button" id="btn-preset-clean" class="px-1.5 py-0.5 text-slate-300 hover:text-white" title="乾淨 5 均線圖 (EMA9/20/50/30W/SMA200)">乾淨5線</button>
+              <button type="button" id="btn-preset-vp" class="px-1.5 py-0.5 text-[#E5C158] hover:text-white border-l border-[#243B2E]" title="5 均線 + 籌碼峰 + 支阻 + 盈虧框">籌碼支阻</button>
               <button type="button" id="btn-preset-mom" class="px-1.5 py-0.5 text-sky-300 hover:text-white border-l border-[#243B2E]" title="全開均線 + RSI + MACD + RS + AVWAP">動能全開</button>
             </div>
             <div class="flex items-center bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
@@ -1368,10 +1368,11 @@
           <!-- Left Column: Slim Indicator Strip + Elevated Stage + Sub-panes -->
           <div id="chart-left-col" class="min-w-0">
             <div id="indicator-toolbar" class="flex flex-wrap items-center gap-1 mb-1.5 px-0.5 text-[11px] font-bold">
-              <button type="button" data-ind="ema10" style="--led-color:#c084fc" class="ind-toggle ind-btn-on" title="EMA 9 (短線動能紫線)">9E</button>
-              <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on" title="EMA 21 (青線)">21E</button>
-              <button type="button" data-ind="ema50" style="--led-color:#fb7185" class="ind-toggle ind-btn-on" title="EMA 50 (紅線)">50E</button>
-              <button type="button" data-ind="ma200" style="--led-color:#60a5fa" class="ind-toggle ind-btn-on" title="SMA 200 (藍線)">200M</button>
+              <button type="button" data-ind="ema10" style="--led-color:#ffffff" class="ind-toggle ind-btn-on" title="EMA 9 (白線)">9E</button>
+              <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on" title="EMA 20 (Tiffany Blue)">20E</button>
+              <button type="button" data-ind="ema50" style="--led-color:#fbbf24" class="ind-toggle ind-btn-on" title="EMA 50 (黃線)">50E</button>
+              <button type="button" data-ind="ma30w" style="--led-color:#3b82f6" class="ind-toggle ind-btn-on" title="30 週移動平均線 (日線 150SMA / 週線 30W SMA · 藍線)">30W</button>
+              <button type="button" data-ind="ma200" style="--led-color:#ef4444" class="ind-toggle ind-btn-on" title="SMA 200 (紅線)">200M</button>
               <span class="text-slate-600 px-0.5 select-none">·</span>
               <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
               <button type="button" data-ind="vpvr" style="--led-color:#E5C158" class="ind-toggle ind-btn-on" title="橫向籌碼峰：鮮紅閃爍線=POC · 黃區=68%核心價值區(VAH/VAL) · 灰區=外圍籌碼">🧱籌碼峰</button>
@@ -1438,7 +1439,7 @@
               </div>
               <div id="lw-cot-container" class="w-full h-[120px] rounded-[2px] overflow-hidden border border-[#243B2E]"></div>
             </div>
-            <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線預設約 6 個月；EMA9 紫、EMA21 青、EMA50 紅、SMA200 藍；E 為業績日</div>
+            <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線預設約 6 個月；EMA9 白、EMA20 Tiffany藍、EMA50 黃、30週線 藍、SMA200 紅；E 為業績日</div>
           </div>
 
           <!-- Right Column: Stock Profile & Quantitative Metrics Card -->
@@ -2978,11 +2979,11 @@ var DEFAULT_WEIGHTS = { ratio: 30, t2108: 25, ma: 25, vol: 10, pulse: 10 };
 var WEIGHTS = Object.assign({}, DEFAULT_WEIGHTS);
 try { var sw = localStorage.getItem("hub_v25_weights"); if (sw) WEIGHTS = Object.assign({}, DEFAULT_WEIGHTS, JSON.parse(sw)); } catch (e) {}
 
-var IND_STATE = { ema10: true, ema21: true, ema50: true, ma200: true, avwap: false, rsline: false, volsig: true, bb: false, rsi: false, macd: false, vpvr: true, autosr: true, cotpane: false };
+var IND_STATE = { ema10: true, ema21: true, ema50: true, ma30w: true, ma200: true, avwap: false, rsline: false, volsig: true, bb: false, rsi: false, macd: false, vpvr: true, autosr: true, cotpane: false };
 var MASSIVE_PROXY_URL = (function(){ try { return localStorage.getItem('hub_v4_proxy_url') || 'https://massive-proxy.logg1314156.workers.dev'; } catch(e){ return 'https://massive-proxy.logg1314156.workers.dev'; } })();
-var LW_AVWAP = null, LW_RSLINE = null, LAST_BARS = [], LAST_DEC = 2, LAST_IS_FUT = false, LAST_MACD_MAP = {}, LAST_RSI_MAP = {}, LAST_COT_MAP = {}, LAST_EMA10_MAP = {}, LAST_EMA21_MAP = {}, LAST_EMA50_MAP = {}, LAST_MA200_MAP = {}, LAST_BASE_MARKERS = [];
+var LW_AVWAP = null, LW_RSLINE = null, LAST_BARS = [], LAST_DEC = 2, LAST_IS_FUT = false, LAST_MACD_MAP = {}, LAST_RSI_MAP = {}, LAST_COT_MAP = {}, LAST_EMA10_MAP = {}, LAST_EMA21_MAP = {}, LAST_EMA50_MAP = {}, LAST_MA30W_MAP = {}, LAST_MA200_MAP = {}, LAST_BASE_MARKERS = [];
 var LW_CHART = null, LW_CANDLE = null, LW_DVOL = null, LW_DVOL_MA = null;
-var LW_EMA10 = null, LW_EMA21 = null, LW_EMA50 = null, LW_MA200 = null, LW_BB_UP = null, LW_BB_LO = null;
+var LW_EMA10 = null, LW_EMA21 = null, LW_EMA50 = null, LW_MA30W = null, LW_MA200 = null, LW_BB_UP = null, LW_BB_LO = null;
 var LW_PRICE_LINES = [];
 var LW_AUTOSR_LINES = [];
 var LW_RSI_CHART = null, LW_RSI_SER = null;
@@ -3884,10 +3885,11 @@ function initCharts() {
   });
   LW_CHART = LightweightCharts.createChart(c, mainChartOpts);
   LW_CANDLE = LW_CHART.addCandlestickSeries({ upColor: "#10b981", downColor: "#f43f5e", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e" });
-  LW_EMA10 = LW_CHART.addLineSeries({ color: "#c084fc", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema10 });
+  LW_EMA10 = LW_CHART.addLineSeries({ color: "#ffffff", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema10 });
   LW_EMA21 = LW_CHART.addLineSeries({ color: "#2dd4bf", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema21 });
-  LW_EMA50 = LW_CHART.addLineSeries({ color: "#fb7185", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema50 });
-  LW_MA200 = LW_CHART.addLineSeries({ color: "#60a5fa", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma200 });
+  LW_EMA50 = LW_CHART.addLineSeries({ color: "#fbbf24", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema50 });
+  LW_MA30W = LW_CHART.addLineSeries({ color: "#3b82f6", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma30w });
+  LW_MA200 = LW_CHART.addLineSeries({ color: "#ef4444", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma200 });
   LW_BB_UP = LW_CHART.addLineSeries({ color: "rgba(56,189,248,0.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.bb });
   LW_BB_LO = LW_CHART.addLineSeries({ color: "rgba(56,189,248,0.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.bb });
 
@@ -3953,7 +3955,7 @@ function initCharts() {
     var rvolVal = (vCnt > 0 && vSum > 0) ? (Number(bar.volume || 0) / (vSum / vCnt)) : null;
     var bRng = bar.high - bar.low;
     var dcrVal = bRng > 0 ? Math.round(((bar.close - bar.low) / bRng) * 100) : null;
-    var e10 = LAST_EMA10_MAP[targetKey], e21 = LAST_EMA21_MAP[targetKey], e50 = LAST_EMA50_MAP[targetKey], m200 = LAST_MA200_MAP[targetKey];
+    var e10 = LAST_EMA10_MAP[targetKey], e21 = LAST_EMA21_MAP[targetKey], e50 = LAST_EMA50_MAP[targetKey], m30w = LAST_MA30W_MAP[targetKey], m200 = LAST_MA200_MAP[targetKey];
     document.getElementById("chart-ohlc-legend").innerHTML =
       '<span class="text-[#E5C158] font-bold">' + targetKey + '</span>'
       + '<span class="' + (chg >= 0 ? "text-emerald-400" : "text-rose-400") + ' font-extrabold">收市 ' + bar.close.toFixed(LAST_DEC) + ' (' + fmtPct(chg) + ')</span>'
@@ -3963,10 +3965,11 @@ function initCharts() {
       + '<span class="text-slate-300">' + (LAST_IS_FUT ? "VOL:" : "VAL:") + dv + '</span>'
       + (rvolVal != null ? '<span class="' + (rvolVal >= 1.5 ? "text-[#E5C158] font-bold" : "text-cyan-300") + '">RVOL:' + rvolVal.toFixed(2) + 'x</span>' : '')
       + (dcrVal != null ? '<span class="' + (dcrVal >= 65 ? "text-emerald-300" : (dcrVal <= 30 ? "text-rose-300" : "text-slate-300")) + '">DCR:' + dcrVal + '%</span>' : '')
-      + (e10 != null ? '<span style="color:#c084fc" class="font-bold">EMA9 ' + e10.toFixed(LAST_DEC) + '</span>' : '')
-      + (e21 != null ? '<span style="color:#2dd4bf" class="font-bold">EMA21 ' + e21.toFixed(LAST_DEC) + '</span>' : '')
-      + (e50 != null ? '<span style="color:#fb7185" class="font-bold">EMA50 ' + e50.toFixed(LAST_DEC) + '</span>' : '')
-      + (m200 != null ? '<span style="color:#60a5fa" class="font-bold">SMA200 ' + m200.toFixed(LAST_DEC) + '</span>' : '')
+      + (e10 != null ? '<span style="color:#ffffff" class="font-bold">EMA9 ' + e10.toFixed(LAST_DEC) + '</span>' : '')
+      + (e21 != null ? '<span style="color:#2dd4bf" class="font-bold">EMA20 ' + e21.toFixed(LAST_DEC) + '</span>' : '')
+      + (e50 != null ? '<span style="color:#fbbf24" class="font-bold">EMA50 ' + e50.toFixed(LAST_DEC) + '</span>' : '')
+      + (m30w != null ? '<span style="color:#3b82f6" class="font-bold">30W ' + m30w.toFixed(LAST_DEC) + '</span>' : '')
+      + (m200 != null ? '<span style="color:#ef4444" class="font-bold">SMA200 ' + m200.toFixed(LAST_DEC) + '</span>' : '')
       + (window.LAST_ADR20 ? '<span class="text-[#E5C158]">ADR20:' + window.LAST_ADR20.toFixed(1) + '%</span>' : '');
     if (LAST_RSI_MAP[targetKey] != null) {
       document.getElementById("rsi-legend").textContent = "RSI(14): " + LAST_RSI_MAP[targetKey].toFixed(1);
@@ -4594,6 +4597,7 @@ function applyIndicatorVisibility() {
   if (LW_EMA10) LW_EMA10.applyOptions({ visible: IND_STATE.ema10 });
   if (LW_EMA21) LW_EMA21.applyOptions({ visible: IND_STATE.ema21 });
   if (LW_EMA50) LW_EMA50.applyOptions({ visible: IND_STATE.ema50 });
+  if (LW_MA30W) LW_MA30W.applyOptions({ visible: IND_STATE.ma30w });
   if (LW_MA200) LW_MA200.applyOptions({ visible: IND_STATE.ma200 });
   if (LW_BB_UP) LW_BB_UP.applyOptions({ visible: IND_STATE.bb });
   if (LW_BB_LO) LW_BB_LO.applyOptions({ visible: IND_STATE.bb });
@@ -4643,10 +4647,12 @@ function plotNativeBars(symbol, tf, bars, isReal) {
 
   LW_CANDLE.applyOptions({ priceFormat: { type: "price", precision: dec, minMove: Math.pow(10, -dec) } });
   LW_CANDLE.setData(bars.map(function(b) { return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }));
-  var e10Arr = calcEma(bars, 9), e21Arr = calcEma(bars, 21), e50Arr = calcEma(bars, 50), ma200Arr = calcSma(bars, 200);
+  var e10Arr = calcEma(bars, 9), e21Arr = calcEma(bars, 20), e50Arr = calcEma(bars, 50), ma200Arr = calcSma(bars, 200);
+  var ma30wArr = (tf === "1W") ? calcSma(bars, 30) : (tf === "1D" ? calcSma(bars, 150) : []);
   LW_EMA10.setData(e10Arr);
   LW_EMA21.setData(e21Arr);
   LW_EMA50.setData(e50Arr);
+  if (LW_MA30W) LW_MA30W.setData(ma30wArr);
   LW_MA200.setData(ma200Arr);
   var bb = calcBollinger(bars, 20, 2);
   LW_BB_UP.setData(bb.up); LW_BB_LO.setData(bb.lo);
@@ -4731,11 +4737,14 @@ function plotNativeBars(symbol, tf, bars, isReal) {
   LW_DVOL.applyOptions({ priceFormat: { type: "custom", formatter: volFmt } });
   LW_DVOL_MA.applyOptions({ priceFormat: { type: "custom", formatter: volFmt } });
 
-  LAST_EMA10_MAP = {}; LAST_EMA21_MAP = {}; LAST_EMA50_MAP = {}; LAST_MA200_MAP = {}; LAST_RSI_MAP = {}; LAST_MACD_MAP = {};
+  LAST_EMA10_MAP = {}; LAST_EMA21_MAP = {}; LAST_EMA50_MAP = {}; LAST_MA30W_MAP = {}; LAST_MA200_MAP = {}; LAST_RSI_MAP = {}; LAST_MACD_MAP = {};
   for (var i = 0; i < bars.length; i++) {
     LAST_EMA10_MAP[bars[i].time] = e10Arr[i].value;
     LAST_EMA21_MAP[bars[i].time] = e21Arr[i].value;
     LAST_EMA50_MAP[bars[i].time] = e50Arr[i].value;
+  }
+  for (var m3 = 0; m3 < ma30wArr.length; m3++) {
+    LAST_MA30W_MAP[ma30wArr[m3].time] = ma30wArr[m3].value;
   }
   for (var m2 = 0; m2 < ma200Arr.length; m2++) {
     LAST_MA200_MAP[ma200Arr[m2].time] = ma200Arr[m2].value;
@@ -9462,7 +9471,7 @@ function renderWallCell(idx, sym, bars) {
   });
   var cs = ch.addCandlestickSeries({ upColor: "#10b981", downColor: "#f43f5e", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e" });
   cs.setData(bars.map(function(b) { return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }));
-  ch.addLineSeries({ color: "#2dd4bf", lineWidth: 1.3, priceLineVisible: false }).setData(calcEma(bars, 21));
+  ch.addLineSeries({ color: "#2dd4bf", lineWidth: 1.3, priceLineVisible: false }).setData(calcEma(bars, 20));
   ch.addLineSeries({ color: "#fbbf24", lineWidth: 1.4, priceLineVisible: false }).setData(calcEma(bars, 50));
   ch.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 90), to: bars.length + 2 });
   WALL_CHARTS[idx] = ch;
@@ -12457,13 +12466,13 @@ function triggerBlastGateOpen() {
 
   function applyChartPreset(mode) {
     if (mode === "clean") {
-      Object.assign(IND_STATE, { ema10: true, ema21: true, ema50: true, ma200: true, rsi: false, macd: false, avwap: false, rsline: false, bb: false, volsig: false, vpvr: false, autosr: false });
+      Object.assign(IND_STATE, { ema10: true, ema21: true, ema50: true, ma30w: true, ma200: true, rsi: false, macd: false, avwap: false, rsline: false, bb: false, volsig: false, vpvr: false, autosr: false });
       window.V59_RBOX_ON = false;
     } else if (mode === "vp") {
-      Object.assign(IND_STATE, { ema10: true, ema21: true, ema50: true, ma200: true, rsi: false, macd: false, avwap: false, rsline: false, bb: false, volsig: true, vpvr: true, autosr: true });
+      Object.assign(IND_STATE, { ema10: true, ema21: true, ema50: true, ma30w: true, ma200: true, rsi: false, macd: false, avwap: false, rsline: false, bb: false, volsig: true, vpvr: true, autosr: true });
       window.V59_RBOX_ON = true;
     } else {
-      Object.assign(IND_STATE, { ema10: true, ema21: true, ema50: true, ma200: true, rsi: true, macd: true, avwap: true, rsline: true, bb: false, volsig: true, vpvr: true, autosr: true });
+      Object.assign(IND_STATE, { ema10: true, ema21: true, ema50: true, ma30w: true, ma200: true, rsi: true, macd: true, avwap: true, rsline: true, bb: false, volsig: true, vpvr: true, autosr: true });
       window.V59_RBOX_ON = true;
     }
     try { localStorage.setItem(LS_RBOX, window.V59_RBOX_ON ? "1" : "0"); } catch (e) {}
@@ -12471,7 +12480,7 @@ function triggerBlastGateOpen() {
     if (typeof applyIndicatorVisibility === "function") applyIndicatorVisibility();
     window.v59ResetChartHome();
     if (typeof showToast === "function") {
-      showToast(mode === "clean" ? "已切換：乾淨 4 均線 模式" : (mode === "vp" ? "已切換：籌碼支阻 模式" : "已切換：動能全開 模式"));
+      showToast(mode === "clean" ? "已切換：乾淨 5 均線 模式" : (mode === "vp" ? "已切換：籌碼支阻 模式" : "已切換：動能全開 模式"));
     }
   }
 
@@ -12519,7 +12528,7 @@ function triggerBlastGateOpen() {
     var aboveStack = last.close > e10 && e10 > e21 && e21 > e50;
     var below50 = last.close < e50;
     lights.push(aboveStack
-      ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "趨勢：多頭排列", d: "現價企喺 9E / 21E / 50E 全部之上，升勢順暢。" }
+      ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "趨勢：多頭排列", d: "現價企喺 9E / 20E / 50E 全部之上，升勢順暢。" }
       : (below50 ? { c: "🔴", cls: "border-rose-500/50 bg-rose-950/30", t: "趨勢：跌穿 50MA 防線", d: "價位弱過中線均線，唔適合急住追貨。" }
                  : { c: "🟡", cls: "border-amber-500/50 bg-amber-950/30", t: "趨勢：整固築底中", d: "企喺 50E 上但短線均線仲纏繞，等放量突破。" }));
 
@@ -12531,8 +12540,8 @@ function triggerBlastGateOpen() {
 
     // Light 3: Extension / Chasing Risk
     lights.push((adr > 0 && distE21 > adr * 1.8)
-      ? { c: "🔴", cls: "border-rose-500/50 bg-rose-950/30", t: "位置：離 21EMA 太遠（忌追高）", d: "現價高出 21E +" + distE21.toFixed(1) + "%（超過 1.8× ADR " + adr.toFixed(1) + "%），等回踩先。" }
-      : (dist52 <= 8 ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "位置：貼近 52W 頂部準備區", d: "距 52W 高只差 -" + dist52.toFixed(1) + "% · 離 21E " + (distE21 >= 0 ? "+" : "") + distE21.toFixed(1) + "%。" }
+      ? { c: "🔴", cls: "border-rose-500/50 bg-rose-950/30", t: "位置：離 20EMA 太遠（忌追高）", d: "現價高出 20E +" + distE21.toFixed(1) + "%（超過 1.8× ADR " + adr.toFixed(1) + "%），等回踩先。" }
+      : (dist52 <= 8 ? { c: "🟢", cls: "border-emerald-500/50 bg-emerald-950/30", t: "位置：貼近 52W 頂部準備區", d: "距 52W 高只差 -" + dist52.toFixed(1) + "% · 離 20E " + (distE21 >= 0 ? "+" : "") + distE21.toFixed(1) + "%。" }
                      : { c: "🟡", cls: "border-amber-500/50 bg-amber-950/30", t: "位置：半山區 / 修復中", d: "距 52W 高 -" + dist52.toFixed(1) + "%，上方可能有前高蟹貨阻力。" }));
 
     // Light 4: Relative Strength / Theme
