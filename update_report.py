@@ -846,6 +846,7 @@ def fetch_grouped_market_scan(spy_bars, index_bars_map):
         "score_ema5": latest_h["score_ema5"], "score_sma10": latest_h["score_sma10"],
         "_date_ma_pass": date_ma_pass,
         "_spy_atr_pct_map": spy_atr_pct_map,
+        "_grouped_cache": grouped_cache,
     }
     return breadth_today, breadth_history, ep_profiles, rs_profiles
 
@@ -1823,6 +1824,91 @@ def ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym=None, latest_date=""
         if tk not in universe_tickers:
             universe_tickers.append(tk)
     return bars
+
+
+def refresh_stale_candle_files_from_grouped(grouped_cache, latest_date, universe_tickers):
+    """Top up cached data/candles/*.json files contiguously using already-fetched grouped daily bars (0 extra API calls)."""
+    if not grouped_cache or not os.path.isdir(CANDLES_DIR):
+        return 0
+    grouped_dates = sorted(d for d, m in grouped_cache.items() if isinstance(m, dict) and m)
+    if not grouped_dates:
+        return 0
+    min_gdate = grouped_dates[0]
+    uni_set = set(universe_tickers) if universe_tickers is not None else set()
+    topped_up = 0
+
+    for fn in sorted(os.listdir(CANDLES_DIR)):
+        if not fn.endswith(".json"):
+            continue
+        sym = fn[:-5].strip().upper()
+        if not sym or sym in _FUTURES_SKIP_SET:
+            continue
+        path = os.path.join(CANDLES_DIR, fn)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+        except Exception:
+            continue
+        bars = payload.get("1D") if isinstance(payload, dict) else None
+        cached_hourly = (payload.get("1H") or []) if isinstance(payload, dict) else []
+        if not isinstance(bars, list) or not bars:
+            continue
+        last_dt = str((bars[-1] or {}).get("time") or "")[:10]
+        if not last_dt:
+            continue
+        if not latest_date or last_dt >= latest_date:
+            if sym not in uni_set and universe_tickers is not None:
+                universe_tickers.append(sym)
+                uni_set.add(sym)
+            continue
+        if last_dt < min_gdate:
+            continue
+
+        prev_c = safe_float((bars[-1] or {}).get("close"), 0.0)
+        new_bars = []
+        split_abort = False
+        for d in grouped_dates:
+            if d <= last_dt:
+                continue
+            row = grouped_cache[d].get(sym)
+            if not isinstance(row, dict):
+                continue
+            c = safe_float(row.get("c"), 0.0)
+            if c <= 0:
+                continue
+            o = safe_float(row.get("o"), c)
+            if prev_c > 0 and abs(o - prev_c) / prev_c > 0.45:
+                split_abort = True
+                break
+            h = safe_float(row.get("h"), max(o, c))
+            l = safe_float(row.get("l"), min(o, c))
+            v = int(safe_float(row.get("v"), 0.0))
+            vw = safe_float(row.get("vw"), c)
+            n = int(safe_float(row.get("n"), 0.0))
+            new_bars.append({
+                "time": d,
+                "open": round(o, 2),
+                "high": round(h, 2),
+                "low": round(l, 2),
+                "close": round(c, 2),
+                "volume": v,
+                "vw": round(vw, 2),
+                "n": n,
+            })
+            prev_c = c
+
+        if split_abort or not new_bars:
+            continue
+        merged = (bars + new_bars)[-1300:]
+        save_ticker_candle_file(sym, merged, cached_hourly)
+        topped_up += 1
+        merged_last_dt = str((merged[-1] or {}).get("time") or "")[:10]
+        if (not latest_date or merged_last_dt >= latest_date) and sym not in uni_set and universe_tickers is not None:
+            universe_tickers.append(sym)
+            uni_set.add(sym)
+
+    print(f"Refreshed {topped_up} cached candle files from grouped daily bars (0 extra API calls).")
+    return topped_up
 
 
 def sync_qm_screener(universe_tickers, massive_dyn_tickers, latest_date=""):
@@ -3950,6 +4036,9 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
             "next_earnings": next_earnings,
             "past_earnings": past_earnings,
         }
+        cur_desc_en = str(cur.get("desc_en") or "").strip()[:180]
+        if cur_desc_en and desc_src == "stub":
+            entry["desc_en"] = cur_desc_en
         if tk in scr_map:
             cat_zh = _build_dynamic_catalyst_zh(sr)
             if cat_zh:
@@ -3962,6 +4051,7 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
     # Pass 2: Refresh missing Massive details & queue stub intros (up to 105 Gemini upgrades/run)
     gemini_queue = []
     sic_fallback = {}
+    desc_en_map = {}
     ref_cnt = 0
     pe_cnt = 0
     refreshed_syms = set()
@@ -3995,6 +4085,8 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
                     entry["domain"] = res_dom
                 sic = str(res.get("sic_description") or "").strip()
                 desc_en = str(res.get("description") or "").strip()[:360]
+                if desc_en:
+                    desc_en_map[tk] = desc_en[:180]
                 if sic:
                     sic_fallback[tk] = sic
                     if not entry.get("industry"):
@@ -4035,6 +4127,7 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
             if sym in meta and zh and not _is_stub_zh(zh, meta[sym].get("name"), "ai"):
                 meta[sym]["desc_zh"] = zh
                 meta[sym]["desc_src"] = "ai"
+                meta[sym].pop("desc_en", None)
 
     for item in gemini_queue:
         sym = item["ticker"]
@@ -4046,6 +4139,8 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
                 sec_lbl, _ = map_sic_to_sector_etf(sic_fallback.get(sym, "").upper())
                 entry["desc_zh"] = f"{entry['name']}（{sec_lbl}）"
             entry["desc_src"] = "stub"
+            if desc_en_map.get(sym):
+                entry["desc_en"] = desc_en_map[sym]
 
     return meta
 
@@ -4138,6 +4233,7 @@ def main():
         })
 
     breadth_out, breadth_history_20d, ep_profiles, rs_profiles = fetch_grouped_market_scan(spy_bars, index_bars_map)
+    grouped_cache = breadth_out.pop("_grouped_cache", {}) or {}
     yields_out = fetch_yield_curve()
 
     seen_wl = set()
@@ -4341,6 +4437,7 @@ def main():
 
     # Tab 4: V5.1 AI Paper Trade War Room + Decision Intelligence
     paper_data = build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existing_paper, breadth_history=breadth_history_20d)
+    refresh_stale_candle_files_from_grouped(grouped_cache, trade_date, universe_tickers)
     if paper_data:
         paper_data = build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data, macro_events, trade_date)
     trading_system_gates_out = build_trading_system_gates(
@@ -4526,28 +4623,77 @@ def main():
     }
 
     existing_meta = load_json_safe(TICKER_META_FILE, {})
-    wiki_data = load_json_safe(TICKER_WIKI_FILE, {})
-    meta_targets = list(universe_tickers)
+    wiki_data = load_json_safe(TICKER_WIKI_FILE, {"version": "6.1", "updated": trade_date, "count": 0, "tickers": {}})
+    if not isinstance(wiki_data, dict):
+        wiki_data = {"version": "6.1", "updated": trade_date, "count": 0, "tickers": {}}
+    if not isinstance(wiki_data.get("tickers"), dict):
+        wiki_data["tickers"] = {}
+
+    meta_targets = []
+    meta_seen = set()
+    def _push_meta_target(raw_tk):
+        tk_u = str(raw_tk or "").strip().upper()
+        if tk_u and tk_u not in _FUTURES_SKIP_SET and tk_u not in meta_seen:
+            meta_seen.add(tk_u)
+            meta_targets.append(tk_u)
+
+    # 1. Current Screener candidates
     if screener_data:
         for r in (screener_data.get("candidates") or screener_data.get("Candidates") or []):
-            t = str(r.get("Ticker") or "").upper()
-            if t and t not in meta_targets:
-                meta_targets.append(t)
+            _push_meta_target(r.get("Ticker"))
+    # 2. Paper Trade active positions + pending orders
     if paper_data:
         for r in (paper_data.get("active_positions") or []) + (paper_data.get("pending_orders") or []):
-            t = str(r.get("ticker") or r.get("Ticker") or "").upper()
-            if t and t not in meta_targets:
-                meta_targets.append(t)
+            _push_meta_target(r.get("ticker") or r.get("Ticker"))
+    # 3. Today's watchlist
+    for r in (watchlist_out or []):
+        _push_meta_target(r.get("ticker"))
+    # 4. All 41 Theme Atlas themes (top_tickers[:12]) + emergent themes
+    for th in ((theme_atlas_out or {}).get("themes") or []):
+        for t in (th.get("top_tickers") or [])[:12]:
+            _push_meta_target(t)
     for th in (themes_emergent_out or []):
         for t in (th.get("top_tickers") or []):
-            tu = str(t or "").upper()
-            if tu and tu not in meta_targets:
-                meta_targets.append(tu)
+            _push_meta_target(t)
+    # 5. Remaining universe_tickers
+    for t in universe_tickers:
+        _push_meta_target(t)
+
     ticker_meta = fetch_and_update_ticker_meta(
         meta_targets, existing_meta, screener_data=screener_data, wiki_data=wiki_data
     )
     with open(TICKER_META_FILE, "w", encoding="utf-8") as f:
         json.dump(ticker_meta, f, ensure_ascii=False, separators=(",", ":"))
+
+    wiki_tickers_map = wiki_data["tickers"]
+    wiki_added = 0
+    for tk_u, ent in ticker_meta.items():
+        if not isinstance(ent, dict):
+            continue
+        zh_txt = str(ent.get("desc_zh") or "").strip()
+        if ent.get("desc_src") != "ai" or not zh_txt or _is_stub_zh(zh_txt, ent.get("name"), "ai"):
+            continue
+        prev_w = wiki_tickers_map.get(tk_u) if isinstance(wiki_tickers_map.get(tk_u), dict) else None
+        if prev_w and prev_w.get("src") == "ai" and prev_w.get("zh") == zh_txt:
+            continue
+        wiki_tickers_map[tk_u] = {
+            "n": str(ent.get("name") or (prev_w or {}).get("n") or tk_u).strip(),
+            "m": ent.get("mcap_usd") if ent.get("mcap_usd") is not None else (prev_w or {}).get("m"),
+            "d": str(ent.get("domain") or (prev_w or {}).get("d") or "").strip(),
+            "s": str(ent.get("industry") or (prev_w or {}).get("s") or "").strip(),
+            "sub": str(ent.get("sub_industry") or (prev_w or {}).get("sub") or "").strip(),
+            "zh": zh_txt,
+            "ne": str(ent.get("next_earnings") or (prev_w or {}).get("ne") or "").strip(),
+            "pe": ent.get("past_earnings") if isinstance(ent.get("past_earnings"), list) else ((prev_w or {}).get("pe") or []),
+            "src": "ai",
+        }
+        wiki_added += 1
+    if wiki_added > 0:
+        wiki_data["updated"] = trade_date
+        wiki_data["count"] = len(wiki_tickers_map)
+        with open(TICKER_WIKI_FILE, "w", encoding="utf-8") as f:
+            json.dump(wiki_data, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"Persisted {wiki_added} AI Cantonese intros into ticker_wiki_zh.json (total={len(wiki_tickers_map)}).")
 
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))

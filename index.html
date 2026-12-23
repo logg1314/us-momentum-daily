@@ -2786,6 +2786,49 @@ function calcRsPercentile(retVal, pctArr) {
   var r = (pctArr.length === 99) ? cnt : Math.round((cnt / pctArr.length) * 99);
   return Math.max(1, Math.min(99, r));
 }
+function findTickerThemeContext(sym) {
+  var s = String(sym || "").trim().toUpperCase();
+  if (!s || typeof SUMMARY !== "object" || !SUMMARY) return null;
+  var themes = (SUMMARY.theme_atlas && Array.isArray(SUMMARY.theme_atlas.themes)) ? SUMMARY.theme_atlas.themes : [];
+  for (var i = 0; i < themes.length; i++) {
+    var th = themes[i];
+    if (!th) continue;
+    var mems = Array.isArray(th.members) ? th.members : [];
+    var tops = Array.isArray(th.top_tickers) ? th.top_tickers : [];
+    if (mems.indexOf(s) !== -1 || tops.indexOf(s) !== -1) {
+      return { themeName: String(th.name_zh || th.name || "").trim(), category: String(th.category || "").trim() };
+    }
+  }
+  var ems = Array.isArray(SUMMARY.themes_emergent) ? SUMMARY.themes_emergent : [];
+  for (var ei = 0; ei < ems.length; ei++) {
+    var em = ems[ei];
+    if (!em) continue;
+    var etops = Array.isArray(em.top_tickers) ? em.top_tickers : [];
+    if (etops.indexOf(s) !== -1) {
+      return { themeName: String(em.name_zh || em.name || em.label || "").trim(), category: "新興主題" };
+    }
+  }
+  var inds = (SUMMARY.industry_momentum && Array.isArray(SUMMARY.industry_momentum.industries)) ? SUMMARY.industry_momentum.industries : [];
+  for (var j = 0; j < inds.length; j++) {
+    var ind = inds[j];
+    if (!ind) continue;
+    var subs = Array.isArray(ind.sub_industries) ? ind.sub_industries : [];
+    for (var k = 0; k < subs.length; k++) {
+      var sub = subs[k];
+      if (!sub) continue;
+      var stks = Array.isArray(sub.tickers) ? sub.tickers : [];
+      var stops = Array.isArray(sub.top_tickers) ? sub.top_tickers : [];
+      if (stks.indexOf(s) !== -1 || stops.indexOf(s) !== -1) {
+        return { themeName: String(sub.sub_industry || "").trim(), category: String(ind.industry || "").trim() };
+      }
+    }
+    var itops = Array.isArray(ind.top_tickers) ? ind.top_tickers : [];
+    if (itops.indexOf(s) !== -1) {
+      return { themeName: String(ind.industry || "").trim(), category: String(ind.industry || "").trim() };
+    }
+  }
+  return null;
+}
 function getTickerProfile(sym) {
   var s = String(sym || "").trim().toUpperCase();
   var meta = (typeof TICKER_META === "object" && TICKER_META && TICKER_META[s]) ? TICKER_META[s] : {};
@@ -2799,6 +2842,7 @@ function getTickerProfile(sym) {
   var fItem = (typeof FUTURES_DATA === "object" && FUTURES_DATA && Array.isArray(FUTURES_DATA.items))
     ? FUTURES_DATA.items.find(function(x) { return String((x && x.ticker) || "").toUpperCase() === s; })
     : null;
+  var themeCtx = (!wiki.sub && !meta.sub_industry) ? findTickerThemeContext(s) : null;
   var metaDesc = String(meta.desc_zh || "").trim();
   var metaName = String(meta.name || "").trim();
   var isGenericMeta = !metaDesc
@@ -2830,8 +2874,10 @@ function getTickerProfile(sym) {
   var sector = String(
     wiki.s
     || meta.sector
+    || meta.industry
     || (scrRow && (scrRow.Sector || scrRow.Theme))
     || (wlRow && wlRow.sector)
+    || (themeCtx && themeCtx.category)
     || (fItem ? "CME / ICE 期貨" : "")
     || ""
   ).trim();
@@ -2840,12 +2886,17 @@ function getTickerProfile(sym) {
     || meta.sub_industry
     || (scrRow && (scrRow.Sub_Industry || scrRow.Industry))
     || (wlRow && (wlRow.sub_industry || wlRow.industry))
+    || (themeCtx && themeCtx.themeName)
     || ""
   ).trim();
   var subZhLabel = subInd ? (typeof subIndZhShort === "function" ? subIndZhShort(subInd) : subInd) : (sector ? (typeof secZh === "function" ? secZh(sector) : sector) : "");
+  var mcapTierLbl = (rawMcap > 0 && typeof fmtMcapBoth === "function") ? fmtMcapBoth(rawMcap).tier : "";
   var cleanFallback = subZhLabel
-    ? ("屬於「" + subZhLabel + "」板塊嘅美股公司。暫未同步完整廣東話業務簡介（運行 Colab 09 工場或等下個交易日系統自動補齊）。")
-    : "美股上市公司，暫未同步完整廣東話業務簡介（運行 Colab 09 工場或等下個交易日系統自動補齊）。";
+    ? ("屬於「" + subZhLabel + "」" + (mcapTierLbl ? (mcapTierLbl + " ") : "") + "美股標的；詳細業務故事待補，可先睇右側量能與 RS 強度，或撳「🩺 體檢」／TV 查閱最新財報及新聞。")
+    : "美股上市標的；詳細業務故事待補，可先睇右側量能與 RS 強度，或撳「🩺 體檢」／TV 查閱最新財報及新聞。";
+  if (meta.desc_en) {
+    cleanFallback += "\n" + String(meta.desc_en).trim().slice(0, 150);
+  }
   var zhDesc = String(
     wiki.zh
     || (typeof BUILTIN_ZH_DESC === "object" && BUILTIN_ZH_DESC ? BUILTIN_ZH_DESC[s] : "")
@@ -5187,6 +5238,85 @@ function setLivePolling(enable) {
   }
 }
 
+function isCandlePayloadFresh(j) {
+  if (!j || !Array.isArray(j["1D"]) || j["1D"].length < 5) return false;
+  var targetDt = String((typeof SUMMARY === "object" && SUMMARY && SUMMARY.latest_date) || (typeof CURRENT_REPORT === "object" && CURRENT_REPORT && CURRENT_REPORT.trade_date) || "").slice(0, 10);
+  var lastBar = j["1D"][j["1D"].length - 1];
+  var lastDt = String((lastBar && lastBar.time) || "").slice(0, 10);
+  return !targetDt || lastDt >= targetDt;
+}
+
+function fetchFreshCandlePayload(sym, opts) {
+  sym = String(sym || "").trim().toUpperCase();
+  opts = opts || {};
+  var allowStale = opts.allowStaleFallback !== false;
+  var forceRefresh = !!opts.forceRefresh;
+  if (!sym) return Promise.resolve(null);
+  if (!forceRefresh && isCandlePayloadFresh(CANDLE_CACHE[sym])) {
+    return Promise.resolve(CANDLE_CACHE[sym]);
+  }
+  var inUni = (typeof SUMMARY === "object" && SUMMARY && Array.isArray(SUMMARY.universe_tickers)) && SUMMARY.universe_tickers.indexOf(sym) !== -1;
+  function normOk(j) {
+    if (!j || typeof j !== "object") return null;
+    if (Array.isArray(j["1D"]) && j["1D"].length >= 5) return j;
+    if (Array.isArray(j.bars) && j.bars.length >= 5) return Object.assign({}, j, { "1D": j.bars });
+    return null;
+  }
+  function fetchStatic() {
+    return fetch("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(normOk)
+      .catch(function() { return null; });
+  }
+  function fetchWorker() {
+    if (!MASSIVE_PROXY_URL) return Promise.resolve(null);
+    return fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym))
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(normOk)
+      .catch(function() { return null; });
+  }
+  if (inUni) {
+    return fetchStatic().then(function(j) {
+      if (isCandlePayloadFresh(j)) {
+        CANDLE_CACHE[sym] = j;
+        return j;
+      }
+      if (MASSIVE_PROXY_URL) {
+        return fetchWorker().then(function(j2) {
+          if (j2) {
+            CANDLE_CACHE[sym] = j2;
+            return j2;
+          }
+          return (allowStale && j) ? j : null;
+        });
+      }
+      return (allowStale && j) ? j : null;
+    });
+  }
+  if (MASSIVE_PROXY_URL) {
+    return fetchWorker().then(function(j) {
+      if (j) {
+        CANDLE_CACHE[sym] = j;
+        return j;
+      }
+      return fetchStatic().then(function(js) {
+        if (isCandlePayloadFresh(js)) {
+          CANDLE_CACHE[sym] = js;
+          return js;
+        }
+        return (allowStale && js) ? js : null;
+      });
+    });
+  }
+  return fetchStatic().then(function(js) {
+    if (isCandlePayloadFresh(js)) {
+      CANDLE_CACHE[sym] = js;
+      return js;
+    }
+    return (allowStale && js) ? js : null;
+  });
+}
+
 function renderCandlestick(symbol, tfOverride, silentRefresh) {
   ACTIVE_SYMBOL = (symbol || "SPY").trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, "") || "SPY";
   window._v56WasSilent = !!silentRefresh;
@@ -5295,9 +5425,9 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
 
   var mask = document.getElementById("chart-loading-mask");
   if (!silentRefresh) mask.classList.remove("hidden");
-  var p = (CANDLE_CACHE[ACTIVE_SYMBOL] && !silentRefresh)
+  var p = (isCandlePayloadFresh(CANDLE_CACHE[ACTIVE_SYMBOL]) && !silentRefresh)
     ? Promise.resolve(CANDLE_CACHE[ACTIVE_SYMBOL])
-    : fetch("./data/candles/" + encodeURIComponent(ACTIVE_SYMBOL) + ".json?t=" + Date.now()).then(function(r) { if (!r.ok) throw new Error("404"); return r.json(); }).then(function(j) { CANDLE_CACHE[ACTIVE_SYMBOL] = j; return j; });
+    : fetchFreshCandlePayload(ACTIVE_SYMBOL, { allowStaleFallback: true, forceRefresh: !!silentRefresh }).then(function(j) { if (!j) throw new Error("404"); return j; });
   p.then(function(payload) {
     mask.classList.add("hidden");
     var raw = (ACTIVE_TF === "1H" && payload["1H"] && payload["1H"].length >= 10) ? payload["1H"] : (payload["1D"] || []);
@@ -7198,11 +7328,9 @@ function renderSectorViews() {
   list.forEach(function(s) {
     var sym = s.ticker;
     if (!sym || minisMap[sym]) return;
-    fetch("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
-      .then(function(r) { return r.ok ? r.json() : null; })
+    fetchFreshCandlePayload(sym, { allowStaleFallback: true })
       .then(function(j) {
         if (!j || !j["1D"] || j["1D"].length < 5) return;
-        CANDLE_CACHE[sym] = j;
         var bars = j["1D"], closes = bars.map(function(b) { return Number(b.close) || 0; });
         var k21 = 2/22, k50 = 2/51, e21 = closes[0], e50 = closes[0], rows = [];
         for (var idx = 0; idx < bars.length; idx++) {
@@ -7210,7 +7338,7 @@ function renderSectorViews() {
           e50 = idx === 0 ? closes[0] : closes[idx]*k50 + e50*(1-k50);
           if (idx >= bars.length - 48) rows.push([bars[idx].open, bars[idx].high, bars[idx].low, bars[idx].close, +e21.toFixed(2), +e50.toFixed(2)]);
         }
-        minisMap[sym] = rows;
+        if (isCandlePayloadFresh(j)) minisMap[sym] = rows;
         var holder = document.getElementById("sec-mini-" + sym);
         if (holder) holder.innerHTML = buildMiniCandleSvg(rows, 0, 0);
       }).catch(function() {});
@@ -7907,7 +8035,7 @@ function hydrateScreenerMiniCandles(items) {
     var needMoreBars = !existingRows || existingRows.length < WL_MINI_BARS;
     var needMetrics = !WL_METRICS_CACHE[tk];
     if (!needMoreBars && !needMetrics && Number(rowItem.close || 0) > 0) continue;
-    if (CANDLE_CACHE[tk] && CANDLE_CACHE[tk]["1D"] && CANDLE_CACHE[tk]["1D"].length >= 5) {
+    if (isCandlePayloadFresh(CANDLE_CACHE[tk])) {
       var cBars = CANDLE_CACHE[tk]["1D"];
       var built = build120MiniFromDailyBars(cBars);
       minisSum[tk] = built; minisScr[tk] = built;
@@ -7928,23 +8056,14 @@ function hydrateScreenerMiniCandles(items) {
       continue;
     }
     (function(sym, rObj) {
-      fetch("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
-        .then(function(r) { return r.ok ? r.json() : null; })
-        .then(function(j) {
-          if (j && j["1D"] && j["1D"].length >= 5) return j;
-          if (MASSIVE_PROXY_URL) {
-            return fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym))
-              .then(function(r2) { return r2.ok ? r2.json() : null; })
-              .catch(function() { return null; });
-          }
-          return null;
-        })
+      fetchFreshCandlePayload(sym, { allowStaleFallback: true })
         .then(function(j) {
           if (!j || !j["1D"] || j["1D"].length < 5) return;
-          CANDLE_CACHE[sym] = j;
           var bars = j["1D"];
           var rows = build120MiniFromDailyBars(bars);
-          minisSum[sym] = rows; minisScr[sym] = rows;
+          if (isCandlePayloadFresh(j)) {
+            minisSum[sym] = rows; minisScr[sym] = rows;
+          }
           var sBarsNow = (CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"]) ? CANDLE_CACHE["SPY"]["1D"] : null;
           var cm1 = computeBarSafetyMetrics(bars, sBarsNow);
           WL_METRICS_CACHE[sym] = cm1;
@@ -9732,29 +9851,11 @@ function syncIntradayPaceRvol() {
 
 // --- 2. 2x2 Subsector Tactical Wall ---
 function fetchBarsForWall(sym) {
-  sym = sym.toUpperCase();
-  if (CANDLE_CACHE[sym] && CANDLE_CACHE[sym]["1D"] && CANDLE_CACHE[sym]["1D"].length >= 5) {
-    return Promise.resolve(CANDLE_CACHE[sym]["1D"]);
-  }
-  var inUni = (SUMMARY.universe_tickers || []).indexOf(sym) !== -1;
-  var url = inUni
-    ? ("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
-    : (MASSIVE_PROXY_URL ? (MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym)) : "");
-  if (!url) return Promise.resolve([]);
-  return fetch(url)
-    .then(function(r) { if (!r.ok) throw new Error("404"); return r.json(); })
-    .then(function(j) {
-      if (j && j["1D"] && j["1D"].length >= 5) { CANDLE_CACHE[sym] = j; return j["1D"]; }
-      return [];
-    }).catch(function() {
-      if (inUni && MASSIVE_PROXY_URL) {
-        return fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym))
-          .then(function(r) { return r.ok ? r.json() : null; })
-          .then(function(j) { if (j && j["1D"]) { CANDLE_CACHE[sym] = j; return j["1D"]; } return []; })
-          .catch(function() { return []; });
-      }
-      return [];
-    });
+  sym = String(sym || "").trim().toUpperCase();
+  if (!sym) return Promise.resolve([]);
+  return fetchFreshCandlePayload(sym, { allowStaleFallback: true }).then(function(j) {
+    return (j && Array.isArray(j["1D"])) ? j["1D"] : [];
+  });
 }
 
 function populateWallSelector() {
@@ -13555,7 +13656,7 @@ window.v60BuildSpark20Svg = function(arr, r21) {
 };
 
 (function() {
-  var queue = [], active = 0, MAX_CONC = 4, io = null;
+  var queue = [], active = 0, MAX_CONC = 4;
   function pump() {
     while (active < MAX_CONC && queue.length) {
       var task = queue.shift();
@@ -13571,7 +13672,7 @@ window.v60BuildSpark20Svg = function(arr, r21) {
     }
   }
   function fetchCandle(sym, el, done) {
-    if (CANDLE_CACHE[sym] && CANDLE_CACHE[sym]["1D"] && CANDLE_CACHE[sym]["1D"].length >= 5) {
+    if (typeof isCandlePayloadFresh === "function" && isCandlePayloadFresh(CANDLE_CACHE[sym])) {
       paint(el, sym, build120MiniFromDailyBars(CANDLE_CACHE[sym]["1D"]));
       done(); return;
     }
@@ -13580,24 +13681,15 @@ window.v60BuildSpark20Svg = function(arr, r21) {
       paint(el, sym, mSum);
       done(); return;
     }
-    fetch("./data/candles/" + encodeURIComponent(sym) + ".json?t=" + Date.now())
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(j) {
-        if (j && j["1D"] && j["1D"].length >= 5) return j;
-        if (MASSIVE_PROXY_URL) {
-          return fetch(MASSIVE_PROXY_URL.replace(/\/+$/, "") + "?ticker=" + encodeURIComponent(sym))
-            .then(function(r2) { return r2.ok ? r2.json() : null; }).catch(function() { return null; });
-        }
-        return null;
-      })
-      .then(function(j) {
-        if (j && j["1D"] && j["1D"].length >= 5) {
-          CANDLE_CACHE[sym] = j;
-          paint(el, sym, build120MiniFromDailyBars(j["1D"]));
-        }
-        done();
-      })
-      .catch(function() { done(); });
+    var fetcher = (typeof fetchFreshCandlePayload === "function")
+      ? fetchFreshCandlePayload(sym, { allowStaleFallback: false })
+      : Promise.resolve(null);
+    fetcher.then(function(j) {
+      if (j && j["1D"] && j["1D"].length >= 5) {
+        paint(el, sym, build120MiniFromDailyBars(j["1D"]));
+      }
+      done();
+    }).catch(function() { done(); });
   }
   window.v60HydrateMiniCandles = function(container) {
     if (!container) return;
@@ -13610,13 +13702,12 @@ window.v60BuildSpark20Svg = function(arr, r21) {
       pump();
     };
     if ("IntersectionObserver" in window) {
-      if (io) io.disconnect();
-      io = new IntersectionObserver(function(entries) {
+      var localIo = new IntersectionObserver(function(entries) {
         entries.forEach(function(en) {
-          if (en.isIntersecting) { io.unobserve(en.target); enqueue(en.target); }
+          if (en.isIntersecting) { localIo.unobserve(en.target); enqueue(en.target); }
         });
       }, { rootMargin: "120px" });
-      slots.forEach(function(el) { io.observe(el); });
+      slots.forEach(function(el) { localIo.observe(el); });
     } else {
       slots.forEach(enqueue);
     }
