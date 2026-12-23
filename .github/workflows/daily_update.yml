@@ -34,6 +34,8 @@ jobs:
       - name: Run V5.9 War Room update script
         env:
           MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRIVE_BRIDGE_URL: ${{ secrets.DRIVE_BRIDGE_URL }}
           PAPER_BRIDGE_URL: ${{ secrets.PAPER_BRIDGE_URL }}

@@ -26,6 +26,21 @@ except ImportError:
 
 API_KEY = os.environ.get("MASSIVE_API_KEY", "").strip()
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+OPENROUTER_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "").strip()
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_FALLBACK_MODELS = (
+    "openrouter/free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+)
+_LLM_STATS = {"provider": "none", "calls": 0, "ok": 0, "last_model": ""}
+_LLM_CIRCUIT_OPEN = False
+_LLM_LAST_CALL_TS = 0.0
+
+
+def has_llm_key():
+    return bool(OPENROUTER_KEY or GEMINI_KEY)
 DRIVE_BRIDGE_URL = os.environ.get("DRIVE_BRIDGE_URL", "").strip()
 PAPER_BRIDGE_URL = os.environ.get("PAPER_BRIDGE_URL", "").strip()
 PAPER_SHEET_ID = os.environ.get("PAPER_SHEET_ID", "1jJ7GDm2wqs80Qs1BApVnGryVpa_TvsGV7f8x3Oq3-bs").strip()
@@ -200,6 +215,187 @@ def http_text(url, headers=None):
     req = urllib.request.Request(url, headers=hdrs)
     with opener.open(req, timeout=35) as resp:
         return resp.read().decode("utf-8", errors="replace")
+
+
+def parse_llm_json(raw_text):
+    """Safely parse a JSON object/array from LLM output, stripping <think> blocks and markdown fences."""
+    if not raw_text or not isinstance(raw_text, str):
+        return None
+    cleaned = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.S | re.I).strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+    try:
+        return json.loads(cleaned)
+    except Exception:
+        pass
+    # Also handle fences appearing after prose
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, flags=re.I)
+    if fence_match:
+        try:
+            return json.loads(fence_match.group(1).strip())
+        except Exception:
+            pass
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        try:
+            return json.loads(cleaned[start:end + 1])
+        except Exception:
+            pass
+    return None
+
+
+def _extract_openrouter_text(resp):
+    """Extract stripped assistant message text from an OpenAI-compatible OpenRouter response."""
+    if not isinstance(resp, dict):
+        return ""
+    choices = resp.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return ""
+    msg = choices[0].get("message") if isinstance(choices[0], dict) else None
+    if not isinstance(msg, dict):
+        return ""
+    content = msg.get("content")
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts = []
+        for p in content:
+            if isinstance(p, dict):
+                t = p.get("text")
+                if t:
+                    parts.append(str(t))
+            elif isinstance(p, str):
+                parts.append(p)
+        return "".join(parts).strip()
+    return ""
+
+
+def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, system_prompt=None):
+    """Unified LLM helper: OpenRouter (primary, HK no-VPN free tier) with Gemini backward-compatible fallback."""
+    global _LLM_CIRCUIT_OPEN, _LLM_LAST_CALL_TS
+    if _LLM_CIRCUIT_OPEN or not has_llm_key():
+        return ""
+
+    if OPENROUTER_KEY:
+        _LLM_STATS["provider"] = "openrouter"
+        # Cap at 2 attempts per call because OpenRouter counts failed attempts toward the 50/day free cap.
+        raw_candidates = ([OPENROUTER_MODEL, "openrouter/free"] if OPENROUTER_MODEL else list(OPENROUTER_FALLBACK_MODELS[:2]))
+        models = []
+        for m in raw_candidates:
+            ms = str(m or "").strip()
+            if ms and ms not in models:
+                models.append(ms)
+        models = models[:2]
+
+        sys_msg = system_prompt or (
+            "你係香港專業美股及期貨研究員。如要求輸出 JSON，必須只回傳一個合法純 JSON object，不可加入任何解釋文字或 markdown 標記。"
+            if expect_json
+            else "你係香港專業美股及期貨研究員，請用簡潔地道香港廣東話作答。"
+        )
+        messages = [
+            {"role": "system", "content": sys_msg},
+            {"role": "user", "content": prompt},
+        ]
+        headers = {
+            "Authorization": f"Bearer {OPENROUTER_KEY}",
+            "HTTP-Referer": "https://logg1314.github.io/us-momentum-daily/",
+            "X-Title": "Tactical War Room",
+        }
+        fatal_markers = ("free-models-per-day", "per-day", "daily", "insufficient", "credits", "quota", "invalid api key", "unauthorized")
+
+        for idx, model_id in enumerate(models):
+            if _LLM_LAST_CALL_TS > 0:
+                wait_s = 1.5 - (time.time() - _LLM_LAST_CALL_TS)
+                if wait_s > 0:
+                    time.sleep(wait_s)
+            _LLM_STATS["calls"] += 1
+            _LLM_LAST_CALL_TS = time.time()
+            # Intentionally omit response_format for :free models that reject structured output with HTTP 400.
+            payload = {
+                "model": model_id,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
+            try:
+                res = http_json(OPENROUTER_URL, payload=payload, headers=headers, retries=1)
+            except urllib.error.HTTPError as e:
+                err_body = ""
+                try:
+                    err_body = e.read().decode("utf-8", errors="replace").replace("\n", " ")[:240]
+                except Exception:
+                    pass
+                print(f"WARN [OpenRouter {model_id} HTTP {e.code}]: {err_body}")
+                low_err = err_body.lower()
+                if e.code in (401, 402, 403) or (
+                    e.code == 429 and any(k in low_err for k in ("per-day", "daily", "credits", "quota"))
+                ):
+                    _LLM_CIRCUIT_OPEN = True
+                    return ""
+                if idx + 1 < len(models):
+                    time.sleep(2.5)
+                continue
+            except Exception as e:
+                print(f"WARN [OpenRouter {model_id}]: {e}")
+                if idx + 1 < len(models):
+                    time.sleep(2.0)
+                continue
+
+            if isinstance(res, dict) and res.get("error"):
+                err_obj = res.get("error")
+                err_txt = json.dumps(err_obj, ensure_ascii=False)[:240] if isinstance(err_obj, (dict, list)) else str(err_obj)[:240]
+                print(f"WARN [OpenRouter {model_id} error]: {err_txt}")
+                err_code = err_obj.get("code") if isinstance(err_obj, dict) else None
+                if err_code in (401, 402, 403) or any(k in err_txt.lower() for k in fatal_markers):
+                    _LLM_CIRCUIT_OPEN = True
+                    return ""
+                if idx + 1 < len(models):
+                    time.sleep(2.5)
+                continue
+
+            txt = _extract_openrouter_text(res)
+            if not txt:
+                print(f"WARN [OpenRouter {model_id}]: empty response content")
+                if idx + 1 < len(models):
+                    time.sleep(2.0)
+                continue
+
+            if expect_json and parse_llm_json(txt) is None:
+                print(f"WARN [OpenRouter {model_id}]: unparseable JSON response")
+                if idx + 1 < len(models):
+                    time.sleep(2.0)
+                    continue
+                return ""
+
+            _LLM_STATS["ok"] += 1
+            _LLM_STATS["last_model"] = str((res or {}).get("model") or model_id)
+            return txt
+        return ""
+
+    if GEMINI_KEY:
+        _LLM_STATS["provider"] = "gemini"
+        _LLM_STATS["calls"] += 1
+        gen_cfg = {"temperature": temperature}
+        if expect_json:
+            gen_cfg["responseMimeType"] = "application/json"
+        if max_tokens:
+            gen_cfg["maxOutputTokens"] = max_tokens
+        g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+        g_body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": gen_cfg,
+        }
+        try:
+            g_res = http_json(g_url, payload=g_body, retries=1)
+            txt = g_res["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if txt:
+                _LLM_STATS["ok"] += 1
+                _LLM_STATS["last_model"] = "gemini-2.5-flash"
+                return txt
+        except Exception as e:
+            print(f"WARN [Gemini]: {e}")
+    return ""
 
 
 def map_sic_to_sector_etf(sic_upper):
@@ -912,22 +1108,10 @@ def fetch_ticker_news_intel(ticker):
                         break
     except Exception:
         pass
-    news_line = "暫無最新官方異動新聞，以價量結構為主。"
-    if headlines:
-        if GEMINI_KEY:
-            try:
-                prompt = f"用一句精簡香港廣東話（25字內）歸納 {ticker} 最新新聞重點，唔好加引號：\n" + "\n".join(headlines)
-                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
-                g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}]})
-                txt = g_res["candidates"][0]["content"]["parts"][0]["text"].strip().replace("\n", " ")
-                if txt:
-                    news_line = txt[:75]
-            except Exception:
-                news_line = headlines[0][:95]
-        else:
-            news_line = headlines[0][:95]
+    news_line = headlines[0][:95] if headlines else "暫無最新官方異動新聞，以價量結構為主。"
     return {
         "news": news_line,
+        "headlines": headlines,
         "dilution_flag": dilution_flag,
         "dilution_reason": dilution_reason,
         "news_sentiment": sentiment,
@@ -936,6 +1120,56 @@ def fetch_ticker_news_intel(ticker):
 
 def fetch_ticker_news_cantonese(ticker):
     return fetch_ticker_news_intel(ticker)["news"]
+
+
+def _batch_summarize_watchlist_news(watchlist_items, headlines_by_ticker):
+    """Batch-summarize watchlist news headlines into concise HK Cantonese in a single LLM request."""
+    if not has_llm_key() or not watchlist_items or not headlines_by_ticker:
+        return 0
+    rows = []
+    allowed_syms = set()
+    for item in watchlist_items:
+        sym = str((item or {}).get("ticker") or "").strip().upper()
+        hds = headlines_by_ticker.get(sym) or []
+        if not sym or sym in allowed_syms or not hds:
+            continue
+        allowed_syms.add(sym)
+        rows.append({"ticker": sym, "headlines": [str(h)[:140] for h in hds[:2]]})
+        if len(rows) >= 35:
+            break
+    if not rows:
+        return 0
+    prompt = (
+        "請為以下每隻美股嘅英文新聞標題，各寫一句精簡地道香港廣東話重點（25字內，唔好加引號或股票代號前綴）。\n"
+        "只回傳一個純 JSON object，key 為大寫股票代號，value 為廣東話摘要字串：\n"
+        + json.dumps(rows, ensure_ascii=False)
+    )
+    raw_txt = call_llm_text(prompt, expect_json=True, temperature=0.2, max_tokens=2400)
+    parsed = parse_llm_json(raw_txt)
+    if not isinstance(parsed, dict):
+        return 0
+    summary_map = parsed
+    if not any(str(k or "").strip().upper() in allowed_syms for k in summary_map.keys()):
+        for wrap_key in ("summaries", "news", "items", "results"):
+            cand = parsed.get(wrap_key)
+            if isinstance(cand, dict) and any(str(k or "").strip().upper() in allowed_syms for k in cand.keys()):
+                summary_map = cand
+                break
+    norm_map = {}
+    for k, v in summary_map.items():
+        sym_u = str(k or "").strip().upper()
+        if sym_u not in allowed_syms or not isinstance(v, str):
+            continue
+        txt = re.sub(r"\s+", " ", v.strip()).strip("\"'「」")
+        if txt:
+            norm_map[sym_u] = txt[:75]
+    updated = 0
+    for item in watchlist_items:
+        sym_u = str((item or {}).get("ticker") or "").strip().upper()
+        if sym_u in norm_map:
+            item["news"] = norm_map[sym_u]
+            updated += 1
+    return updated
 
 
 def fetch_drive_pdfs():
@@ -1376,8 +1610,8 @@ def evaluate_and_update_prior_views(futures_data, macro_events=None):
         v["last_price"] = cl
         updated_views.append(v)
 
-    # Optional Gemini HK Cantonese tactical polish (strictly preserving Python-verified statuses)
-    if GEMINI_KEY and updated_views:
+    # Optional LLM HK Cantonese tactical polish (strictly preserving Python-verified statuses)
+    if has_llm_key() and updated_views:
         try:
             prompt_payload = [
                 {
@@ -1391,20 +1625,19 @@ def evaluate_and_update_prior_views(futures_data, macro_events=None):
                 "你係香港專業期貨交易員。請將以下每個期貨劇本嘅 draft 狀態理由，改寫成一句極簡潔地道香港廣東話實戰判詞（30–55字內，唔好堆砌英文術語，直白講明觸發／止損／真新買盤／假挾淡倉／蟹貨燃料／轉倉失真）。"
                 "嚴格只回傳 JSON object: {\"reasons\": {\"<id>\": \"<廣東話判詞>\", ...}}，不可改動 id。"
             )
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
-            g_body = {
-                "contents": [{"parts": [{"text": sys_prompt + "\n\n" + json.dumps(prompt_payload, ensure_ascii=False)}]}],
-                "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
-            }
-            resp = http_json(g_url, payload=g_body, retries=1)
-            raw_txt = resp["candidates"][0]["content"]["parts"][0]["text"]
-            parsed = json.loads(raw_txt)
-            reasons_map = parsed.get("reasons") or {}
+            raw_txt = call_llm_text(
+                sys_prompt + "\n\n" + json.dumps(prompt_payload, ensure_ascii=False),
+                expect_json=True,
+                temperature=0.2,
+                max_tokens=2400,
+            )
+            parsed = parse_llm_json(raw_txt) or {}
+            reasons_map = parsed.get("reasons") if isinstance(parsed, dict) and isinstance(parsed.get("reasons"), dict) else (parsed if isinstance(parsed, dict) else {})
             for v in updated_views:
                 if v["id"] in reasons_map and isinstance(reasons_map[v["id"]], str) and reasons_map[v["id"]].strip():
                     v["status_reason"] = reasons_map[v["id"]].strip()
         except Exception as e:
-            print(f"WARN [PriorViews Gemini fallback]: {e}")
+            print(f"WARN [PriorViews LLM fallback]: {e}")
 
     try:
         with open(FUTURES_VIEWS_LEDGER_FILE, "w", encoding="utf-8") as f:
@@ -3642,7 +3875,7 @@ def build_ai_brief(trade_date, indices, breadth, sectors):
             f"[待驗證] (信心:中) 失效條件：若後市寬度轉弱令 Regime 跌破 5D 均（{breadth['score_ema5']}）且跌4%+ 股數反超升4%+，須重新評估多頭倉位。",
         ],
     }
-    if not GEMINI_KEY:
+    if not has_llm_key():
         return fallback
     try:
         prompt = (
@@ -3654,13 +3887,12 @@ def build_ai_brief(trade_date, indices, breadth, sectors):
             "3. 必須包含至少 1 條具體「失效條件」。\n"
             + json.dumps({"date": trade_date, "indices": indices, "breadth": breadth, "top_sectors": top_sec, "bottom_sectors": bot_sec}, ensure_ascii=False)
         )
-        g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
-        g_res = http_json(g_url, {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}})
-        parsed = json.loads(g_res["candidates"][0]["content"]["parts"][0]["text"])
-        if "tldr" in parsed and isinstance(parsed.get("bullets"), list) and parsed["bullets"]:
+        raw_txt = call_llm_text(prompt, expect_json=True, temperature=0.2, max_tokens=2400)
+        parsed = parse_llm_json(raw_txt)
+        if isinstance(parsed, dict) and parsed.get("tldr") and isinstance(parsed.get("bullets"), list) and parsed["bullets"]:
             return parsed
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"WARN [AI Brief LLM fallback]: {e}")
     return fallback
 
 
@@ -3714,13 +3946,14 @@ def _extract_domain(url_str):
 
 
 def _batch_generate_cantonese_intros(items):
-    """Generate concise Hong Kong Cantonese business intros in batches of up to 35 via gemini-2.5-flash."""
-    if not GEMINI_KEY or not items:
+    """Generate concise Hong Kong Cantonese business intros in batches of 25 via unified LLM helper."""
+    if not has_llm_key() or not items:
         return {}
     results = {}
-    g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
-    for start_idx in range(0, len(items), 35):
-        chunk = items[start_idx: start_idx + 35]
+    batch_size = 25
+    filler_re = re.compile(r"^(?:這是一家|該公司是一家|該公司為|該公司主要|該公司|這間公司係|這間公司|本公司)[，,：:\s]*")
+    for start_idx in range(0, len(items), batch_size):
+        chunk = items[start_idx: start_idx + batch_size]
         compact_rows = []
         allowed_syms = set()
         for it in chunk:
@@ -3755,25 +3988,35 @@ def _batch_generate_cantonese_intros(items):
             + json.dumps(compact_rows, ensure_ascii=False)
         )
         try:
-            g_res = http_json(
-                g_url,
-                {
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"responseMimeType": "application/json"},
-                },
-            )
-            raw_txt = g_res["candidates"][0]["content"]["parts"][0]["text"]
-            parsed = json.loads(raw_txt)
+            raw_txt = call_llm_text(prompt, expect_json=True, temperature=0.25, max_tokens=4096)
+            parsed = parse_llm_json(raw_txt)
             if not isinstance(parsed, dict):
+                print(f"WARN [Cantonese intros batch {start_idx}]: invalid JSON dict")
                 continue
-            for k, v in parsed.items():
+            intro_map = parsed
+            if not any(str(k or "").strip().upper() in allowed_syms for k in intro_map.keys()):
+                unwrapped = None
+                for pref_key in ("tickers", "intros", "results", "data", "items"):
+                    cand = parsed.get(pref_key)
+                    if isinstance(cand, dict) and any(str(k or "").strip().upper() in allowed_syms for k in cand.keys()):
+                        unwrapped = cand
+                        break
+                if unwrapped is None:
+                    dict_vals = [v for v in parsed.values() if isinstance(v, dict)]
+                    if len(dict_vals) == 1:
+                        unwrapped = dict_vals[0]
+                if unwrapped is not None:
+                    intro_map = unwrapped
+            for k, v in intro_map.items():
                 sym = str(k or "").strip().upper()
-                if sym not in allowed_syms:
+                if sym not in allowed_syms or not isinstance(v, str):
                     continue
-                txt = re.sub(r"\s+", " ", str(v or "").strip()).strip("\"'「」")
-                if txt:
+                txt = re.sub(r"\s+", " ", v.strip()).strip("\"'「」")
+                txt = filler_re.sub("", txt).strip()
+                if len(txt) >= 16:
                     results[sym] = txt[:220]
-        except Exception:
+        except Exception as e:
+            print(f"WARN [Cantonese intros batch {start_idx}]: {e}")
             continue
     return results
 
@@ -4048,7 +4291,7 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
     if not API_KEY:
         return meta
 
-    # Pass 2: Refresh missing Massive details & queue stub intros (up to 105 Gemini upgrades/run)
+    # Pass 2: Refresh missing Massive details & queue stub intros (up to 100 LLM upgrades/run)
     gemini_queue = []
     sic_fallback = {}
     desc_en_map = {}
@@ -4058,9 +4301,9 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
     for tk in ordered_tickers:
         entry = meta[tk]
         is_stub = _is_stub_zh(entry.get("desc_zh"), entry.get("name"), entry.get("desc_src"))
-        wants_gemini = is_stub and (len(gemini_queue) < 105)
+        wants_gemini = is_stub and (len(gemini_queue) < 100)
         needs_ref = (entry.get("mcap_usd") is None) or (not entry.get("domain")) or wants_gemini
-        if needs_ref and ref_cnt < 105:
+        if needs_ref and ref_cnt < 100:
             try:
                 url = f"{BASE_URL}/v3/reference/tickers/{urllib.parse.quote(tk)}?apiKey={API_KEY}"
                 res = http_json(url).get("results") or {}
@@ -4120,9 +4363,9 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
             if pe_dates:
                 entry["past_earnings"] = _merge_iso_dates(entry.get("past_earnings"), pe_dates)
 
-    # Pass 3: Batch generate Cantonese intros (35 tickers/call, up to 3 calls = 105 tickers)
-    if gemini_queue and GEMINI_KEY:
-        generated = _batch_generate_cantonese_intros(gemini_queue[:105])
+    # Pass 3: Batch generate Cantonese intros (25 tickers/call, up to 4 calls = 100 tickers)
+    if gemini_queue and has_llm_key():
+        generated = _batch_generate_cantonese_intros(gemini_queue[:100])
         for sym, zh in generated.items():
             if sym in meta and zh and not _is_stub_zh(zh, meta[sym].get("name"), "ai"):
                 meta[sym]["desc_zh"] = zh
@@ -4255,6 +4498,7 @@ def main():
     dropped_tickers = sorted(list(prev_dyn_set - today_dyn_set)) if prev_dyn_set else []
 
     watchlist_out = []
+    wl_headlines_map = {}
     universe_tickers = sorted(list({x["ticker"] for x in indices_out} | {x["ticker"] for x in sectors_out}))
     spy_close_by_d = {_bar_date_str(sb): float(sb["c"]) for sb in spy_bars if sb.get("c", 0) > 0}
 
@@ -4280,6 +4524,8 @@ def main():
         is_new = (bucket in ("EP", "RS_LEADER")) and (bool(prev_dyn_set) and sym not in prev_dyn_set)
         grp = "LEADER" if (bucket in ("EP", "RS_LEADER") or (alpha20 >= 4 and m["atr_dist50"] >= 0)) else ("AVOID" if m["rsi14"] < 35 else "WATCH")
         intel = fetch_ticker_news_intel(sym)
+        if intel.get("headlines"):
+            wl_headlines_map[sym] = intel["headlines"]
         watchlist_out.append({
             "ticker": sym, "bucket": bucket, "group": grp, "is_new": is_new,
             "sector": sec_name, "etf": etf_sym, "sec_strong": sec_strong, "alpha20": alpha20,
@@ -4297,6 +4543,7 @@ def main():
             "news_sentiment": intel["news_sentiment"],
             "stop": m["stop"], "news": intel["news"],
         })
+    _batch_summarize_watchlist_news(watchlist_out, wl_headlines_map)
 
     # Tab 2: Futures + CFTC COT + 10Y Seasonality + CME Daily Vol/OI + Prior Views
     _cal_cfg = load_json_safe(MACRO_CALENDAR_FILE, {})
@@ -4704,7 +4951,8 @@ def main():
         f"themes={len((theme_atlas_out or {}).get('themes') or [])}, cards={len(ticker_cards_out or {})}, "
         f"rs_bench={rs_benchmarks_out.get('source', 'none')}(n1m={rs_benchmarks_out.get('n_1m', 0)},n3m={rs_benchmarks_out.get('n_3m', 0)},n6m={rs_benchmarks_out.get('n_6m', 0)}), "
         f"ledger_days={len(signal_ledger_out.get('days') or {})}, "
-        f"summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}."
+        f"summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}, "
+        f"llm={_LLM_STATS['provider']}({_LLM_STATS['ok']}/{_LLM_STATS['calls']})."
     )
 
 
