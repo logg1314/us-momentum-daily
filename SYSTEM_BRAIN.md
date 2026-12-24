@@ -75,8 +75,9 @@ flowchart LR
 | **`Trading_總庫/`（根目錄）** | `1EQ_OBoq1KhHpjQpi68-_kpRZbGG9MTDG` | 系統總知識庫、`SYSTEM_BRAIN.md`、`QM_Daily_Report_YYYYMMDD.pdf`、`QM_Weekly_Journal_YYYYMMDD.pdf` 歸檔 |
 | **`Paper_Trading_Lab/`（雲端記憶庫）** | `1Egobzzaq4MoVSGPBOkiVaKWiiuxEjcIT` | 位於 `Trading_總庫/trading idea/Paper_Trading_Lab/`；存放 `AI_Context_LATEST.json`、`Holdings_OHLCV_LATEST.json`、`Trade_Notes_LATEST.json`、`QM_Screener_LATEST.xlsx`、`Paper_Diary_LATEST.md` 及 `Archive/`、`Diary/` |
 | **`QM_Paper_Command_Center`（指令試算表）** | `1jJ7GDm2wqs80Qs1BApVnGryVpa_TvsGV7f8x3Oq3-bs` | Paper Trading 單一真實互動中心：含 `Pending_Orders`、`Control_Queue`、`Ledger_Mirror`、`Daily_Snapshots` 四大分頁 |
-| **`US_Stock_Momentum_Reports_Shared/`** | `1A1h0CjKy2S8O1_wc_kWwD0DYmwVdhEDW` | 每日 16 圖 PDF、雙語 `.txt` 播音稿及週度覆盤暨 COT v2 報告共用資料夾（**嚴禁覆寫舊報告，僅建立新檔**） |
+| **`US_Stock_Momentum_Reports_Shared/`** | `1A1h0CjKy2S8O1_wc_kWwD0DYmwVdhEDW` | 每日 16 圖 PDF、雙語 `.txt` 播音稿及週度覆盤暨 COT v2 報告共用成品夾（**嚴禁覆寫舊報告，僅建新檔；不混入 `.md`**） |
 | **`02_盤前盤後速報_Pre_Post_Market/`** | `15wxAdFxXeiBFXqCTwGa8CecY1KxMkGtX` | 每日 `US_Market_PreMarket_YYYYMMDD` 及 `US_Market_PostClose_YYYYMMDD` PDF 與雙語播音稿歸檔 |
+| **`03_每日報告文字檔_Daily_Reports_MD/`** | `1S2_pzRrOWrf7erbhmZyisRySW4WIv69R` | 位於 `Trading_總庫/` 下之獨立子資料夾；專門存檔每日 16 圖動能報告、盤前／盤後速報及週度覆盤之 `.md` 文字版（按日期 `YYYYMMDD` 建新檔、永不覆寫舊檔），方便其他 AI 對話直接讀取 |
 | **Google Sheet 動量總表** | `1_xv9pPrxhx9A4OyhrvyTTJuKNXk8rn0m-eAWvnbdXWI` | 16 圖報告讀取 `Assets`、`Structure`、`Industry` 三分頁，強制核對儲存格 `C3` 日期 |
 | **Stockbee Market Monitor** | `1O6OhS7ciA8zwfycBfGPbP2fWJnR0pn2UUvFZVDP9jpE` | 提取 `2026` 分頁之 `4% 升跌家數`、`5D/10D Ratio`、`Q±25%`、`T2108` 及 `S&P` 官方收市點數 |
 
@@ -254,7 +255,7 @@ flowchart LR
   1. **`logg@mansteel-hk.com`**：香港繁體中文摘要 ＋ PDF ＋ 粵語播音稿 `.txt`
   2. **`bentrade9527@gmail.com`**：英文摘要 ＋ PDF ＋ 英文播音稿 `.txt`
   * **強制置頂連結**：每封電郵正文最上方必須附互動戰情室直達連結 `https://logg1314.github.io/us-momentum-daily/`。
-* **Drive 報告歸檔與對話交付**：日常研究報告資料夾只上傳 PDF、`.txt` 播音稿及 `.xlsx`（不將日常報告草稿 `.md` 混入共用報告夾，且永不覆寫歷史戰報）；對話回覆保持精簡廣東話實戰風格（頂部附檔案標籤與連結 ＋ 3 點核心市況 ＋ 焦點標的實戰表；大改動交付完整檔案，小改動給精簡補丁，不貼長篇刷屏代碼）。
+* **Drive 報告歸檔與對話交付**：共用研究報告資料夾（`US_Stock_Momentum_Reports_Shared/`）根目錄只上傳 PDF、`.txt` 播音稿及 `.xlsx` 最終成品，不混入 `.md`；每日報告之 `.md` 文字檔一律另存至獨立子資料夾 `Trading_總庫/03_每日報告文字檔_Daily_Reports_MD/`（ID：`1S2_pzRrOWrf7erbhmZyisRySW4WIv69R`），按日期 `YYYYMMDD` 建新檔、永不覆寫歷史戰報，方便其他 Gemini 對話直接讀取；對話回覆保持精簡廣東話實戰風格（頂部附檔案標籤與連結 ＋ 3 點核心市況 ＋ 焦點標的實戰表；大改動交付完整檔案，小改動給精簡補丁，不貼長篇刷屏代碼）。
 * **戰報點名自動覆盤連動**：每日與 16 圖動能報告點名股由戰情室 `data/report_calls_ledger.json`（「報告點名成績表」）自動索引追蹤 `T+5 / T+10 / T+20 vs SPY` 勝率與超額回報，供客觀檢討。
 
 ---
