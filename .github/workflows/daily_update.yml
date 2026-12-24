@@ -4,7 +4,8 @@ on:
   repository_dispatch:
     types: [screener_completed]
   schedule:
-    - cron: "47 22 * * 1-5" # 後備排程：HKT 06:47（星期二至六，避開整點排程塞車）
+    - cron: "47 22 * * 1-5" # 後備排程 1：HKT 06:47（星期二至六，避開整點排程塞車）
+    - cron: "52 0 * * 2-6"  # 後備排程 2：HKT 08:52（星期二至六，防止 GitHub 晚間排程塞車丟失）
   workflow_dispatch:
 
 permissions:
@@ -26,12 +27,75 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Check if scheduled backup is already up to date
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+
+          out_path = os.environ.get("GITHUB_OUTPUT", "")
+          def emit(skip_flag):
+              if out_path:
+                  with open(out_path, "a", encoding="utf-8") as fh:
+                      fh.write(f"skip={'true' if skip_flag else 'false'}\n")
+
+          if os.environ.get("EVENT_NAME") != "schedule":
+              emit(False)
+              raise SystemExit(0)
+
+          try:
+              with open("data/summary.json", "r", encoding="utf-8") as fh:
+                  s = json.load(fh)
+              cur_date = str(s.get("latest_date") or "").strip()
+              dh = s.get("data_health") or {}
+              scr_stale = bool(dh.get("screener_stale", True))
+              api_key = os.environ.get("MASSIVE_API_KEY", "").strip()
+              if not cur_date or scr_stale or not api_key:
+                  emit(False)
+                  raise SystemExit(0)
+
+              et = ZoneInfo("America/New_York")
+              now_et = datetime.now(et)
+              today_et = now_et.date().isoformat()
+              start_d = (now_et.date() - timedelta(days=14)).isoformat()
+              url = f"https://api.massive.com/v2/aggs/ticker/SPY/range/1/day/{start_d}/{today_et}?adjusted=true&sort=asc&limit=20&apiKey={api_key}"
+              with urllib.request.urlopen(url, timeout=20) as resp:
+                  bars = (json.loads(resp.read().decode("utf-8")) or {}).get("results") or []
+              half_days = {"2026-11-27", "2026-12-24", "2027-07-02", "2027-11-26"}
+              closed_dates = []
+              for b in bars:
+                  bd = datetime.fromtimestamp(b["t"] / 1000.0, tz=timezone.utc).date().isoformat()
+                  if bd < today_et:
+                      closed_dates.append(bd)
+                  elif bd == today_et:
+                      cutoff = (13, 30) if bd in half_days else (16, 30)
+                      if (now_et.hour, now_et.minute) >= cutoff:
+                          closed_dates.append(bd)
+              latest_us = closed_dates[-1] if closed_dates else ""
+              if latest_us and cur_date == latest_us:
+                  print(f"✅ [Backup Schedule Guard] summary.json 已同步最新收市日 ({latest_us}) 且 Screener 無落後，跳過重覆後備排程。")
+                  emit(True)
+              else:
+                  print(f"ℹ️ [Backup Schedule Guard] 需要更新：summary={cur_date}, latest_us={latest_us}, screener_stale={scr_stale}")
+                  emit(False)
+          except Exception as exc:
+              print(f"WARN [Backup Schedule Guard]: {exc} -> 繼續執行更新")
+              emit(False)
+          PY
+
       - name: Install dependencies
+        if: steps.guard.outputs.skip != 'true'
         run: |
           python -m pip install --upgrade pip
           pip install yfinance
 
       - name: Run V5.9 War Room update script
+        if: steps.guard.outputs.skip != 'true'
         env:
           MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -44,6 +108,7 @@ jobs:
         run: python update_report.py
 
       - name: Commit and push updated data
+        if: steps.guard.outputs.skip != 'true'
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
