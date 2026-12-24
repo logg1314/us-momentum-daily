@@ -1908,8 +1908,8 @@
                   <div id="g08-core-g3-fill" class="relative overflow-hidden w-full h-full g08-poly-bl bg-[#29A8DF] flex flex-col items-center justify-center px-2 pt-2">
                     <canvas id="g08-cvs-g3" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
                     <div class="relative z-10 flex flex-col items-center text-center">
-                      <div id="g08-core-g3-title" class="text-xs sm:text-sm font-black tracking-wider text-[#050706] leading-tight">PORTFOLIO · 3</div>
-                      <div id="g08-core-g3-val" class="text-xs font-extrabold text-[#050706] mt-1">私密 0/0 潛水</div>
+                      <div id="g08-core-g3-title" class="text-xs sm:text-sm font-black tracking-wider text-[#050706] leading-tight">BREAKOUT · 3</div>
+                      <div id="g08-core-g3-val" class="text-xs font-extrabold text-[#050706] mt-1">載入兌現率...</div>
                     </div>
                   </div>
                 </button>
@@ -1930,7 +1930,7 @@
               <div class="relative z-10 h-[32px] mt-1 border-t border-[#EA8C1E] bg-[#0B0F0D] px-2 flex items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-[#EA8C1E] font-bold shrink-0">rule:</span>
-                  <span id="g08-verdict-bar" class="text-amber-200 truncate">點任何一核可查看明細，或於 PORTFOLIO·3 自檢私密持倉</span>
+                  <span id="g08-verdict-bar" class="text-amber-200 truncate">點任何一核可查看明細（第三核已鎖定方案 A · 突破兌現率）</span>
                 </div>
                 <span class="text-slate-400 shrink-0 hidden sm:inline">點擊三核查看明細</span>
               </div>
@@ -1941,7 +1941,7 @@
                   <span id="g08-modal-name" class="text-xs sm:text-sm font-black tracking-wider text-[#EA8C1E]">CORE DETAIL</span>
                   <button type="button" id="g08-modal-close" class="px-1.5 text-xs font-black text-[#EA8C1E] hover:text-white">✕</button>
                 </div>
-                <div class="flex-1 p-3 flex flex-col items-center justify-center text-center space-y-2.5 overflow-hidden">
+                <div class="flex-1 p-3 flex flex-col items-center justify-start text-center space-y-2.5 overflow-y-auto">
                   <div id="g08-modal-stamp" class="border-2 border-[#EF4444] px-4 py-1 text-base font-black tracking-[0.25em] text-[#EF4444]">拒 絶</div>
                   <div id="g08-modal-body" class="w-full text-xs text-amber-100 leading-relaxed space-y-2"></div>
                 </div>
@@ -9300,7 +9300,9 @@ function renderScreenerTab() {
           ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400 text-amber-200 text-[10px] font-extrabold">⚠️ GATE限≤0.25%</span>'
           : '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/70 text-rose-200 text-[10px] font-extrabold">🚫 GATE禁追突破</span>';
       } else if (g08D.verdictKey === "PORTFOLIO_BRAKE") {
-        g08Badge = '<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 border border-yellow-400/60 text-yellow-200 text-[10px] font-extrabold">🟡 倉位煞車</span>';
+        g08Badge = (ordType === "RECLAIM_ZONE")
+          ? '<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 border border-yellow-400/60 text-yellow-200 text-[10px] font-extrabold">🟡 突破煞車·回踩≤0.25%</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/70 text-rose-200 text-[10px] font-extrabold">🚫 突破煞車·禁追高</span>';
       }
     }
     var trKey = String(trackLbl).replace(/\s+/g, "_");
@@ -12070,7 +12072,7 @@ function triggerBlastGateOpen() {
   var GLITCH_LINES = [
     "WARNING: BREADTH·2 COMPROMISED",
     "MOMENTUM·1 STATUS: BREACHED",
-    "PORTFOLIO·3 CHECK: LOCKED",
+    "BREAKOUT·3 FT RATE: LOCKED",
     "RISK OVERRIDE IN PROGRESS",
     "SIGNAL HALT"
   ];
@@ -12268,11 +12270,12 @@ function triggerBlastGateOpen() {
       if (sortedKeys[i] < tradeDate) { prevRep = map[sortedKeys[i]]; break; }
     }
 
-    var g1 = null, g2 = null, g4 = null, g3Obj = null, liqN = 2600, r5 = 1.0, refG3 = { open_positions: 0, underwater_positions: 0, closed: false }, sourceLbl = "REAL_DATA";
+    var g1 = null, g2 = null, g4 = null, g3Ft = null, g3Obj = null, liqN = 2600, r5 = 1.0, refG3 = { open_positions: 0, underwater_positions: 0, closed: false }, sourceLbl = "REAL_DATA";
     if (src && src.gate1_breadth) {
       g1 = src.gate1_breadth;
       g2 = src.gate2_momentum_crash || {};
       g4 = src.gate4_cap_divergence || {};
+      g3Ft = src.gate3_breakout_ft || null;
       g3Obj = src.gate3_objective_fallback || null;
       liqN = Number(src.liquid_universe_count || 2600);
       refG3 = src.gate3_paper_lab_ref || refG3;
@@ -12335,6 +12338,7 @@ function triggerBlastGateOpen() {
       r5: r5,
       g1: g1,
       g2: g2,
+      g3Ft: g3Ft,
       g3Obj: g3Obj,
       g4: g4,
       refG3: refG3,
@@ -12343,14 +12347,14 @@ function triggerBlastGateOpen() {
         g1: !!(pDay && pDay.g1_closed),
         g1Net: pDay ? pDay.g1_net_pct : null,
         g2: !!(pDay && pDay.g2_closed),
-        g3: !!g3PrevClosed
+        g3: Boolean((pDay && pDay.g3_closed != null) ? pDay.g3_closed : ((g3Ft && g3Ft.prev_closed != null) ? g3Ft.prev_closed : g3PrevClosed))
       }
     };
   }
 
   function g08ComputeDecision() {
     var d = g08Data || extractGate08Data(CURRENT_REPORT);
-    var g1 = d.g1 || {}, g2 = d.g2 || {}, g4 = d.g4 || {}, g3Obj = d.g3Obj || null;
+    var g1 = d.g1 || {}, g2 = d.g2 || {}, g4 = d.g4 || {}, g3Ft = d.g3Ft || null, g3Obj = d.g3Obj || null;
     var g1Net = Number(g1.net_pct != null ? g1.net_pct : 0);
     var g1Closed = Boolean(g1.closed != null ? g1.closed : (g1Net < -2.0));
     var g1Extreme = Boolean(g1.extreme_closed != null ? g1.extreme_closed : (g1Net < -4.0));
@@ -12359,10 +12363,20 @@ function triggerBlastGateOpen() {
     var g2Catchdown = Boolean(g2.catchdown_amber);
     var g2Hyst = Boolean(g2.hysteresis_locked);
     var g3PrivateActive = g3State.open >= 4;
-    var g3ObjState = (g3Obj && g3Obj.state) ? String(g3Obj.state) : "STANDBY";
-    var g3Closed = g3PrivateActive ? ((g3State.underwater / g3State.open) >= 0.5) : (g3ObjState === "SQUAT_ALERT");
-    var g3Standby = !g3PrivateActive && g3ObjState === "STANDBY";
-    var g3Source = g3PrivateActive ? "private" : (g3Obj ? "signal_benchmark_ledger" : "standby");
+    var g3PrivateWarn = g3PrivateActive && ((g3State.underwater / g3State.open) >= 0.5);
+    var isOptionA = Boolean(g3Ft && g3Ft.engine === "OPTION_A_V27");
+    var g3Amber = false, g3Closed = false, g3Standby = false, g3Source = "standby";
+    if (isOptionA) {
+      g3Closed = Boolean(g3Ft.closed);
+      g3Amber = Boolean(!g3Closed && g3Ft.state === "AMBER_WARN");
+      g3Standby = Boolean(g3Ft.state === "STANDBY");
+      g3Source = g3Ft.source || "option_a_breakout_ft";
+    } else {
+      var g3ObjState = (g3Obj && g3Obj.state) ? String(g3Obj.state) : "STANDBY";
+      g3Closed = g3PrivateActive ? g3PrivateWarn : (g3ObjState === "SQUAT_ALERT");
+      g3Standby = !g3PrivateActive && g3ObjState === "STANDBY";
+      g3Source = g3PrivateActive ? "private" : (g3Obj ? "signal_benchmark_ledger" : "standby");
+    }
     var g4State = String(g4.state || (g4.mean_reversion_closed ? "CAP_DIVERGENCE" : "DUAL_BULL"));
     var g4Closed = g4State === "CAP_DIVERGENCE" || g4State === "BELOW_SMA200";
     var closedCnt = (g1Closed ? 1 : 0) + (g2Closed ? 1 : 0) + (g3Closed ? 1 : 0);
@@ -12373,9 +12387,12 @@ function triggerBlastGateOpen() {
     var color = "#29A8DF";
     var subCls = "text-sky-200";
     var pulse = false;
-    var ruleText = "三核全過：[BREADTH·2] 開放 · [MOMENTUM·1] 正常 · [PORTFOLIO·3] " + (g3PrivateActive ? "私密達標" : (g3Standby ? "待命(客觀基準不足)" : "基準通過"));
+    var privAdv = (isOptionA && g3PrivateWarn) ? (" ｜ ⚠ 私密倉提醒：" + g3State.underwater + "/" + g3State.open + " 潛水") : "";
+    var ruleText = isOptionA
+      ? ("三核全過：[BREADTH·2] 開放 · [MOMENTUM·1] 正常 · [BREAKOUT·3] 兌現 " + (g3Ft.follow_through_pct != null ? (g3Ft.follow_through_pct + "%") : "待命") + privAdv)
+      : ("三核全過：[BREADTH·2] 開放 · [MOMENTUM·1] 正常 · [PORTFOLIO·3] " + (g3PrivateActive ? "私密達標" : (g3Standby ? "待命(客觀基準不足)" : "基準通過")));
 
-    if (closedCnt >= 2 || g2Closed || (g1Closed && (ruleMode === "strict" || g1Extreme))) {
+    if (closedCnt >= 2 || g2Closed || (g1Closed && (ruleMode === "strict" || g1Extreme)) || (g3Closed && ruleMode === "strict")) {
       verdictKey = "HARD_LOCK";
       kanji = "拒 絶";
       sub = closedCnt >= 3 ? "三核全封 · 0單" : (closedCnt >= 2 ? "雙核封殺 · 0單" : (g2Closed ? (g2Hyst ? "遲滯鎖倉 · 0單" : "動量崩潰 · 0單") : (g1Extreme ? "極端破底 · 0單" : "嚴格落閘 · 0單")));
@@ -12383,8 +12400,8 @@ function triggerBlastGateOpen() {
       subCls = "text-rose-200";
       pulse = true;
       ruleText = closedCnt >= 2
-        ? "雙重/多重封殺：[BREADTH·2]/[MOMENTUM·1]/[PORTFOLIO·3] 100% 停手並取消未觸發掛單！"
-        : (g2Closed ? "[MOMENTUM·1] 動量崩潰" + (g2Hyst ? "(P5→P12遲滯未解鎖)" : "") + "：機構集中拋售領頭股，五軌全停！" : "[BREADTH·2] 極端破底 / 嚴格模式落閘 (< -4% 或嚴格)：0 新單保本");
+        ? "雙重/多重封殺：[BREADTH·2]/[MOMENTUM·1]/[BREAKOUT·3] 100% 停手並取消未觸發掛單！"
+        : (g2Closed ? "[MOMENTUM·1] 動量崩潰" + (g2Hyst ? "(P5→P12遲滯未解鎖)" : "") + "：機構集中拋售領頭股，五軌全停！" : (g3Closed ? "[BREAKOUT·3] 嚴格模式落閘：突破失敗率 " + g3Ft.fail_rate_pct + "%，0 新單保本" : "[BREADTH·2] 極端破底 / 嚴格模式落閘 (< -4% 或嚴格)：0 新單保本"));
     } else if (g1Closed && ruleMode === "v24") {
       verdictKey = "RESTRICTED";
       kanji = "制 限";
@@ -12397,24 +12414,27 @@ function triggerBlastGateOpen() {
     } else if (g3Closed) {
       verdictKey = "PORTFOLIO_BRAKE";
       kanji = "警 戒";
-      sub = "倉位煞車 · 汰弱留強";
+      sub = isOptionA ? "突破煞車 · 回踩≤0.25%" : "倉位煞車 · 汰弱留強";
       color = "#EAB308";
       subCls = "text-yellow-200";
-      ruleText = g3PrivateActive
-        ? "僅 [PORTFOLIO·3] 警戒：大市未壞但私密倉 " + g3State.underwater + "/" + g3State.open + " 潛水，先清弱股！"
-        : "僅 [PORTFOLIO·3] 客觀基準警戒：近期信號 " + (g3Obj ? g3Obj.failed_count + "/" + g3Obj.sample_size : "") + " 破位，控注碼至≤0.25%！";
-    } else if (g1Resolving || g2Catchdown) {
-      sub = g2Catchdown ? "5日急回警戒 · 控倉" : "修復觀察中 · 0.35–0.50%";
-      ruleText = (g1Resolving ? "[BREADTH·2] 剛脫離破底區 (觀察確認中) " : "") + (g2Catchdown ? "[MOMENTUM·1] 5日補跌警戒 (Amber) " : "") + "｜ 維持紀律掛單";
+      ruleText = isOptionA
+        ? "[BREAKOUT·3] 成熟突破失敗率 " + g3Ft.fail_rate_pct + "%（≥60% 連2日鎖倉／<45%解鎖）：禁追高，僅回踩/EP ≤0.25%！"
+        : (g3PrivateActive
+            ? "僅 [PORTFOLIO·3] 警戒：大市未壞但私密倉 " + g3State.underwater + "/" + g3State.open + " 潛水，先清弱股！"
+            : "僅 [PORTFOLIO·3] 客觀基準警戒：近期信號 " + (g3Obj ? g3Obj.failed_count + "/" + g3Obj.sample_size : "") + " 破位，控注碼至≤0.25%！");
+    } else if (g1Resolving || g2Catchdown || g3Amber) {
+      sub = g3Amber ? "突破首日警戒 · 控倉" : (g2Catchdown ? "5日急回警戒 · 控倉" : "修復觀察中 · 0.35–0.50%");
+      ruleText = (g1Resolving ? "[BREADTH·2] 剛脫離破底區 (觀察確認中) " : "") + (g2Catchdown ? "[MOMENTUM·1] 5日補跌警戒 (Amber) " : "") + (g3Amber ? "[BREAKOUT·3] 首日突破失敗率 ≥60%（連2日先鎖倉） " : "") + "｜ 維持紀律掛單" + privAdv;
     }
 
     var buyStopAllowed = verdictKey === "OPEN";
-    var reclaimAllowed = (verdictKey === "OPEN") || (verdictKey === "RESTRICTED" && d.r5 >= 1.5);
+    var reclaimAllowed = (verdictKey === "OPEN") || (verdictKey === "PORTFOLIO_BRAKE") || (verdictKey === "RESTRICTED" && d.r5 >= 1.5);
     return {
       d: d, mode: ruleMode,
       g1Closed: g1Closed, g1Extreme: g1Extreme, g1Resolving: g1Resolving,
       g2Closed: g2Closed, g2Catchdown: g2Catchdown, g2Hyst: g2Hyst,
-      g3Closed: g3Closed, g3Standby: g3Standby, g3Source: g3Source, g3PrivateActive: g3PrivateActive, g3Streak4: g3Streak4,
+      g3Closed: g3Closed, g3Amber: g3Amber, g3Standby: g3Standby, g3Source: g3Source,
+      g3IsOptionA: isOptionA, g3PrivateActive: g3PrivateActive, g3PrivateWarn: g3PrivateWarn, g3Streak4: g3Streak4,
       g4Closed: g4Closed, g4State: g4State,
       g3Open: g3State.open, g3Underwater: g3State.underwater,
       verdictKey: verdictKey, kanji: kanji, sub: sub, color: color, subCls: subCls, pulse: pulse, ruleText: ruleText,
@@ -12435,6 +12455,14 @@ function triggerBlastGateOpen() {
       var sp = Number(d.g2.top10_vs_all_median_pct || 0);
       return "P" + Math.round(d.g2.percentile_3y) + " (" + (sp >= 0 ? "+" : "") + sp.toFixed(1) + "%)" + (res.g2Catchdown ? " ⚠" : (res.g2Hyst ? " 🔒" : ""));
     }
+    if (d.g3Ft && d.g3Ft.engine === "OPTION_A_V27") {
+      if ((d.g3Ft.sample_size || 0) >= 12) {
+        if (d.g3Ft.closed) return "失敗 " + d.g3Ft.fail_rate_pct + "% 🔒";
+        if (d.g3Ft.state === "AMBER_WARN") return "失敗 " + d.g3Ft.fail_rate_pct + "% ⚠";
+        return "兌現 " + d.g3Ft.follow_through_pct + "% (" + d.g3Ft.sample_size + ")";
+      }
+      return "待命 (" + (d.g3Ft.sample_size || 0) + "/12)";
+    }
     if (res.g3PrivateActive) return "私密 " + g3State.underwater + "/" + g3State.open + " 潛水";
     if (d.g3Obj && d.g3Obj.sample_size >= 4) {
       return "基準 " + d.g3Obj.failed_count + "/" + d.g3Obj.sample_size + " 失敗" + (d.g3Obj.state === "SQUAT_ALERT" ? " ⚠" : "");
@@ -12451,7 +12479,7 @@ function triggerBlastGateOpen() {
   function coreVisualState(id, res) {
     if (coreClosed(id, res)) return "red";
     if (id === "g3" && res.g3Standby) return "slate";
-    if ((id === "g1" && res.g1Resolving) || (id === "g2" && res.g2Catchdown)) return "amber";
+    if ((id === "g1" && res.g1Resolving) || (id === "g2" && res.g2Catchdown) || (id === "g3" && res.g3Amber)) return "amber";
     return "blue";
   }
 
@@ -12983,35 +13011,56 @@ function triggerBlastGateOpen() {
           + '<p class="text-amber-300 text-xs">跌入紅區 (≤P5) 代表機構集中拋售領頭股，五軌 100% 停手；須回到 ≥P12 先重新開閘。</p>';
       }
     } else {
-      hdr.textContent = "PORTFOLIO · 3 // 私密倉位 + 客觀信號基準核 (V2.6)";
+      hdr.textContent = "BREAKOUT · 3 // 突破兌現率核 (V2.7 · 方案 A 正式啟用)";
       var refO = (d.refG3 && d.refG3.open_positions) || 0;
       var refU = (d.refG3 && d.refG3.underwater_positions) || 0;
-      var obj = d.g3Obj || null;
-      var objHtml = obj
-        ? ('<div class="p-2 rounded bg-[#0c1510] border border-[#243B2E] text-[11px] text-slate-300 space-y-0.5">'
-           + '<div><b>客觀基準 fallback</b>（信號基準帳最近 ' + (obj.sample_size || 0) + ' 單 Tier S/A）：'
-           + '<b class="' + (obj.state === "SQUAT_ALERT" ? "text-rose-300" : (obj.state === "PASS" ? "text-sky-300" : "text-slate-400")) + '">' + (obj.failed_count || 0) + '/' + (obj.sample_size || 0) + ' 破位 (' + (obj.state || "STANDBY") + ')</b></div>'
-           + (Array.isArray(obj.recent_signals) && obj.recent_signals.length
-              ? ('<div class="text-[10px] text-slate-400 truncate">' + obj.recent_signals.slice(0, 8).map(function(s) { return s.ticker + (s.failed ? "✕" : "✓"); }).join(" · ") + '</div>')
-              : '')
-           + '<div class="text-[10px] text-slate-400">私密持倉未滿 4 隻時，自動採用上述客觀基準或顯示「待命(深灰)」，避免假亮藍。</div></div>')
-        : '<div class="text-[11px] text-slate-400">私密持倉未滿 4 隻且未載入客觀基準時，顯示「待命 (深灰)」。</div>';
-      body.innerHTML =
-        '<p class="text-slate-300">私密條件：持倉 <b>&ge; 4 隻</b> 且 <b>&ge; 50% 潛水</b>（只存本機，絕不上傳）。</p>'
-        + '<div class="flex flex-wrap items-center justify-center gap-4 py-0.5">'
-        + '<div class="flex items-center gap-2"><span>持倉數:</span>'
-        + '<button type="button" onclick="g08AdjPrivate(\'open\',-1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">−</button>'
-        + '<b class="text-white text-sm">' + g3State.open + '</b>'
-        + '<button type="button" onclick="g08AdjPrivate(\'open\',1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">+</button></div>'
-        + '<div class="flex items-center gap-2"><span>潛水數:</span>'
-        + '<button type="button" onclick="g08AdjPrivate(\'uw\',-1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">−</button>'
-        + '<b class="text-rose-300 text-sm">' + g3State.underwater + '</b>'
-        + '<button type="button" onclick="g08AdjPrivate(\'uw\',1)" class="px-2 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">+</button></div></div>'
-        + '<div class="flex flex-wrap items-center justify-center gap-2">'
-        + '<button type="button" onclick="g08ToggleStreak4()" class="px-2.5 py-1 rounded border text-xs font-bold ' + (g3Streak4 ? 'border-amber-400 bg-amber-950/50 text-amber-200' : 'border-[#243B2E] bg-[#132019] text-slate-300') + '">' + (g3Streak4 ? '☑' : '☐') + ' 連輸 ≥4 單 (0.5x 縮注)</button>'
-        + '<button type="button" onclick="g08SyncPaperCount()" class="px-2.5 py-1 rounded border border-[#243B2E] bg-[#132019] text-emerald-300 text-xs font-bold">同步 AI 模擬倉 (' + refU + '/' + refO + ')</button></div>'
-        + objHtml
-        + (window.v62RenderGate3BacktestHtml ? window.v62RenderGate3BacktestHtml() : "");
+      var ft = d.g3Ft || null;
+      var optAHtml = "";
+      if (ft && ft.engine === "OPTION_A_V27") {
+        var srcLbl = ft.source === "paper_ledger_3_18d" ? "Screener 帳本" : "482 股宇宙即時掃描";
+        var hBars = (ft.history_20d || []).slice(-20).map(function(pt) {
+          var frV = Number(pt[1] || 0);
+          var lk = !!pt[2];
+          var bh = Math.max(4, Math.min(30, Math.round(frV * 0.42)));
+          var bCol = lk ? "#EF4444" : (frV >= 60 ? "#F59E0B" : (frV < 45 ? "#10B981" : "#38BDF8"));
+          return '<div class="w-2 rounded-t" style="height:' + bh + 'px;background:' + bCol + '" title="' + pt[0] + ': 失敗率 ' + frV + '% ' + (lk ? '(鎖倉)' : '(開閘)') + '"></div>';
+        }).join("");
+        var sigChips = (ft.recent_signals || []).slice(0, 10).map(function(s) {
+          var cls = s.failed ? "bg-rose-950/70 border-rose-500/60 text-rose-200" : "bg-emerald-950/60 border-emerald-500/50 text-emerald-200";
+          var rTxt = (s.r_now != null) ? (" " + (s.r_now >= 0 ? "+" : "") + s.r_now + "R") : "";
+          return '<span class="px-1.5 py-0.5 rounded border text-[10px] font-mono-hud ' + cls + '" title="' + (s.date || '') + ' ' + (s.setup || '') + ' (' + (s.reason || '') + ')">' + (s.ticker || '') + (s.failed ? "✕" : "✓") + rTxt + '</span>';
+        }).join(" ");
+        optAHtml = '<div class="p-2.5 rounded bg-[#0c1510] border border-[#243B2E] text-[11px] space-y-2">'
+          + '<div class="grid grid-cols-3 gap-1.5 font-mono-hud text-center">'
+          + '<div class="p-1.5 rounded bg-[#070d0a] border border-[#1d2e26]"><div class="text-[9px] text-slate-400">成熟樣本 (3–18D)</div><div class="text-sm font-black text-white">' + (ft.sample_size || 0) + '</div></div>'
+          + '<div class="p-1.5 rounded bg-[#070d0a] border border-emerald-600/40"><div class="text-[9px] text-emerald-300">兌現率</div><div class="text-sm font-black text-emerald-300">' + (ft.follow_through_pct != null ? (ft.follow_through_pct + '%') : '—') + '</div></div>'
+          + '<div class="p-1.5 rounded bg-[#070d0a] border border-rose-500/40"><div class="text-[9px] text-rose-300">失敗率</div><div class="text-sm font-black ' + (ft.closed ? 'text-rose-400' : 'text-amber-200') + '">' + (ft.fail_rate_pct != null ? (ft.fail_rate_pct + '% (' + ft.failed_count + '/' + ft.sample_size + ')') : '—') + '</div></div>'
+          + '</div>'
+          + '<div class="text-[10px] text-slate-300">來源：<b>' + srcLbl + '</b> ｜ 遲滯規則：<b>&ge;60% 連2日落閘 ／ &lt;45% 解鎖</b>（目前連 ' + (ft.fail_streak || 0) + ' 日）</div>'
+          + (hBars ? '<div class="space-y-0.5"><div class="text-[9px] text-slate-400">近 20 日突破失敗率走勢（紅=鎖倉 · 黃=≥60%警戒 · 藍=正常 · 綠=&lt;45%）</div><div class="flex items-end justify-center gap-1 h-8 pt-1 border-b border-slate-700">' + hBars + '</div></div>' : '')
+          + (sigChips ? '<div class="flex flex-wrap justify-center gap-1">' + sigChips + '</div>' : '')
+          + '</div>';
+      } else {
+        var obj = d.g3Obj || null;
+        optAHtml = obj
+          ? ('<div class="p-2 rounded bg-[#0c1510] border border-[#243B2E] text-[11px] text-slate-300">歷史快照（V2.6 基準）：<b>' + (obj.failed_count || 0) + '/' + (obj.sample_size || 0) + ' 破位 (' + (obj.state || "STANDBY") + ')</b></div>')
+          : '<div class="text-[11px] text-slate-400">暫未載入突破兌現率數據。</div>';
+      }
+      var privHtml = '<div class="p-2 rounded bg-[#09110d] border border-[#1d2e26] text-[10px] text-slate-300 space-y-1.5">'
+        + '<div class="font-bold text-slate-200">個人私密倉位自檢（本機選用 · 僅作提醒，唔覆寫正式第三核）</div>'
+        + '<div class="flex flex-wrap items-center justify-center gap-3">'
+        + '<div class="flex items-center gap-1.5"><span>持倉:</span>'
+        + '<button type="button" onclick="g08AdjPrivate(\'open\',-1)" class="px-1.5 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">−</button>'
+        + '<b class="text-white">' + g3State.open + '</b>'
+        + '<button type="button" onclick="g08AdjPrivate(\'open\',1)" class="px-1.5 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">+</button></div>'
+        + '<div class="flex items-center gap-1.5"><span>潛水:</span>'
+        + '<button type="button" onclick="g08AdjPrivate(\'uw\',-1)" class="px-1.5 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">−</button>'
+        + '<b class="text-rose-300">' + g3State.underwater + '</b>'
+        + '<button type="button" onclick="g08AdjPrivate(\'uw\',1)" class="px-1.5 py-0.5 border border-[#EA8C1E] text-[#EA8C1E] font-bold">+</button></div>'
+        + '<button type="button" onclick="g08ToggleStreak4()" class="px-2 py-0.5 rounded border font-bold ' + (g3Streak4 ? 'border-amber-400 bg-amber-950/50 text-amber-200' : 'border-[#243B2E] bg-[#132019] text-slate-300') + '">' + (g3Streak4 ? '☑' : '☐') + ' 連輸≥4單(0.5x)</button>'
+        + '<button type="button" onclick="g08SyncPaperCount()" class="px-2 py-0.5 rounded border border-[#243B2E] bg-[#132019] text-emerald-300 font-bold">同步模擬倉(' + refU + '/' + refO + ')</button>'
+        + '</div></div>';
+      body.innerHTML = optAHtml + privHtml + (window.v62RenderGate3BacktestHtml ? window.v62RenderGate3BacktestHtml() : "");
     }
     modal.classList.remove("hidden");
   }
@@ -15597,7 +15646,7 @@ bootApp();
     var rows = bt.results.map(function(r) {
       var isA = r.key === "A";
       var isB = r.key === "B";
-      var badge = isA ? ' <span class="text-emerald-300 font-extrabold">★推薦</span>' : (isB ? ' <span class="text-sky-300 font-bold">防守王</span>' : '');
+      var badge = isA ? ' <span class="text-emerald-300 font-extrabold">✅ 正式啟用</span>' : (isB ? ' <span class="text-sky-300 font-bold">防守王</span>' : '');
       var cs = (bt.current_state && bt.current_state[r.key]) ? bt.current_state[r.key] : null;
       var stTxt = cs ? (cs.closed ? '<span class="text-rose-300">落閘</span>' : '<span class="text-emerald-300">開閘</span>') : '—';
       return '<tr class="border-b border-[#1c2e24] ' + (isA ? 'bg-emerald-950/25' : '') + '">'
@@ -15611,7 +15660,7 @@ bootApp();
         + '<td class="py-1 px-1 text-center">' + stTxt + '</td></tr>';
     }).join("");
     return '<div class="mt-2 pt-2 border-t border-[#243B2E] text-[10px] space-y-1">'
-      + '<div class="flex flex-wrap items-center justify-between gap-1"><b class="text-[#E5C158]">🧪 Colab 因果回測對比 (' + escV62(bt.period) + ')</b><span class="text-slate-400">待你揀邊個做正式第三核</span></div>'
+      + '<div class="flex flex-wrap items-center justify-between gap-1"><b class="text-[#E5C158]">🧪 Colab 因果回測對比 (' + escV62(bt.period) + ')</b><span class="text-emerald-300 font-bold">已鎖定方案 A 為正式第三核</span></div>'
       + '<div class="overflow-x-auto"><table class="w-full font-mono-hud"><thead class="text-slate-400 border-b border-[#243B2E]"><tr>'
       + '<th class="text-left py-1 px-1.5">方案</th><th class="text-right px-1">單數</th><th class="text-right px-1">鎖倉%</th><th class="text-right px-1">勝率</th><th class="text-right px-1">總R</th><th class="text-right px-1">最大回撤</th><th class="text-right px-1">R/DD</th><th>今日</th>'
       + '</tr></thead><tbody>' + rows + '</tbody></table></div></div>';
@@ -15740,7 +15789,7 @@ bootApp();
         + '<div class="p-4 space-y-5 text-sm text-slate-200">'
         + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_vcp_breakout.jpg" alt="VCP 波動收縮突破圖解" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-[#E5C158]">① VCP 波動收縮突破（Volatility Contraction Pattern）</h4><p class="text-xs leading-relaxed text-slate-300">強勢股每次回調幅度越嚟越細（例如 -22% → -11% → -4%），同時成交量萎縮到好靜（代表冇人急住沽貨）。當股價帶大成交突破綠虛線 <b>PIVOT</b> 先係買入時機；紅虛線 <b>STOP</b> 放喺近 5 日低位，輸就細注即斬。</p></div></div>'
         + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_pullback_reclaim.jpg" alt="Pullback Reclaim 回踩重上圖解" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-teal-300">② Pullback Reclaim（回踩 21EMA / AVWAP 重上）</h4><p class="text-xs leading-relaxed text-slate-300">唔好喺股價飛到離均線好遠先追！等佢細量回落去 Tiffany 藍 <b>21EMA</b> 同紫色 <b>AVWAP</b> 重合區（Reclaim Zone），出現縮窄轉強陽燭先入場，止損擺喺回踩低位下面，盈虧比遠勝追突破。</p></div></div>'
-        + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_tricore_filter.jpg" alt="GATE-08 三核過濾示意圖" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-cyan-300">③ GATE-08 三核防守閘門（點解有陣時要忍手）</h4><p class="text-xs leading-relaxed text-slate-300">就算個股圖形好靚，如果大市廣度差（Gate 1）或領頭股崩潰（Gate 2）或突破唔兌現（Gate 3 候選），閘門會自動攔截弱信號。新手最大贏錢關鍵往往係喺唔順風嘅日子<b>忍手少輸</b>。</p></div></div>'
+        + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_tricore_filter.jpg" alt="GATE-08 三核過濾示意圖" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-cyan-300">③ GATE-08 三核防守閘門（點解有陣時要忍手）</h4><p class="text-xs leading-relaxed text-slate-300">就算個股圖形好靚，如果大市廣度差（Gate 1）或領頭股崩潰（Gate 2）或突破唔兌現（Gate 3 突破兌現率），閘門會自動攔截弱信號。新手最大贏錢關鍵往往係喺唔順風嘅日子<b>忍手少輸</b>。</p></div></div>'
         + '</div></div>';
       document.body.appendChild(gm);
       gm.addEventListener("click", function(ev) { if (ev.target === gm) gm.classList.add("hidden"); });

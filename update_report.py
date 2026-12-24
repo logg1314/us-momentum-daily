@@ -3877,8 +3877,389 @@ def update_signal_ledger(
     return ledger_out
 
 
+def compute_gate3_breakout_ft_from_candles(
+    candles_dir=CANDLES_DIR,
+    trade_date=None,
+    min_samples=12,
+    lock_thr=0.60,
+    lock_streak_req=2,
+    unlock_thr=0.45,
+):
+    """
+    Pure-Python Option A (V2.7_OPTION_A) causal Breakout Follow-Through Rate engine
+    computed directly from data/candles/*.json (matches backtest_gate3_alternatives.py).
+    Used when screener.json has not yet emitted gate3_breakout_ft (SSOT fallback).
+    """
+    def _empty():
+        return {
+            "engine": "OPTION_A_V27",
+            "source": "candles_universe_3_18d",
+            "window_days": "3..18",
+            "min_samples": int(min_samples),
+            "lock_threshold_pct": round(lock_thr * 100.0, 1),
+            "lock_streak_days": int(lock_streak_req),
+            "unlock_threshold_pct": round(unlock_thr * 100.0, 1),
+            "sample_size": 0,
+            "failed_count": 0,
+            "fail_rate_pct": None,
+            "follow_through_pct": None,
+            "fail_streak": 0,
+            "hysteresis_locked": False,
+            "closed": False,
+            "state": "STANDBY",
+            "prev_closed": False,
+            "prev_fail_rate_pct": None,
+            "history_20d": [],
+            "recent_signals": [],
+        }
+
+    if not candles_dir or not os.path.isdir(candles_dir):
+        return _empty()
+
+    spy_path = os.path.join(candles_dir, "SPY.json")
+    if not os.path.exists(spy_path):
+        return _empty()
+    try:
+        spy_bars = (json.load(open(spy_path, "r", encoding="utf-8")) or {}).get("1D") or []
+    except Exception:
+        return _empty()
+    if trade_date:
+        td_s = str(trade_date)[:10]
+        spy_bars = [b for b in spy_bars if str(b.get("time") or "")[:10] <= td_s]
+    spy_bars = spy_bars[-310:]
+    all_dates = []
+    seen_d = set()
+    for b in spy_bars:
+        ds = str(b.get("time") or "")[:10]
+        if ds and ds not in seen_d:
+            seen_d.add(ds)
+            all_dates.append(ds)
+    all_dates.sort()
+    n_dates = len(all_dates)
+    if n_dates < 230:
+        return _empty()
+    d2i = {d: idx for idx, d in enumerate(all_dates)}
+
+    skip_syms = {
+        "SPY", "QQQ", "IWM", "DIA", "RSP", "VOO", "MAGS", "TLT", "HYG", "SMH", "SOXX", "IGV",
+        "XLK", "XLC", "XLY", "XLI", "XLF", "XLV", "XLE", "XLB", "XLRE", "XLU", "XLP",
+        "UVXY", "VXX", "SQQQ", "TQQQ", "SH", "PSQ", "GLD", "SLV", "USO", "UNG", "UUP",
+        "6A", "6B", "6C", "6E", "6J", "6M", "6N", "6S", "CL", "DXY", "ES", "GC", "HG",
+        "HO", "KC", "MBT", "NG", "NQ", "PA", "PL", "RB", "RTY", "SB", "SI", "YM",
+        "ZB", "ZC", "ZF", "ZN", "ZS", "ZT", "ZW",
+    }
+
+    start_pool_idx = max(205, n_dates - 65)
+    replay_start_idx = max(start_pool_idx + 4, n_dates - 30)
+    k21 = 2.0 / 22.0
+    k50 = 2.0 / 51.0
+
+    # Align per-symbol OHLCV arrays over all_dates (only keep liquid stocks with >=215 valid bars)
+    per_sym = {}
+    r63_by_day = [[] for _ in range(n_dates)]
+    for fn in sorted(os.listdir(candles_dir)):
+        if not fn.endswith(".json"):
+            continue
+        sym = fn[:-5].upper()
+        if sym in skip_syms or (len(sym) >= 2 and sym[0].isdigit()):
+            continue
+        fpath = os.path.join(candles_dir, fn)
+        try:
+            bars = (json.load(open(fpath, "r", encoding="utf-8")) or {}).get("1D") or []
+        except Exception:
+            continue
+        if len(bars) < 215:
+            continue
+        o_arr = [None] * n_dates
+        h_arr = [None] * n_dates
+        l_arr = [None] * n_dates
+        c_arr = [None] * n_dates
+        v_arr = [None] * n_dates
+        valid_cnt = 0
+        for b in bars[-330:]:
+            ds = str(b.get("time") or "")[:10]
+            ti = d2i.get(ds)
+            if ti is None:
+                continue
+            ov = b.get("open")
+            hv = b.get("high")
+            lv = b.get("low")
+            cv = b.get("close")
+            vv = b.get("volume")
+            if ov is None or hv is None or lv is None or cv is None or vv is None:
+                continue
+            try:
+                ov_f, hv_f, lv_f, cv_f, vv_f = float(ov), float(hv), float(lv), float(cv), float(vv)
+            except Exception:
+                continue
+            if cv_f <= 0 or ov_f <= 0:
+                continue
+            o_arr[ti] = ov_f
+            h_arr[ti] = hv_f
+            l_arr[ti] = lv_f
+            c_arr[ti] = cv_f
+            v_arr[ti] = vv_f
+            valid_cnt += 1
+        if valid_cnt < 215:
+            continue
+
+        e21_arr = [None] * n_dates
+        e50_arr = [None] * n_dates
+        s200_arr = [None] * n_dates
+        r63_arr = [None] * n_dates
+        e21_v = None
+        e50_v = None
+        c_win200 = []
+        c_win_all = []
+        for ti in range(n_dates):
+            cv = c_arr[ti]
+            if cv is None:
+                continue
+            e21_v = cv if e21_v is None else (cv * k21 + e21_v * (1.0 - k21))
+            e50_v = cv if e50_v is None else (cv * k50 + e50_v * (1.0 - k50))
+            e21_arr[ti] = e21_v
+            e50_arr[ti] = e50_v
+            c_win200.append(cv)
+            if len(c_win200) > 200:
+                c_win200.pop(0)
+            if len(c_win200) == 200:
+                s200_arr[ti] = sum(c_win200) / 200.0
+            c_win_all.append((ti, cv))
+            # Match 63-bar shift on aligned index
+            if ti >= 63 and c_arr[ti - 63] is not None and c_arr[ti - 63] > 0:
+                rv = cv / c_arr[ti - 63] - 1.0
+                r63_arr[ti] = rv
+                if ti >= start_pool_idx:
+                    r63_by_day[ti].append(rv)
+
+        per_sym[sym] = (o_arr, h_arr, l_arr, c_arr, v_arr, e21_arr, e50_arr, s200_arr, r63_arr)
+
+    if not per_sym:
+        return _empty()
+
+    rs_q75 = [None] * n_dates
+    for ti in range(start_pool_idx, n_dates - 1):
+        vals = sorted(r63_by_day[ti])
+        if len(vals) >= 20:
+            pos = int(0.75 * (len(vals) - 1))
+            rs_q75[ti] = vals[pos]
+
+    signals = []
+    last_fire = {}
+    for ti in range(start_pool_idx, n_dates - 1):
+        thr = rs_q75[ti]
+        if thr is None:
+            continue
+        day_cands = []
+        for sym, arrs in per_sym.items():
+            if ti - last_fire.get(sym, -999) < 5:
+                continue
+            o_arr, h_arr, l_arr, c_arr, v_arr, e21_arr, e50_arr, s200_arr, r63_arr = arrs
+            ct, e21, e50, s200, r63 = c_arr[ti], e21_arr[ti], e50_arr[ti], s200_arr[ti], r63_arr[ti]
+            if ct is None or e21 is None or e50 is None or s200 is None or r63 is None:
+                continue
+            if not (ct > e50 > s200 and ct >= 10.0 and r63 >= thr):
+                continue
+
+            dv_vals = [c_arr[j] * v_arr[j] for j in range(max(0, ti - 19), ti + 1) if c_arr[j] is not None and v_arr[j] is not None]
+            if len(dv_vals) < 15 or (sum(dv_vals) / len(dv_vals)) < 15_000_000.0:
+                continue
+
+            vs_vals = [v_arr[j] for j in range(max(0, ti - 19), ti + 1) if v_arr[j] is not None]
+            hi20_vals = [h_arr[j] for j in range(max(0, ti - 20), ti) if h_arr[j] is not None]
+            vt = v_arr[ti]
+            lt_m1, ht_m1, e21_m1 = l_arr[ti - 1], h_arr[ti - 1], e21_arr[ti - 1]
+
+            brk = bool(len(hi20_vals) >= 15 and len(vs_vals) >= 15 and vt is not None and ct > max(hi20_vals) and vt >= 1.3 * (sum(vs_vals) / len(vs_vals)))
+            reclaim = bool(lt_m1 is not None and e21_m1 is not None and ht_m1 is not None and lt_m1 <= e21_m1 * 1.015 and ct > e21 and ct > ht_m1)
+            if not (brk or reclaim):
+                continue
+
+            entry_idx = ti + 1
+            entry_px = o_arr[entry_idx]
+            lo5_vals = [l_arr[j] for j in range(max(0, ti - 4), ti + 1) if l_arr[j] is not None]
+            if entry_px is None or entry_px <= 0 or len(lo5_vals) < 5:
+                continue
+            stop_px = max(min(lo5_vals), entry_px * 0.92)
+            risk = entry_px - stop_px
+            if risk <= entry_px * 0.012 or risk >= entry_px * 0.10:
+                continue
+
+            last_fire[sym] = ti
+            day_cands.append({
+                "signal_date": all_dates[ti],
+                "entry_idx": entry_idx,
+                "ticker": sym,
+                "setup": "BRK20" if brk else "RECLAIM21",
+                "rs63": r63,
+                "entry_px": entry_px,
+                "stop_px": stop_px,
+                "risk": risk,
+            })
+
+        day_cands.sort(key=lambda x: x["rs63"], reverse=True)
+        for sc in day_cands[:5]:
+            signals.append(sc)
+
+    locked = False
+    fail_streak = 0
+    hist_all = []
+    latest_n = 0
+    latest_fails = 0
+    latest_fr_pct = None
+    latest_state = "STANDBY"
+    latest_recent = []
+
+    for ti in range(replay_start_idx, n_dates):
+        d_str = all_dates[ti]
+        matured = [s for s in signals if (ti - 18) <= s["entry_idx"] <= (ti - 3)]
+        n_mat = len(matured)
+        fails = 0
+        day_recent = []
+
+        for s in matured:
+            _, _, l_arr, c_arr, _, _, _, _, _ = per_sym[s["ticker"]]
+            eidx = s["entry_idx"]
+            ep, sp, risk = s["entry_px"], s["stop_px"], s["risk"]
+            hit_stop = False
+            for k in range(eidx, ti + 1):
+                lk = l_arr[k]
+                if lk is not None and lk <= sp:
+                    hit_stop = True
+                    break
+            ck = c_arr[ti]
+            r_now = round((ck - ep) / risk, 2) if (ck is not None and risk > 0) else None
+            is_failed = hit_stop or (r_now is not None and r_now < -0.5)
+            reason = "STOP_HIT" if hit_stop else ("BELOW_HALF_R" if is_failed else "HOLDING_OK")
+            if is_failed:
+                fails += 1
+            if ti == n_dates - 1:
+                day_recent.append({
+                    "date": s["signal_date"],
+                    "ticker": s["ticker"],
+                    "tier": "A",
+                    "setup": s["setup"],
+                    "age_d": int(ti - eidx),
+                    "r_now": r_now,
+                    "failed": bool(is_failed),
+                    "reason": reason,
+                })
+
+        if n_mat >= min_samples:
+            fr = fails / n_mat
+            fr_pct = round(fr * 100.0, 1)
+            if not locked:
+                if fr >= lock_thr:
+                    fail_streak += 1
+                    if fail_streak >= lock_streak_req:
+                        locked = True
+                else:
+                    fail_streak = 0
+            else:
+                if fr < unlock_thr:
+                    locked = False
+                    fail_streak = 0
+            day_state = "RED_LOCK" if locked else ("AMBER_WARN" if fr >= lock_thr else "OPEN")
+        else:
+            fr_pct = None
+            day_state = "RED_LOCK" if locked else "STANDBY"
+
+        hist_all.append([d_str, fr_pct, bool(locked)])
+        if ti == n_dates - 1:
+            latest_n = int(n_mat)
+            latest_fails = int(fails)
+            latest_fr_pct = fr_pct
+            latest_state = day_state
+            day_recent.sort(key=lambda item: (item["date"], item["ticker"]), reverse=True)
+            latest_recent = day_recent[:12]
+
+    prev_closed = bool(hist_all[-2][2]) if len(hist_all) >= 2 else False
+    prev_fr_pct = hist_all[-2][1] if len(hist_all) >= 2 else None
+    hist_20d = [[h[0], h[1], h[2]] for h in hist_all[-20:] if h[1] is not None]
+    ft_pct = round(100.0 - latest_fr_pct, 1) if latest_fr_pct is not None else None
+
+    return {
+        "engine": "OPTION_A_V27",
+        "source": "candles_universe_3_18d",
+        "window_days": "3..18",
+        "min_samples": int(min_samples),
+        "lock_threshold_pct": round(lock_thr * 100.0, 1),
+        "lock_streak_days": int(lock_streak_req),
+        "unlock_threshold_pct": round(unlock_thr * 100.0, 1),
+        "sample_size": latest_n,
+        "failed_count": latest_fails,
+        "fail_rate_pct": latest_fr_pct,
+        "follow_through_pct": ft_pct,
+        "fail_streak": int(fail_streak),
+        "hysteresis_locked": bool(locked),
+        "closed": bool(locked),
+        "state": latest_state,
+        "prev_closed": prev_closed,
+        "prev_fail_rate_pct": prev_fr_pct,
+        "history_20d": hist_20d,
+        "recent_signals": latest_recent,
+    }
+
+
+def _apply_gate3_option_a_verdict(out, g3_ft):
+    """Apply canonical V2.7_OPTION_A Gate 3 fields & recompute GATE-08 top-level verdict."""
+    g1_b = out.get("gate1_breadth") or {}
+    g2_m = out.get("gate2_momentum_crash") or {}
+    g1_closed = bool(g1_b.get("closed"))
+    g1_state = str(g1_b.get("state") or ("RED_LOCK" if g1_b.get("extreme_closed") else ("CONDITIONAL" if g1_closed else "OPEN")))
+    g2_closed = bool(g2_m.get("closed"))
+    g2_state = str(g2_m.get("state") or ("RED_LOCK" if g2_closed else "OPEN"))
+    g3_closed = bool((g3_ft or {}).get("closed"))
+    g3_state = str((g3_ft or {}).get("state") or "STANDBY")
+    g3_fr = (g3_ft or {}).get("fail_rate_pct")
+
+    out["engine_version"] = "V2.7_OPTION_A"
+    out["gate3_breakout_ft"] = g3_ft
+    out["gate3_objective_fallback"] = {
+        "source": (g3_ft or {}).get("source") or "candles_universe_3_18d",
+        "sample_size": int((g3_ft or {}).get("sample_size") or 0),
+        "failed_count": int((g3_ft or {}).get("failed_count") or 0),
+        "fail_rate_pct": float(g3_fr) if g3_fr is not None else 0.0,
+        "state": "SQUAT_ALERT" if g3_closed else ("STANDBY" if g3_state == "STANDBY" else "PASS"),
+        "recent_signals": list((g3_ft or {}).get("recent_signals") or [])[:10],
+    }
+    if isinstance(out.get("prev_day"), dict):
+        pr_g3_c = bool((g3_ft or {}).get("prev_closed"))
+        pr_g3_fr = (g3_ft or {}).get("prev_fail_rate_pct")
+        out["prev_day"]["g3_closed"] = pr_g3_c
+        out["prev_day"]["g3_fail_rate_pct"] = pr_g3_fr
+        out["prev_day"]["g3_state"] = "RED_LOCK" if pr_g3_c else ("AMBER_WARN" if (pr_g3_fr is not None and pr_g3_fr >= 60.0) else ("STANDBY" if pr_g3_fr is None else "OPEN"))
+
+    if g1_state == "RED_LOCK" or g2_state == "RED_LOCK" or (g1_closed and g3_closed) or (g2_closed and g3_closed):
+        verdict_v24 = "HARD_LOCK"
+        buy_stop_allowed = False
+        reclaim_zone_allowed = False
+    elif g1_state in ("CONDITIONAL", "RESOLVING"):
+        verdict_v24 = "CONDITIONAL"
+        buy_stop_allowed = False
+        reclaim_zone_allowed = True
+    elif g3_closed:
+        verdict_v24 = "PORTFOLIO_BRAKE"
+        buy_stop_allowed = False
+        reclaim_zone_allowed = True
+    elif g2_state == "AMBER_CATCHDOWN":
+        verdict_v24 = "RESTRICTED"
+        buy_stop_allowed = False
+        reclaim_zone_allowed = True
+    else:
+        verdict_v24 = "OPEN"
+        buy_stop_allowed = True
+        reclaim_zone_allowed = True
+
+    out["verdict_v24"] = verdict_v24
+    out["verdict_strict"] = "MARKET_HALT" if (g1_closed or g2_closed or g3_closed) else "OPEN"
+    out["buy_stop_allowed"] = buy_stop_allowed
+    out["reclaim_zone_allowed"] = reclaim_zone_allowed
+    return out
+
+
 def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_reports, trade_date, paper_data=None, index_bars_map=None):
-    """Extract GATE-08 V2.6_ENGINE telemetry from screener_data (public-safe only) with local fallback + prev_day continuity."""
+    """Extract GATE-08 V2.7_OPTION_A telemetry from screener_data (public-safe only) with local Option A + prev_day fallback."""
     trades_src = ((paper_data or {}).get("trades") or []) if isinstance(paper_data, dict) else []
     open_trades = [t for t in trades_src if str(t.get("status") or "").upper() == "OPEN"]
     g3_open = len(open_trades)
@@ -3907,6 +4288,7 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
         if pr_g.get("gate1_breadth"):
             g1p = pr_g.get("gate1_breadth") or {}
             g2p = pr_g.get("gate2_momentum_crash") or {}
+            g3p = pr_g.get("gate3_breakout_ft") or {}
             return {
                 "as_of_date": pd_key,
                 "g1_closed": bool(g1p.get("closed")),
@@ -3915,6 +4297,9 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
                 "g2_closed": bool(g2p.get("closed")),
                 "g2_state": g2p.get("state") or ("RED_LOCK" if g2p.get("closed") else "OPEN"),
                 "g2_pctile": g2p.get("percentile_3y"),
+                "g3_closed": bool(g3p.get("closed")) if g3p else False,
+                "g3_state": g3p.get("state") if g3p else "STANDBY",
+                "g3_fail_rate_pct": g3p.get("fail_rate_pct") if g3p else None,
             }
         pr_br = pr_rep.get("breadth") or {}
         pr_bd_b = (pr_br.get("dual") or {}).get("B") or {}
@@ -3929,18 +4314,25 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
             "g2_closed": False,
             "g2_state": "OPEN",
             "g2_pctile": None,
+            "g3_closed": False,
+            "g3_state": "STANDBY",
+            "g3_fail_rate_pct": None,
         }
 
     sc_gates = (screener_data or {}).get("trading_system_gates") if isinstance(screener_data, dict) else None
     if isinstance(sc_gates, dict) and sc_gates.get("gate1_breadth"):
         out = json.loads(json.dumps(sc_gates))
-        out["engine_version"] = out.get("engine_version") or "V2.6_ENGINE"
         out["gate3_paper_lab_ref"] = g3_ref
         if not out.get("prev_day"):
             pd_est = _prior_day_summary()
             if pd_est:
                 out["prev_day"] = pd_est
-        return out
+        sc_g3 = out.get("gate3_breakout_ft") or {}
+        if sc_g3.get("engine") == "OPTION_A_V27":
+            out["engine_version"] = "V2.7_OPTION_A"
+            return out
+        g3_ft = compute_gate3_breakout_ft_from_candles(CANDLES_DIR, trade_date)
+        return _apply_gate3_option_a_verdict(out, g3_ft)
 
     # Local fallback estimate if screener.json hasn't emitted trading_system_gates yet
     bd_b = (breadth_out.get("dual") or {}).get("B") or {}
@@ -3988,9 +4380,8 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
     else:
         g4_state, g4_label, g4_div = "UNKNOWN", "待同步", False
 
-    verdict_v24 = "HARD_LOCK" if g1_state == "RED_LOCK" else ("CONDITIONAL" if g1_state in ("CONDITIONAL", "RESOLVING") else "OPEN")
-    return {
-        "engine_version": "V2.6_ENGINE",
+    out_fb = {
+        "engine_version": "V2.7_OPTION_A",
         "as_of_date": trade_date,
         "source": "fallback_estimated",
         "liquid_universe_count": liq_n,
@@ -4028,14 +4419,6 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
             "closed": False,
         },
         "gate3_paper_lab_ref": g3_ref,
-        "gate3_objective_fallback": {
-            "source": "signal_benchmark_ledger",
-            "sample_size": 0,
-            "failed_count": 0,
-            "fail_rate_pct": 0.0,
-            "state": "STANDBY",
-            "recent_signals": [],
-        },
         "gate4_cap_divergence": {
             "spy_close": spy_c,
             "spy_sma200": spy_200,
@@ -4046,11 +4429,10 @@ def build_trading_system_gates(screener_data, breadth_out, indices_out, prev_rep
             "label": g4_label,
         },
         "prev_day": p_day,
-        "verdict_v24": verdict_v24,
-        "verdict_strict": "MARKET_HALT" if g1_closed else "OPEN",
-        "buy_stop_allowed": verdict_v24 == "OPEN",
-        "reclaim_zone_allowed": verdict_v24 != "HARD_LOCK",
     }
+    g3_ft = compute_gate3_breakout_ft_from_candles(CANDLES_DIR, trade_date)
+    return _apply_gate3_option_a_verdict(out_fb, g3_ft)
+
 
 
 def build_ai_brief(trade_date, indices, breadth, sectors):
