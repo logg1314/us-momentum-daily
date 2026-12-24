@@ -141,7 +141,12 @@
     .hud-scroll::-webkit-scrollbar-thumb { background: #243B2E; border-radius: 2px; }
     .hud-scroll::-webkit-scrollbar-thumb:hover { background: #C9A24D; }
 
-    /* V6.2 SectorPulse-Style Desktop Layout: Left Icon Rail + 58% Center + 42% Right Sticky Chart */
+    /* V6.3.1 Resizable Desktop Cockpit Layout: Left Rail + Resizable Left Pane + Splitter + Right Sticky Chart */
+    #v63-split-resizer { display: none; }
+    .cockpit-only-ctrl { display: none; }
+    [id^="sec-"], #v53-industry-section, #mod-4, #regime-agent-board, #tricore-gate-console, #verdict-30s-card {
+      scroll-margin-top: calc(var(--hdr-h, 118px) + 10px);
+    }
     @media (min-width: 1280px) {
       header, #load-alert-bar, #skeleton-loader, #main-content {
         padding-left: 62px;
@@ -156,11 +161,15 @@
         display: none !important;
       }
       #main-content.cockpit-split {
-        max-width: 1740px;
+        max-width: 1840px;
         display: grid;
-        grid-template-columns: minmax(0, 58%) minmax(420px, 42%);
-        gap: 14px;
+        grid-template-columns: minmax(320px, var(--cockpit-left, 55%)) 10px minmax(380px, 1fr);
+        column-gap: 4px;
+        row-gap: 14px;
         align-items: start;
+      }
+      #main-content.cockpit-split > * {
+        margin-top: 0 !important;
       }
       #main-content.cockpit-split #v60-timemachine-bar,
       #main-content.cockpit-split #verdict-30s-card,
@@ -172,18 +181,48 @@
         margin-top: 0 !important;
         min-width: 0;
       }
-      #main-content.cockpit-split #shared-chart-section {
+      #main-content.cockpit-split #v63-split-resizer {
+        display: flex;
         grid-column: 2;
         grid-row: 1 / span 8;
         position: sticky;
-        top: 76px;
-        max-height: calc(100vh - 84px);
+        top: calc(var(--hdr-h, 118px) + 6px);
+        height: calc(100vh - var(--hdr-h, 118px) - 20px);
+        align-items: center;
+        justify-content: center;
+        cursor: col-resize;
+        user-select: none;
+        touch-action: none;
+        z-index: 30;
+        border-radius: 3px;
+      }
+      #v63-split-resizer .v63-split-bar {
+        width: 3px; height: 64px; border-radius: 999px;
+        background: #243B2E; transition: all 0.15s ease;
+      }
+      #v63-split-resizer:hover .v63-split-bar,
+      #v63-split-resizer.dragging .v63-split-bar {
+        width: 4px; height: 110px; background: #E5C158;
+        box-shadow: 0 0 10px rgba(229,193,88,0.55);
+      }
+      #main-content.cockpit-split #shared-chart-section {
+        grid-column: 3;
+        grid-row: 1 / span 8;
+        position: sticky;
+        top: calc(var(--hdr-h, 118px) + 6px);
+        max-height: calc(100vh - var(--hdr-h, 118px) - 14px);
         overflow-y: auto;
         overscroll-behavior: contain;
+        margin-top: 0 !important;
         margin-bottom: 0;
+        min-width: 0;
+        width: 100%;
       }
       #main-content.cockpit-split #chart-stage {
-        height: clamp(410px, 60vh, 560px) !important;
+        height: clamp(320px, calc(100vh - var(--hdr-h, 118px) - 230px), 560px) !important;
+      }
+      #main-content.cockpit-split #shared-chart-section:not(.chart-fullscreen) .cockpit-only-ctrl {
+        display: inline-flex;
       }
       #main-content.cockpit-split #screener-cards-grid,
       #main-content.cockpit-split #pt-active-grid,
@@ -199,6 +238,14 @@
         grid-column: 1 / -1;
         grid-row: 9;
       }
+    }
+    #v63-split-badge {
+      position: fixed; z-index: 9998; pointer-events: none;
+      padding: 3px 8px; border-radius: 3px;
+      background: rgba(7,12,9,0.95); border: 1px solid #E5C158;
+      color: #E5C158; font-size: 11px; font-weight: 800;
+      font-family: ui-monospace, monospace;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.7);
     }
 
     /* Locked Target Card Highlight (Up/Down Keyboard Nav) */
@@ -223,56 +270,79 @@
     }
     .alert-flash-red { animation: pulseRedAlert 1.2s infinite; }
     body.compact-mode .compact-hide { display: none !important; }
-    .chart-fullscreen {
+    #shared-chart-section.chart-fullscreen,
+    #main-content.cockpit-split #shared-chart-section.chart-fullscreen {
       position: fixed !important;
       inset: 0 !important;
-      width: 100% !important;
+      top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+      width: 100vw !important;
       height: 100vh !important;
       height: 100dvh !important;
-      max-width: 100% !important;
+      max-width: 100vw !important;
       max-height: 100dvh !important;
       z-index: 9999 !important;
       margin: 0 !important;
       border-radius: 0 !important;
-      padding: 8px 10px !important;
+      padding: 8px 12px 10px 12px !important;
       background: #070C09 !important;
       background-image: none !important;
       display: flex !important;
       flex-direction: column !important;
       overflow: hidden !important;
     }
-    .chart-fullscreen > *:first-child {
+    #shared-chart-section.chart-fullscreen > *:first-child {
       flex: 0 0 auto !important;
-      margin-bottom: 6px !important;
+      margin-bottom: 4px !important;
     }
-    .chart-fullscreen #chart-collapsible-body {
-      flex: 1 1 auto !important;
+    #shared-chart-section.chart-fullscreen #chart-collapsible-body {
+      flex: 1 1 0% !important;
       min-height: 0 !important;
+      width: 100% !important;
       display: flex !important;
       flex-direction: column !important;
     }
-    .chart-fullscreen #chart-main-layout {
-      flex: 1 1 auto !important;
+    #shared-chart-section.chart-fullscreen #chart-main-layout {
+      flex: 1 1 0% !important;
       min-height: 0 !important;
+      width: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+    }
+    #shared-chart-section.chart-fullscreen #chart-left-col {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
       display: flex !important;
       flex-direction: column !important;
     }
-    .chart-fullscreen #chart-left-col {
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-      display: flex !important;
-      flex-direction: column !important;
-    }
-    .chart-fullscreen #chart-profile-card {
+    #shared-chart-section.chart-fullscreen #chart-profile-card,
+    #shared-chart-section.chart-fullscreen #v62-chart-t2-strip {
       display: none !important;
     }
-    .chart-fullscreen #chart-stage {
-      flex: 1 1 auto !important;
-      min-height: 220px !important;
+    #shared-chart-section.chart-fullscreen #chart-stage,
+    #main-content.cockpit-split #shared-chart-section.chart-fullscreen #chart-stage {
+      flex: 1 1 0% !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 240px !important;
+    }
+    #shared-chart-section.chart-fullscreen #lw-chart-container {
+      width: 100% !important;
       height: 100% !important;
+    }
+    #shared-chart-section.chart-fullscreen #btn-fullscreen,
+    #shared-chart-section.chart-fullscreen #btn-mobile-chart-fs,
+    #shared-chart-section.chart-fullscreen .collapse-btn {
+      display: none !important;
+    }
+    #shared-chart-section.chart-fullscreen #btn-exit-chart-fs {
+      display: inline-flex !important;
     }
     body.fs-chart-active header,
     body.fs-chart-active footer,
+    body.fs-chart-active #v63-split-resizer,
     body.fs-chart-active .fixed:not(#toast-box) {
       display: none !important;
     }
@@ -1169,10 +1239,10 @@
     }
     .v63-filter-box {
       background: #08100c; border: 1px solid #1e3328;
-      border-radius: 3px; padding: 6px 8px;
+      border-radius: 3px; padding: 6px 8px; min-width: 0;
     }
     .v63-num-inp {
-      width: 58px; padding: 2px 4px; font-size: 11px;
+      min-width: 0; width: 100%; padding: 3px 5px; font-size: 11px;
       background: #050a08; border: 1px solid #243B2E; border-radius: 2px;
       color: #f1f5f9; outline: none;
     }
@@ -1524,6 +1594,10 @@
       </div>
     </section>
 
+    <!-- ==================== V6.3.1 DRAGGABLE COCKPIT SPLIT RESIZER ==================== -->
+    <div id="v63-split-resizer" role="separator" aria-orientation="vertical" title="左右拖曳調校雙艙比例 · 雙擊還原 55/45"><div class="v63-split-bar"></div></div>
+    <div id="v63-split-badge" class="hidden">55% ⇄ 45%</div>
+
     <!-- ==================== SHARED / FLOATING INTERACTIVE 5Y CANDLESTICK INSPECTOR ==================== -->
     <section id="shared-chart-section" class="hud-card hud-corners hud-scroll p-3 sm:p-4 mobile-sheet-closed">
       <!-- V5.9 Desktop Floating Lightbox Close Bar -->
@@ -1552,6 +1626,11 @@
               <button type="button" id="btn-nav-prev-sym" class="px-1.5 py-0.5 text-slate-300 hover:text-[#E5C158]" title="上一隻 (↑)">◀</button>
               <span id="nav-sym-pos" class="px-1.5 py-0.5 text-slate-400 border-x border-[#243B2E]">--</span>
               <button type="button" id="btn-nav-next-sym" class="px-1.5 py-0.5 text-slate-300 hover:text-[#E5C158]" title="下一隻 (↓)">▶</button>
+            </div>
+            <div id="v63-split-presets" class="cockpit-only-ctrl items-center bg-[#070C09] rounded-[2px] border border-[#243B2E] text-[10px] font-bold font-mono-hud" title="一鍵切換雙艙左右比例（亦可拖曳中間分隔線）">
+              <button type="button" data-split-pct="40" class="v63-split-preset px-1.5 py-0.5 text-slate-400 hover:text-[#E5C158]">大圖</button>
+              <button type="button" data-split-pct="55" class="v63-split-preset px-1.5 py-0.5 border-x border-[#243B2E] text-[#E5C158] bg-[#132019]">平衡</button>
+              <button type="button" data-split-pct="66" class="v63-split-preset px-1.5 py-0.5 text-slate-400 hover:text-[#E5C158]">寬表</button>
             </div>
             <button type="button" id="btn-chart-star" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-extrabold font-mono-hud text-slate-300 hover:text-[#E5C158]" title="加入/移除本機私密自選股（拍檔睇唔到）">☆ 加自選</button>
             <span id="candle-mode-badge" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] font-bold font-mono-hud text-emerald-300">NATIVE</span>
@@ -1748,13 +1827,22 @@
         <div id="chart-main-layout" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-3 items-start">
           <!-- Left Column: Elevated Multi-Pane v5 Stage + Sub-panes -->
           <div id="chart-left-col" class="min-w-0">
+            <div id="chart-hud-strip" class="mb-1 px-2 py-1 rounded-[2px] bg-[#070C09] border border-[#243B2E] space-y-0.5 font-mono-hud">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                <div id="chart-ohlc-legend" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] sm:text-[11px] text-slate-200 flex-1 min-w-0">--</div>
+                <div class="flex flex-wrap items-center gap-1 shrink-0">
+                  <span id="vpvr-zone-badge" class="hidden px-1.5 py-0.5 rounded-[2px] text-[10px] font-extrabold border"></span>
+                  <span id="chart-next-earnings-tag" class="hidden px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold border"></span>
+                  <button type="button" id="btn-toggle-ma-vals" class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[9px] font-bold text-slate-300 hover:text-[#E5C158]" title="收合/展開 均線數值列">MA值 ▴</button>
+                </div>
+              </div>
+              <div id="chart-ma-legend" class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] pt-0.5 border-t border-[#16241d]"></div>
+            </div>
             <div id="chart-stage" class="w-full h-[380px] sm:h-[460px] xl:h-[540px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
               <div id="chart-watermark" class="pointer-events-none select-none absolute inset-0 z-[1] flex flex-col items-center justify-center text-center opacity-[0.07] px-4"></div>
-              <div id="chart-ohlc-legend" class="pointer-events-none absolute top-1.5 left-2 z-10 px-2 py-1 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E]/80 text-[11px] font-mono-hud text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[66%] sm:max-w-[68%]">--</div>
               <button type="button" id="chart-manual-scale-badge" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-[2px] bg-amber-950/95 border border-[#E5C158] text-[10px] font-extrabold font-mono-hud text-[#E5C158] shadow-lg hover:brightness-125 whitespace-nowrap" title="點擊或按 A / 雙擊圖還原自動價軸">↕ 手動價軸 · 按 A 還原</button>
               <div id="chart-axis-hint" class="lw-tv-hint pointer-events-none select-none absolute right-1 top-1/2 -translate-y-1/2 z-10 px-1 py-1.5 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E] text-[9px] font-bold font-mono-hud text-slate-300" style="writing-mode:vertical-rl;">↕ 拖價軸縮放</div>
-              <div id="vpvr-zone-badge" class="hidden pointer-events-none absolute bottom-8 right-[66px] z-10 px-1.5 py-0.5 rounded-[2px] text-[10px] font-extrabold font-mono-hud border"></div>
-              <div id="tv-measure-badge" class="hidden pointer-events-none absolute top-10 left-2 z-20 px-2.5 py-1 rounded-[2px] bg-[#070C09]/95 border border-[#C9A24D] text-xs font-mono-hud text-slate-100 shadow-lg"></div>
+              <div id="tv-measure-badge" class="hidden pointer-events-none absolute top-2 left-2 z-20 px-2.5 py-1 rounded-[2px] bg-[#070C09]/95 border border-[#C9A24D] text-xs font-mono-hud text-slate-100 shadow-lg"></div>
               <div id="chart-loading-mask" class="hidden absolute inset-0 z-20 bg-[#070C09]/85 flex items-center justify-center text-xs font-bold font-mono-hud text-[#E5C158]">載入 K 線數據中...</div>
               <div id="lw-chart-container" class="relative z-[2] w-full h-full touch-scroll-pass"></div>
               <canvas id="v59-rbox-canvas" class="pointer-events-none absolute inset-0 z-[5]"></canvas>
@@ -1762,7 +1850,6 @@
               <div id="vpvr-poc-line" class="hidden"><span id="vpvr-poc-tag">POC --</span></div>
               <div id="tv-embed-container" class="hidden relative z-[3] w-full h-full"></div>
               <div class="pointer-events-none select-none absolute bottom-7 left-2 z-[9] text-[10px] text-slate-500/80 font-mono-hud">歷史價格不代表未來表現</div>
-              <div id="chart-next-earnings-tag" class="hidden pointer-events-none select-none absolute top-1.5 right-[66px] z-[9] px-1.5 py-0.5 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E] text-[10px] font-bold font-mono-hud text-slate-300"></div>
             </div>
 
             <!-- 2x2 Subsector Tactical Wall (ETF + Top 3 Leaders) -->
@@ -4408,8 +4495,8 @@ window.renderChartProfileCard = function(symbol, bars, scrRow, ptTrade) {
   if (stageEarnTag) {
     if (earnDt && /^\d{4}-\d{2}-\d{2}$/.test(earnDt)) {
       stageEarnTag.textContent = "下次業績 " + earnDt + (earnDays != null && earnDays >= 0 && earnDays <= 60 ? (" (D-" + earnDays + ")") : "");
-      stageEarnTag.className = "pointer-events-none select-none absolute bottom-7 right-16 z-[9] px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold font-mono-hud border "
-        + (isEarnHot ? "bg-[#2a0b15]/95 border-[#FF2A5F] text-rose-200 animate-pulse" : "bg-[#070C09]/85 border-[#243B2E] text-slate-300");
+      stageEarnTag.className = "inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold font-mono-hud border whitespace-nowrap "
+        + (isEarnHot ? "bg-[#2a0b15]/95 border-[#FF2A5F] text-rose-200 animate-pulse" : "bg-[#0e1914] border-[#243B2E] text-slate-300");
     } else {
       stageEarnTag.classList.add("hidden");
       stageEarnTag.textContent = "";
@@ -4557,6 +4644,8 @@ function resetChartPriceAuto() {
   if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
 }
 
+window._LAST_RS_PAYLOAD = { canShow: false, rsArr: [], rsHighMarkers: [], rsSecArr: [], rsSecTitle: "RS/板塊" };
+
 function updateMainChartPaneStretches() {
   if (!LW_CHART || typeof LW_CHART.panes !== "function") return;
   try {
@@ -4564,9 +4653,42 @@ function updateMainChartPaneStretches() {
     if (ps && ps.length >= 3) {
       if (typeof ps[0].setStretchFactor === "function") ps[0].setStretchFactor(3.4);
       if (typeof ps[1].setStretchFactor === "function") ps[1].setStretchFactor(0.95);
-      if (typeof ps[2].setStretchFactor === "function") ps[2].setStretchFactor(IND_STATE.rsline ? 1.05 : 0.02);
+      if (typeof ps[2].setStretchFactor === "function") ps[2].setStretchFactor(1.05);
+    } else if (ps && ps.length === 2) {
+      if (typeof ps[0].setStretchFactor === "function") ps[0].setStretchFactor(3.6);
+      if (typeof ps[1].setStretchFactor === "function") ps[1].setStretchFactor(1.0);
     }
   } catch (e) {}
+}
+
+function syncRsPaneLifecycle() {
+  if (!LW_CHART) return;
+  var p = window._LAST_RS_PAYLOAD || { canShow: false, rsArr: [], rsHighMarkers: [], rsSecArr: [], rsSecTitle: "RS/板塊" };
+  var showRs = !!(IND_STATE.rsline && p.canShow && Array.isArray(p.rsArr) && p.rsArr.length > 0);
+  if (!showRs) {
+    if (LW_RSLINE) { try { LW_CHART.removeSeries(LW_RSLINE); } catch (e) {} LW_RSLINE = null; }
+    if (LW_RS_SEC) { try { LW_CHART.removeSeries(LW_RS_SEC); } catch (e) {} LW_RS_SEC = null; }
+    try {
+      if (typeof LW_CHART.panes === "function" && typeof LW_CHART.removePane === "function") {
+        var psRm = LW_CHART.panes();
+        if (psRm && psRm.length >= 3) LW_CHART.removePane(2);
+      }
+    } catch (e) {}
+    updateMainChartPaneStretches();
+    return;
+  }
+  if (!LW_RSLINE) {
+    LW_RSLINE = LW_CHART.addLineSeries({ color: "#22d3ee", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: true, title: "RS/SPY", visible: true }, 2);
+  }
+  if (!LW_RS_SEC) {
+    LW_RS_SEC = LW_CHART.addLineSeries({ color: "#E5C158", lineWidth: 1.3, lineStyle: 2, priceLineVisible: false, lastValueVisible: true, title: p.rsSecTitle || "RS/板塊", visible: true }, 2);
+  }
+  try { LW_RSLINE.applyOptions({ visible: true }); } catch (e) {}
+  try { LW_RSLINE.setData(p.rsArr); } catch (e) {}
+  try { LW_RSLINE.setMarkers((p.rsHighMarkers || []).slice(-24)); } catch (e) {}
+  try { LW_RS_SEC.applyOptions({ visible: true, title: p.rsSecTitle || "RS/板塊" }); } catch (e) {}
+  try { LW_RS_SEC.setData(p.rsSecArr || []); } catch (e) {}
+  updateMainChartPaneStretches();
 }
 
 function bindV62ChartGestures(c) {
@@ -4700,9 +4822,9 @@ function initCharts() {
   LW_DVOL = LW_CHART.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, title: "VOL" }, 1);
   LW_DVOL_MA = LW_CHART.addLineSeries({ color: "rgba(148,163,184,0.75)", lineWidth: 1.1, priceLineVisible: false, lastValueVisible: false }, 1);
 
-  // Pane 2: Dedicated Dual RS Pane (RS/SPY cyan + RS/Sector ETF gold dashed + RS 60D High emerald dots)
-  LW_RSLINE = LW_CHART.addLineSeries({ color: "#22d3ee", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: true, title: "RS/SPY", visible: IND_STATE.rsline }, 2);
-  LW_RS_SEC = LW_CHART.addLineSeries({ color: "#E5C158", lineWidth: 1.3, lineStyle: 2, priceLineVisible: false, lastValueVisible: true, title: "RS/板塊", visible: IND_STATE.rsline }, 2);
+  // Pane 2: Dedicated Dual RS Pane created lazily by syncRsPaneLifecycle()
+  LW_RSLINE = null;
+  LW_RS_SEC = null;
   updateMainChartPaneStretches();
   bindV62ChartGestures(c);
 
@@ -4760,21 +4882,28 @@ function initCharts() {
     var bRng = bar.high - bar.low;
     var dcrVal = bRng > 0 ? Math.round(((bar.close - bar.low) / bRng) * 100) : null;
     var e10 = LAST_EMA10_MAP[targetKey], e21 = LAST_EMA21_MAP[targetKey], e50 = LAST_EMA50_MAP[targetKey], m30w = LAST_MA30W_MAP[targetKey], m200 = LAST_MA200_MAP[targetKey];
-    document.getElementById("chart-ohlc-legend").innerHTML =
-      '<span class="text-[#E5C158] font-bold">' + targetKey + '</span>'
-      + '<span class="' + (chg >= 0 ? "text-emerald-400" : "text-rose-400") + ' font-extrabold">收市 ' + bar.close.toFixed(LAST_DEC) + ' (' + fmtPct(chg) + ')</span>'
-      + '<span class="text-slate-400">O:' + bar.open.toFixed(LAST_DEC) + '</span>'
-      + '<span class="text-slate-400">H:' + bar.high.toFixed(LAST_DEC) + '</span>'
-      + '<span class="text-slate-400">L:' + bar.low.toFixed(LAST_DEC) + '</span>'
-      + '<span class="text-slate-300">' + (LAST_IS_FUT ? "VOL:" : "VAL:") + dv + '</span>'
-      + (rvolVal != null ? '<span class="' + (rvolVal >= 1.5 ? "text-[#E5C158] font-bold" : "text-cyan-300") + '">RVOL:' + rvolVal.toFixed(2) + 'x</span>' : '')
-      + (dcrVal != null ? '<span class="' + (dcrVal >= 65 ? "text-emerald-300" : (dcrVal <= 30 ? "text-rose-300" : "text-slate-300")) + '">DCR:' + dcrVal + '%</span>' : '')
-      + (e10 != null ? '<span style="color:#ffffff" class="font-bold">EMA9 ' + e10.toFixed(LAST_DEC) + '</span>' : '')
-      + (e21 != null ? '<span style="color:#2dd4bf" class="font-bold">EMA21 ' + e21.toFixed(LAST_DEC) + '</span>' : '')
-      + (e50 != null ? '<span style="color:#fbbf24" class="font-bold">EMA50 ' + e50.toFixed(LAST_DEC) + '</span>' : '')
-      + (m30w != null ? '<span style="color:#3b82f6" class="font-bold">30W ' + m30w.toFixed(LAST_DEC) + '</span>' : '')
-      + (m200 != null ? '<span style="color:#ef4444" class="font-bold">SMA200 ' + m200.toFixed(LAST_DEC) + '</span>' : '')
-      + (window.LAST_ADR20 ? '<span class="text-[#E5C158]">ADR20:' + window.LAST_ADR20.toFixed(1) + '%</span>' : '');
+    var ohlcEl = document.getElementById("chart-ohlc-legend");
+    if (ohlcEl) {
+      ohlcEl.innerHTML =
+        '<span class="text-[#E5C158] font-bold">' + targetKey + '</span>'
+        + '<span class="' + (chg >= 0 ? "text-emerald-400" : "text-rose-400") + ' font-extrabold">收 ' + bar.close.toFixed(LAST_DEC) + ' (' + fmtPct(chg) + ')</span>'
+        + '<span class="text-slate-400">O:' + bar.open.toFixed(LAST_DEC) + '</span>'
+        + '<span class="text-slate-400">H:' + bar.high.toFixed(LAST_DEC) + '</span>'
+        + '<span class="text-slate-400">L:' + bar.low.toFixed(LAST_DEC) + '</span>'
+        + '<span class="text-slate-300">' + (LAST_IS_FUT ? "VOL:" : "VAL:") + dv + '</span>'
+        + (rvolVal != null ? '<span class="' + (rvolVal >= 1.5 ? "text-[#E5C158] font-bold" : "text-cyan-300") + '">RVOL:' + rvolVal.toFixed(2) + 'x</span>' : '')
+        + (dcrVal != null ? '<span class="' + (dcrVal >= 65 ? "text-emerald-300" : (dcrVal <= 30 ? "text-rose-300" : "text-slate-300")) + '">DCR:' + dcrVal + '%</span>' : '')
+        + (window.LAST_ADR20 ? '<span class="text-[#E5C158]">ADR20:' + window.LAST_ADR20.toFixed(1) + '%</span>' : '');
+    }
+    var maEl = document.getElementById("chart-ma-legend");
+    if (maEl) {
+      maEl.innerHTML =
+        (e10 != null ? '<span style="color:#ffffff" class="font-bold">EMA9 ' + e10.toFixed(LAST_DEC) + '</span>' : '')
+        + (e21 != null ? '<span style="color:#2dd4bf" class="font-bold">EMA21 ' + e21.toFixed(LAST_DEC) + '</span>' : '')
+        + (e50 != null ? '<span style="color:#fbbf24" class="font-bold">EMA50 ' + e50.toFixed(LAST_DEC) + '</span>' : '')
+        + (m30w != null ? '<span style="color:#3b82f6" class="font-bold">30W ' + m30w.toFixed(LAST_DEC) + '</span>' : '')
+        + (m200 != null ? '<span style="color:#ef4444" class="font-bold">SMA200 ' + m200.toFixed(LAST_DEC) + '</span>' : '');
+    }
     if (LAST_RSI_MAP[targetKey] != null) {
       document.getElementById("rsi-legend").textContent = "RSI(14): " + LAST_RSI_MAP[targetKey].toFixed(1);
     }
@@ -5141,8 +5270,7 @@ function renderVolumeProfileOverlay() {
   window._v60LastPocPrice = pocPrice;
   window._v60LastPocY = pocY;
 
-  var legEl = document.getElementById("chart-ohlc-legend");
-  var legBot = legEl ? (legEl.offsetTop + legEl.offsetHeight + 8) : 64;
+  var legBot = 18;
   function calcLeftLabelX(y) {
     if (y < legBot) return Math.max(8, Math.min(xRight - 160, Math.round(xRight * 0.54)));
     if (y > h - 46) return Math.min(Math.max(8, xRight - 160), 148);
@@ -5223,16 +5351,16 @@ function renderVolumeProfileOverlay() {
     }
     var overheadShare = overheadVol / totalVol;
     if (overheadShare <= 0.05) {
-      badge.className = "pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border bg-emerald-950/90 border-emerald-400/80 text-emerald-200";
+      badge.className = "inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[10px] font-extrabold font-mono-hud border bg-emerald-950/90 border-emerald-400/80 text-emerald-200 whitespace-nowrap";
       badge.textContent = "🌌 真空無蟹貨區 (POC $" + pocPrice.toFixed(LAST_DEC) + ")";
       badge.classList.remove("hidden");
     } else if (wallPrice != null) {
       var wallDist = ((wallPrice - lastClose) / lastClose) * 100;
-      badge.className = "pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border bg-[#1a0d12]/90 border-[#FF2A5F]/80 text-[#ffd1dc]";
+      badge.className = "inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[10px] font-extrabold font-mono-hud border bg-[#1a0d12]/90 border-[#FF2A5F]/80 text-[#ffd1dc] whitespace-nowrap";
       badge.textContent = "🧱 上方蟹貨牆 $" + wallPrice.toFixed(LAST_DEC) + " (+" + wallDist.toFixed(1) + "%)";
       badge.classList.remove("hidden");
     } else if (pocPrice <= lastClose && ((lastClose - pocPrice) / lastClose) <= 0.06) {
-      badge.className = "pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border bg-[#132019]/90 border-[#C9A24D] text-[#E5C158]";
+      badge.className = "inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[10px] font-extrabold font-mono-hud border bg-[#132019]/90 border-[#C9A24D] text-[#E5C158] whitespace-nowrap";
       badge.textContent = "🛡️ 腳踏籌碼鐵底 $" + pocPrice.toFixed(LAST_DEC);
       badge.classList.remove("hidden");
     } else {
@@ -5311,10 +5439,8 @@ function renderSmartPriceLines(force) {
     return null;
   }
 
-  var vpBadge = document.getElementById("vpvr-zone-badge");
-  var earnTag = document.getElementById("chart-next-earnings-tag");
-  var yMin = (vpBadge && !vpBadge.classList.contains("hidden")) ? 36 : 24;
-  var yMax = plotH - ((earnTag && !earnTag.classList.contains("hidden")) ? 28 : 16);
+  var yMin = 18;
+  var yMax = plotH - 16;
 
   var lastClose = Number(LAST_BARS[LAST_BARS.length - 1].close || 0);
   var occupiedAxisYs = [];
@@ -5628,9 +5754,7 @@ function applyIndicatorVisibility() {
   if (LW_BB_UP) LW_BB_UP.applyOptions({ visible: IND_STATE.bb });
   if (LW_BB_LO) LW_BB_LO.applyOptions({ visible: IND_STATE.bb });
   if (LW_AVWAP) LW_AVWAP.applyOptions({ visible: IND_STATE.avwap });
-  if (LW_RSLINE) LW_RSLINE.applyOptions({ visible: IND_STATE.rsline });
-  if (LW_RS_SEC) LW_RS_SEC.applyOptions({ visible: IND_STATE.rsline });
-  updateMainChartPaneStretches();
+  syncRsPaneLifecycle();
   document.getElementById("rsi-pane-wrap").classList.toggle("hidden", !IND_STATE.rsi);
   document.getElementById("macd-pane-wrap").classList.toggle("hidden", !IND_STATE.macd);
   var cotWrap = document.getElementById("cot-pane-wrap");
@@ -5790,10 +5914,10 @@ function plotNativeBars(symbol, tf, bars, isReal) {
   }
   if (LW_AVWAP) LW_AVWAP.setData(avwapArr);
 
-  // V6.2 Dual RS Pane: RS/SPY (cyan + 60D-high emerald dots) & RS/Sector ETF (gold dashed)
+  // V6.2/V6.3.1 Dual RS Pane: RS/SPY (cyan + 60D-high emerald dots) & RS/Sector ETF (gold dashed)
   var rsArr = [];
   var rsHighMarkers = [];
-  if (CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"] && symbol !== "SPY") {
+  if (!isFut && CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"] && symbol !== "SPY") {
     var spyMap = {};
     CANDLE_CACHE["SPY"]["1D"].forEach(function(sb) { spyMap[sb.time] = sb.close; });
     for (var i = 0; i < bars.length; i++) {
@@ -5809,43 +5933,46 @@ function plotNativeBars(symbol, tf, bars, isReal) {
       }
     }
   }
-  if (LW_RSLINE) {
-    LW_RSLINE.setData(rsArr);
-    try { LW_RSLINE.setMarkers(IND_STATE.rsline ? rsHighMarkers.slice(-24) : []); } catch (e) {}
+  var rsSecArr = [], rsSecTitle = "RS/板塊";
+  var secEtf = (window.v62ResolveSectorEtf ? window.v62ResolveSectorEtf(symbol, scrRow) : "");
+  if (!isFut && secEtf && secEtf !== symbol && CANDLE_CACHE[secEtf] && CANDLE_CACHE[secEtf]["1D"]) {
+    var secMap = {};
+    CANDLE_CACHE[secEtf]["1D"].forEach(function(sb) { secMap[sb.time] = sb.close; });
+    for (var si = 0; si < bars.length; si++) {
+      if (secMap[bars[si].time] > 0) rsSecArr.push({ time: bars[si].time, value: (bars[si].close / secMap[bars[si].time]) * 100 });
+    }
+    rsSecTitle = "RS/" + secEtf;
   }
-  if (LW_RS_SEC) {
-    var secEtf = (window.v62ResolveSectorEtf ? window.v62ResolveSectorEtf(symbol, scrRow) : "");
-    if (!isFut && secEtf && secEtf !== symbol && CANDLE_CACHE[secEtf] && CANDLE_CACHE[secEtf]["1D"]) {
-      var secMap = {}, rsSecArr = [];
-      CANDLE_CACHE[secEtf]["1D"].forEach(function(sb) { secMap[sb.time] = sb.close; });
-      for (var si = 0; si < bars.length; si++) {
-        if (secMap[bars[si].time] > 0) rsSecArr.push({ time: bars[si].time, value: (bars[si].close / secMap[bars[si].time]) * 100 });
-      }
-      LW_RS_SEC.applyOptions({ title: "RS/" + secEtf });
-      LW_RS_SEC.setData(rsSecArr);
-    } else {
-      LW_RS_SEC.setData([]);
-      if (!isFut && secEtf && secEtf !== symbol && !window._v62SecFetching) window._v62SecFetching = {};
-      if (!isFut && secEtf && secEtf !== symbol && !window._v62SecFetching[secEtf] && (!CANDLE_CACHE[secEtf] || !CANDLE_CACHE[secEtf]["1D"])) {
-        window._v62SecFetching[secEtf] = true;
-        fetch("./data/candles/" + secEtf + ".json", { cache: "no-store" })
-          .then(function(r) { return r.ok ? r.json() : null; })
-          .then(function(j) {
-            if (j && j["1D"] && j["1D"].length) {
-              if (!CANDLE_CACHE[secEtf]) CANDLE_CACHE[secEtf] = {};
-              CANDLE_CACHE[secEtf]["1D"] = j["1D"];
-              if (ACTIVE_SYMBOL === symbol && LW_RS_SEC && LAST_BARS.length) {
-                var sm2 = {}, arr2 = [];
-                j["1D"].forEach(function(sb) { sm2[sb.time] = sb.close; });
-                for (var s2 = 0; s2 < LAST_BARS.length; s2++) {
-                  if (sm2[LAST_BARS[s2].time] > 0) arr2.push({ time: LAST_BARS[s2].time, value: (LAST_BARS[s2].close / sm2[LAST_BARS[s2].time]) * 100 });
-                }
-                LW_RS_SEC.applyOptions({ title: "RS/" + secEtf });
-                LW_RS_SEC.setData(arr2);
+  window._LAST_RS_PAYLOAD = {
+    canShow: (!isFut && symbol !== "SPY" && rsArr.length > 0),
+    rsArr: rsArr,
+    rsHighMarkers: rsHighMarkers,
+    rsSecArr: rsSecArr,
+    rsSecTitle: rsSecTitle
+  };
+  syncRsPaneLifecycle();
+  if (!isFut && secEtf && secEtf !== symbol && (!CANDLE_CACHE[secEtf] || !CANDLE_CACHE[secEtf]["1D"])) {
+    if (!window._v62SecFetching) window._v62SecFetching = {};
+    if (!window._v62SecFetching[secEtf]) {
+      window._v62SecFetching[secEtf] = true;
+      fetch("./data/candles/" + secEtf + ".json", { cache: "no-store" })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(j) {
+          if (j && j["1D"] && j["1D"].length) {
+            if (!CANDLE_CACHE[secEtf]) CANDLE_CACHE[secEtf] = {};
+            CANDLE_CACHE[secEtf]["1D"] = j["1D"];
+            if (ACTIVE_SYMBOL === symbol && LAST_BARS.length && window._LAST_RS_PAYLOAD) {
+              var sm2 = {}, arr2 = [];
+              j["1D"].forEach(function(sb) { sm2[sb.time] = sb.close; });
+              for (var s2 = 0; s2 < LAST_BARS.length; s2++) {
+                if (sm2[LAST_BARS[s2].time] > 0) arr2.push({ time: LAST_BARS[s2].time, value: (LAST_BARS[s2].close / sm2[LAST_BARS[s2].time]) * 100 });
               }
+              window._LAST_RS_PAYLOAD.rsSecArr = arr2;
+              window._LAST_RS_PAYLOAD.rsSecTitle = "RS/" + secEtf;
+              syncRsPaneLifecycle();
             }
-          }).catch(function() {});
-      }
+          }
+        }).catch(function() {});
     }
   }
 
@@ -6144,6 +6271,13 @@ function renderCandlestick(symbol, tfOverride, silentRefresh) {
   });
 
   document.getElementById("chart-collapsible-body").classList.remove("hidden");
+  if (!silentRefresh) {
+    var mcSplit = document.getElementById("main-content");
+    var csPane = document.getElementById("shared-chart-section");
+    if (mcSplit && mcSplit.classList.contains("cockpit-split") && csPane && csPane.scrollTop > 0) {
+      csPane.scrollTop = 0;
+    }
+  }
 
   var isIntradayTf = (ACTIVE_TF === "5m" || ACTIVE_TF === "15m");
   if (isIntradayTf) {
@@ -11059,6 +11193,14 @@ function switchMainTab(tab) {
   saveUiPrefs();
   applyCockpitLayout();
   if (window.v62OnTabSwitched) window.v62OnTabSwitched(tab);
+  if (tab !== "equities" && window.location.hash && history.replaceState) {
+    try { history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
+  }
+  var csTabPane = document.getElementById("shared-chart-section");
+  if (csTabPane) csTabPane.scrollTop = 0;
+  try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, 0); }
+  if (window.v63SyncHeaderHeight) window.v63SyncHeaderHeight();
+  setTimeout(resizeCharts, 90);
 }
 
 function switchCalcMode(mode) {
@@ -11134,16 +11276,32 @@ function applyDateReport(dateKey) {
   renderBreadthChart(); renderYieldCurve(); renderSectorViews(); renderIndustryAndThemes(); renderWatchlist();
 }
 
-function toggleFullscreen() {
-  var wrapper = document.getElementById("shared-chart-section"), btn = document.getElementById("btn-fullscreen");
-  IS_FULLSCREEN = !IS_FULLSCREEN;
+function setChartFullscreen(on) {
+  var wrapper = document.getElementById("shared-chart-section");
+  var btn = document.getElementById("btn-fullscreen");
+  if (!wrapper) return;
+  IS_FULLSCREEN = !!on;
+  if (IS_FULLSCREEN) {
+    wrapper.classList.remove("mobile-sheet-closed");
+    wrapper.scrollTop = 0;
+  }
   document.body.classList.toggle("fs-chart-active", IS_FULLSCREEN);
   wrapper.classList.toggle("chart-fullscreen", IS_FULLSCREEN);
-  btn.textContent = IS_FULLSCREEN ? "✕ 退出" : "全螢幕";
   document.body.style.overflow = IS_FULLSCREEN ? "hidden" : "";
-  resizeCharts();
-  setTimeout(resizeCharts, 80);
-  setTimeout(resizeCharts, 220);
+  if (btn) btn.textContent = "⤢";
+  if (typeof setChartTouchLock === "function" && window.innerWidth < 1280) {
+    setChartTouchLock(!IS_FULLSCREEN);
+  }
+  if (typeof resizeCharts === "function") {
+    resizeCharts();
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(resizeCharts);
+    setTimeout(resizeCharts, 90);
+    setTimeout(resizeCharts, 240);
+  }
+}
+
+function toggleFullscreen() {
+  setChartFullscreen(!IS_FULLSCREEN);
 }
 
 var MEASURE_ACTIVE = false;
@@ -16234,23 +16392,8 @@ bootApp();
       if (inp) inp.addEventListener("input", updateDocked1R);
     });
 
-    bindClick("btn-mobile-chart-fs", function() {
-      var sec = document.getElementById("shared-chart-section");
-      if (!sec) return;
-      sec.classList.remove("mobile-sheet-closed");
-      sec.classList.add("chart-fullscreen");
-      document.body.classList.add("fs-chart-active");
-      if (typeof setChartTouchLock === "function") setChartTouchLock(false);
-      setTimeout(function() { if (typeof resizeCharts === "function") resizeCharts(); }, 80);
-    });
-    bindClick("btn-exit-chart-fs", function() {
-      var sec = document.getElementById("shared-chart-section");
-      if (!sec) return;
-      sec.classList.remove("chart-fullscreen");
-      document.body.classList.remove("fs-chart-active");
-      if (typeof setChartTouchLock === "function") setChartTouchLock(true);
-      setTimeout(function() { if (typeof resizeCharts === "function") resizeCharts(); }, 80);
-    });
+    bindClick("btn-mobile-chart-fs", function() { setChartFullscreen(true); });
+    bindClick("btn-exit-chart-fs", function() { setChartFullscreen(false); });
 
     if (typeof ACTIVE_MAINTAB !== "undefined" && ACTIVE_MAINTAB && ACTIVE_MAINTAB !== currentSceneTab) crossfadeScene(ACTIVE_MAINTAB);
     startWarFxCanvas();
@@ -17547,10 +17690,165 @@ bootApp();
     if (bAtr) bAtr.addEventListener("click", function() { applyQuickStop("ATR"); });
   }
 
+  // ==================== PART D (V6.3.1): DYNAMIC --hdr-h + RESIZABLE COCKPIT SPLIT + MA VALUES TOGGLE ====================
+  var _lastHdrH = 0;
+  function syncHeaderHeightVar() {
+    var hdr = document.querySelector("header");
+    if (!hdr) return;
+    var h = Math.ceil(hdr.getBoundingClientRect().height || 118);
+    if (h > 40) {
+      document.documentElement.style.setProperty("--hdr-h", h + "px");
+      if (_lastHdrH && Math.abs(h - _lastHdrH) >= 2 && typeof resizeCharts === "function") {
+        setTimeout(resizeCharts, 40);
+      }
+      _lastHdrH = h;
+    }
+  }
+  window.v63SyncHeaderHeight = syncHeaderHeightVar;
+
+  function initHeaderHeightObserver() {
+    syncHeaderHeightVar();
+    var hdr = document.querySelector("header");
+    if (hdr && typeof ResizeObserver !== "undefined") {
+      try {
+        var ro = new ResizeObserver(function() { syncHeaderHeightVar(); });
+        ro.observe(hdr);
+      } catch (e) {}
+    }
+    window.addEventListener("resize", syncHeaderHeightVar);
+    setTimeout(syncHeaderHeightVar, 200);
+    setTimeout(syncHeaderHeightVar, 800);
+  }
+
+  var SPLIT_LS_KEY = "wr_cockpit_left_pct_v63";
+  function applySplitPct(pct, save) {
+    var mainEl = document.getElementById("main-content");
+    if (!mainEl) return 55;
+    var clamped = Math.max(30, Math.min(72, Math.round(Number(pct) || 55)));
+    mainEl.style.setProperty("--cockpit-left", clamped + "%");
+    if (save) { try { localStorage.setItem(SPLIT_LS_KEY, String(clamped)); } catch (e) {} }
+    document.querySelectorAll(".v63-split-preset").forEach(function(b) {
+      var target = Number(b.getAttribute("data-split-pct"));
+      var isMatch = Math.abs(target - clamped) <= 2;
+      b.classList.toggle("text-[#E5C158]", isMatch);
+      b.classList.toggle("bg-[#132019]", isMatch);
+      b.classList.toggle("text-slate-400", !isMatch);
+    });
+    return clamped;
+  }
+
+  function initCockpitResizer() {
+    var resizer = document.getElementById("v63-split-resizer");
+    var badge = document.getElementById("v63-split-badge");
+    var mainEl = document.getElementById("main-content");
+    var saved = 55;
+    try {
+      var raw = Number(localStorage.getItem(SPLIT_LS_KEY));
+      if (isFinite(raw) && raw >= 30 && raw <= 72) saved = raw;
+    } catch (e) {}
+    applySplitPct(saved, false);
+
+    document.querySelectorAll(".v63-split-preset").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var p = applySplitPct(btn.getAttribute("data-split-pct"), true);
+        if (typeof resizeCharts === "function") {
+          resizeCharts();
+          setTimeout(resizeCharts, 80);
+        }
+        toastSafe("雙艙比例：" + p + "% ⇄ " + (100 - p) + "%");
+      });
+    });
+
+    if (!resizer || !mainEl) return;
+    var dragging = false, rafPending = false, curPct = saved;
+
+    resizer.addEventListener("pointerdown", function(ev) {
+      if (ev.button !== 0 || window.innerWidth < 1280) return;
+      ev.preventDefault();
+      dragging = true;
+      resizer.classList.add("dragging");
+      try { resizer.setPointerCapture(ev.pointerId); } catch (e) {}
+      if (badge) {
+        badge.classList.remove("hidden");
+        badge.style.left = Math.min(window.innerWidth - 110, Math.max(12, ev.clientX + 12)) + "px";
+        badge.style.top = Math.max(12, ev.clientY - 14) + "px";
+      }
+    });
+
+    resizer.addEventListener("pointermove", function(ev) {
+      if (!dragging) return;
+      var rect = mainEl.getBoundingClientRect();
+      var padL = parseFloat(getComputedStyle(mainEl).paddingLeft) || 0;
+      var avail = Math.max(300, rect.width - padL);
+      curPct = applySplitPct(((ev.clientX - (rect.left + padL)) / avail) * 100, false);
+      if (badge) {
+        badge.textContent = curPct + "% ⇄ " + (100 - curPct) + "%";
+        badge.style.left = Math.min(window.innerWidth - 110, Math.max(12, ev.clientX + 12)) + "px";
+        badge.style.top = Math.max(12, ev.clientY - 14) + "px";
+      }
+      if (!rafPending && typeof resizeCharts === "function") {
+        rafPending = true;
+        requestAnimationFrame(function() {
+          rafPending = false;
+          resizeCharts();
+        });
+      }
+    });
+
+    function endDrag(ev) {
+      if (!dragging) return;
+      dragging = false;
+      resizer.classList.remove("dragging");
+      if (badge) badge.classList.add("hidden");
+      try { resizer.releasePointerCapture(ev.pointerId); } catch (e) {}
+      applySplitPct(curPct, true);
+      if (typeof resizeCharts === "function") {
+        resizeCharts();
+        setTimeout(resizeCharts, 80);
+      }
+    }
+    resizer.addEventListener("pointerup", endDrag);
+    resizer.addEventListener("pointercancel", endDrag);
+    resizer.addEventListener("dblclick", function() {
+      curPct = applySplitPct(55, true);
+      if (typeof resizeCharts === "function") {
+        resizeCharts();
+        setTimeout(resizeCharts, 80);
+      }
+      toastSafe("已還原雙艙比例：55% ⇄ 45%");
+    });
+  }
+
+  function initMaValsToggle() {
+    var btn = document.getElementById("btn-toggle-ma-vals");
+    var row = document.getElementById("chart-ma-legend");
+    if (!btn || !row) return;
+    var lsKey = "wr_ohlc_ma_row_v63";
+    var show = true;
+    try { if (localStorage.getItem(lsKey) === "0") show = false; } catch (e) {}
+    function sync() {
+      row.classList.toggle("hidden", !show);
+      btn.textContent = show ? "MA值 ▴" : "MA值 ▾";
+    }
+    sync();
+    btn.addEventListener("click", function() {
+      show = !show;
+      try { localStorage.setItem(lsKey, show ? "1" : "0"); } catch (e) {}
+      sync();
+      if (typeof resizeCharts === "function") {
+        resizeCharts();
+        setTimeout(resizeCharts, 60);
+      }
+    });
+  }
+
   function bootV63() {
     initBgmDeck();
     initCustomScreener();
     initQuickStops();
+    initHeaderHeightObserver();
+    initCockpitResizer();
+    initMaValsToggle();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootV63);
   else bootV63();
