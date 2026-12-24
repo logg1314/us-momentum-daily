@@ -1,6 +1,6 @@
 {
   "version": "6.2",
-  "updated_at": "2026-12-24T10:11:25Z",
+  "updated_at": "2026-12-24T11:21:31Z",
   "note": "僅公開戰報前瞻點名代號、日期與方向，不含個人持倉及原文內容。",
   "scorecard": {
     "total_calls": 91,
@@ -15,7 +15,7 @@
       "avg_alpha_20d_pct": null,
       "hit_20d_pct": null,
       "n_mtm": 43,
-      "avg_ret_now_pct": 3.76,
+      "avg_ret_now_pct": 3.77,
       "avg_alpha_now_pct": 1.11
     },
     "watch": {
@@ -510,8 +510,8 @@
       "tag": "16圖雙軌",
       "source": "16Charts",
       "alpha_5d_pct": null,
-      "alpha_now_pct": -1.56,
-      "ret_now_pct": -1.16,
+      "alpha_now_pct": -1.4,
+      "ret_now_pct": -1.0,
       "days_elapsed": 3
     },
     "PG": {
@@ -1511,8 +1511,8 @@
       "spy_20d_pct": null,
       "alpha_5d_pct": null,
       "alpha_20d_pct": null,
-      "ret_now_pct": -1.16,
-      "alpha_now_pct": -1.56,
+      "ret_now_pct": -1.0,
+      "alpha_now_pct": -1.4,
       "max_gain_20d_pct": 0.19,
       "hit_5d": null,
       "hit_20d": null,
