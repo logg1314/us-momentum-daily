@@ -1,6 +1,7 @@
 import base64
 import csv
 import ftplib
+import gzip
 import io
 import json
 import math
@@ -25,6 +26,12 @@ try:
 except ImportError:
     yf = None
 
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    Image = None
+    ImageDraw = None
+
 API_KEY = os.environ.get("MASSIVE_API_KEY", "").strip()
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 OPENROUTER_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
@@ -33,23 +40,27 @@ OPENROUTER_FALLBACK_MODEL = os.environ.get("OPENROUTER_FALLBACK_MODEL", "").stri
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_FALLBACK_MODELS = (
     "qwen/qwen3.8-flash",
-    "z-ai/glm-5.3-flash",
     "qwen/qwen3.7-flash",
+    "deepseek/deepseek-v4-flash",
 )
 _LLM_STATS = {
     "provider": "none",
     "calls": 0,
     "ok": 0,
     "last_model": "",
+    "models_used": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
     "cost_usd": 0.0,
 }
 _LLM_CIRCUIT_OPEN = False
 _LLM_LAST_CALL_TS = 0.0
-_LLM_BUDGET_SECS = 150.0
+_LLM_BUDGET_SECS = 240.0
 _LLM_ELAPSED_SECS = 0.0
 _LLM_FAIL_STREAK = 0
+_LLM_DAILY_COST_CAP_USD = float(os.environ.get("OPENROUTER_DAILY_CAP_USD") or 0.45)
+_LLM_DOWNGRADE_USD = _LLM_DAILY_COST_CAP_USD * 0.68
+_LLM_BLOCKED_MODELS = set()
 
 
 def has_llm_key():
@@ -82,6 +93,8 @@ FUTURES_SPECS_FILE = os.path.join(DATA_DIR, "futures_specs.json")
 FUTURES_VIEWS_LEDGER_FILE = os.path.join(DATA_DIR, "futures_views_ledger.json")
 SIGNAL_LEDGER_FILE = os.path.join(DATA_DIR, "signal_ledger.json")
 TICKER_CARDS_FILE = os.path.join(DATA_DIR, "ticker_cards.json")
+REPORT_CALLS_FILE = os.path.join(DATA_DIR, "report_calls_ledger.json")
+GATE3_BACKTEST_FILE = os.path.join(DATA_DIR, "gate3_backtest_summary.json")
 
 MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
@@ -324,10 +337,28 @@ def _extract_openrouter_text(resp):
     return ""
 
 
-def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, system_prompt=None):
-    """Unified LLM helper: HK-safe OpenRouter (paid primary or free override) with wall-clock deadline & Gemini fallback."""
+def _is_mandatory_reasoning_model(model_id):
+    low = str(model_id or "").lower()
+    return any(tok in low for tok in ("z-ai/", "glm-", "-pro", "-r1", "-max"))
+
+
+def call_llm_text(
+    prompt,
+    expect_json=False,
+    temperature=0.2,
+    max_tokens=2400,
+    system_prompt=None,
+    model_override=None,
+    fallback_chain=None,
+    image_data_url=None,
+    wall_timeout=None,
+):
+    """Unified LLM helper: HK-safe OpenRouter (T2 multi-model + vision + daily USD cap) with Gemini fallback."""
     global _LLM_CIRCUIT_OPEN, _LLM_LAST_CALL_TS, _LLM_ELAPSED_SECS, _LLM_FAIL_STREAK
     if _LLM_CIRCUIT_OPEN or not has_llm_key():
+        return ""
+    if _LLM_STATS["cost_usd"] >= _LLM_DAILY_COST_CAP_USD:
+        print(f"WARN [LLM Cost Cap]: ${_LLM_STATS['cost_usd']:.4f} >= ${_LLM_DAILY_COST_CAP_USD:.2f} daily cap; skipping optional LLM calls.")
         return ""
     if _LLM_ELAPSED_SECS >= _LLM_BUDGET_SECS:
         _LLM_CIRCUIT_OPEN = True
@@ -336,43 +367,67 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
 
     if OPENROUTER_KEY:
         _LLM_STATS["provider"] = "openrouter"
-        primary_m = OPENROUTER_MODEL or OPENROUTER_FALLBACK_MODELS[0]
-        primary_low = primary_m.lower()
-        primary_is_free = (":free" in primary_low) or (primary_low == "openrouter/free")
-        if OPENROUTER_FALLBACK_MODEL:
-            secondary_m = OPENROUTER_FALLBACK_MODEL
-        elif primary_is_free:
-            secondary_m = "openrouter/free" if primary_low != "openrouter/free" else OPENROUTER_FALLBACK_MODELS[1]
+        downgraded = _LLM_STATS["cost_usd"] >= _LLM_DOWNGRADE_USD
+        if downgraded and not image_data_url:
+            candidates = ["qwen/qwen3.8-flash", "qwen/qwen3.7-flash"]
+        elif model_override or fallback_chain:
+            candidates = [model_override] + list(fallback_chain or []) + [OPENROUTER_MODEL or OPENROUTER_FALLBACK_MODELS[0]]
         else:
-            secondary_m = OPENROUTER_FALLBACK_MODELS[0] if primary_m == OPENROUTER_FALLBACK_MODELS[1] else OPENROUTER_FALLBACK_MODELS[1]
+            primary_m = OPENROUTER_MODEL or OPENROUTER_FALLBACK_MODELS[0]
+            primary_low = primary_m.lower()
+            primary_is_free = (":free" in primary_low) or (primary_low == "openrouter/free")
+            candidates = [primary_m]
+            if OPENROUTER_FALLBACK_MODEL:
+                candidates.append(OPENROUTER_FALLBACK_MODEL)
+            if primary_is_free:
+                candidates.append("openrouter/free" if primary_low != "openrouter/free" else OPENROUTER_FALLBACK_MODELS[1])
+            candidates.extend(OPENROUTER_FALLBACK_MODELS)
+
         models = []
-        for m in (primary_m, secondary_m):
+        for m in candidates:
             ms = str(m or "").strip()
-            if ms and ms not in models:
+            if ms and ms not in models and ms not in _LLM_BLOCKED_MODELS:
                 models.append(ms)
-        models = models[:2]
+        models = models[:3]
+        if not models:
+            return ""
 
         sys_msg = system_prompt or (
             "你係香港專業美股及期貨研究員。如要求輸出 JSON，必須只回傳一個合法純 JSON object，不可加入任何解釋文字或 markdown 標記。"
             if expect_json
             else "你係香港專業美股及期貨研究員，請用簡潔地道香港廣東話作答。"
         )
+        user_content = (
+            [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": image_data_url}},
+            ]
+            if image_data_url
+            else prompt
+        )
         messages = [
             {"role": "system", "content": sys_msg},
-            {"role": "user", "content": prompt},
+            {"role": "user", "content": user_content},
         ]
         headers = {
             "Authorization": f"Bearer {OPENROUTER_KEY}",
             "HTTP-Referer": "https://logg1314.github.io/us-momentum-daily/",
-            "X-Title": "Tactical War Room",
+            "X-Title": "Tactical War Room V6.2",
         }
-        fatal_markers = ("free-models-per-day", "per-day", "daily", "insufficient", "credits", "quota", "invalid api key", "unauthorized")
+        fatal_markers = ("free-models-per-day", "per-day", "insufficient", "credits", "quota", "invalid api key", "unauthorized")
         est_rates = {
             "qwen/qwen3.8-flash": (0.15, 0.47),
-            "z-ai/glm-5.3-flash": (0.075, 0.25),
             "qwen/qwen3.7-flash": (0.03, 0.13),
+            "qwen/qwen3.7-plus": (0.32, 1.28),
+            "qwen/qwen3.8-max-0902": (2.00, 6.00),
+            "deepseek/deepseek-v4-flash": (0.09, 0.18),
+            "deepseek/deepseek-v4-pro": (0.89, 1.50),
+            "z-ai/glm-5.3-flash": (0.075, 0.25),
+            "z-ai/glm-5.4": (1.40, 4.40),
+            "minimax/minimax-m3.1-flash": (0.15, 0.60),
         }
 
+        only_geo_blocked = True
         for idx, model_id in enumerate(models):
             if idx > 0 and _LLM_ELAPSED_SECS >= _LLM_BUDGET_SECS:
                 break
@@ -384,35 +439,41 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                     time.sleep(wait_s)
             _LLM_STATS["calls"] += 1
             _LLM_LAST_CALL_TS = time.time()
+            eff_timeout = int(wall_timeout or (35 if is_free_model else 60))
             payload = {
                 "model": model_id,
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max(1200, int(max_tokens or 3200)),
             }
-            if is_free_model:
+            if is_free_model or _is_mandatory_reasoning_model(model_id):
                 payload["reasoning"] = {"effort": "low"}
             else:
                 payload["reasoning"] = {"enabled": False}
-                if expect_json:
-                    payload["response_format"] = {"type": "json_object"}
+            if expect_json and not is_free_model:
+                payload["response_format"] = {"type": "json_object"}
             t0 = time.monotonic()
             try:
-                res = http_json(OPENROUTER_URL, payload=payload, headers=headers, retries=1, timeout=35, wall_timeout=35)
+                res = http_json(OPENROUTER_URL, payload=payload, headers=headers, retries=1, timeout=eff_timeout, wall_timeout=eff_timeout)
             except urllib.error.HTTPError as e:
                 err_body = ""
                 try:
-                    err_body = e.read().decode("utf-8", errors="replace").replace("\n", " ")[:240]
+                    err_body = e.read().decode("utf-8", errors="replace").replace("\n", " ")[:260]
                 except Exception:
                     pass
                 print(f"WARN [OpenRouter {model_id} HTTP {e.code}]: {err_body}")
                 low_err = err_body.lower()
-                if e.code in (401, 402, 403) or (
+                if e.code in (401, 402) or (
                     e.code == 429 and any(k in low_err for k in ("per-day", "daily", "credits", "quota"))
                 ):
                     _LLM_CIRCUIT_OPEN = True
                     return ""
-                if e.code == 400 and any(k in low_err for k in ("reasoning", "response_format", "unsupported")) and (_LLM_ELAPSED_SECS + (time.monotonic() - t0)) < _LLM_BUDGET_SECS:
+                if e.code in (403, 404):
+                    _LLM_BLOCKED_MODELS.add(model_id)
+                    print(f"INFO [OpenRouter]: blocking {model_id} for rest of run (HTTP {e.code}); trying fallback.")
+                    continue
+                only_geo_blocked = False
+                if e.code == 400 and any(k in low_err for k in ("reasoning", "response_format", "unsupported", "image")) and (_LLM_ELAPSED_SECS + (time.monotonic() - t0)) < _LLM_BUDGET_SECS:
                     payload_retry = {k: v for k, v in payload.items() if k != "response_format"}
                     if "reasoning" in low_err:
                         payload_retry.pop("reasoning", None)
@@ -420,11 +481,11 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                         payload_retry["reasoning"] = {"effort": "low"}
                     t1 = time.monotonic()
                     try:
-                        res = http_json(OPENROUTER_URL, payload=payload_retry, headers=headers, retries=1, timeout=30, wall_timeout=30)
+                        res = http_json(OPENROUTER_URL, payload=payload_retry, headers=headers, retries=1, timeout=min(45, eff_timeout), wall_timeout=min(45, eff_timeout))
                     except Exception as e2:
                         print(f"WARN [OpenRouter {model_id} HTTP 400 retry]: {e2}")
                         if idx + 1 < len(models):
-                            time.sleep(2.0)
+                            time.sleep(1.5)
                         continue
                     finally:
                         _LLM_ELAPSED_SECS += time.monotonic() - t1
@@ -433,6 +494,7 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                         time.sleep(2.0 if is_free_model else 1.0)
                     continue
             except Exception as e:
+                only_geo_blocked = False
                 print(f"WARN [OpenRouter {model_id}]: {e}")
                 if idx + 1 < len(models):
                     time.sleep(2.0 if is_free_model else 1.0)
@@ -445,13 +507,18 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                 err_txt = json.dumps(err_obj, ensure_ascii=False)[:240] if isinstance(err_obj, (dict, list)) else str(err_obj)[:240]
                 print(f"WARN [OpenRouter {model_id} error]: {err_txt}")
                 err_code = err_obj.get("code") if isinstance(err_obj, dict) else None
-                if err_code in (401, 402, 403) or any(k in err_txt.lower() for k in fatal_markers):
+                if err_code in (401, 402) or any(k in err_txt.lower() for k in fatal_markers):
                     _LLM_CIRCUIT_OPEN = True
                     return ""
+                if err_code in (403, 404):
+                    _LLM_BLOCKED_MODELS.add(model_id)
+                    continue
+                only_geo_blocked = False
                 if idx + 1 < len(models):
                     time.sleep(2.0 if is_free_model else 1.0)
                 continue
 
+            only_geo_blocked = False
             txt = _extract_openrouter_text(res)
             if not txt:
                 ch0 = (res.get("choices") or [{}])[0] if isinstance(res, dict) and isinstance(res.get("choices"), list) and res.get("choices") else {}
@@ -488,12 +555,15 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
             _LLM_FAIL_STREAK = 0
             _LLM_STATS["ok"] += 1
             _LLM_STATS["last_model"] = used_model
+            if used_model not in _LLM_STATS["models_used"]:
+                _LLM_STATS["models_used"].append(used_model)
             return txt
 
-        _LLM_FAIL_STREAK += 1
-        if _LLM_FAIL_STREAK >= 2 or _LLM_ELAPSED_SECS >= _LLM_BUDGET_SECS:
-            _LLM_CIRCUIT_OPEN = True
-            print(f"WARN [LLM Circuit Open]: fail_streak={_LLM_FAIL_STREAK}, elapsed={_LLM_ELAPSED_SECS:.1f}s — skipping remaining optional LLM calls.")
+        if not only_geo_blocked:
+            _LLM_FAIL_STREAK += 1
+            if _LLM_FAIL_STREAK >= 3 or _LLM_ELAPSED_SECS >= _LLM_BUDGET_SECS:
+                _LLM_CIRCUIT_OPEN = True
+                print(f"WARN [LLM Circuit Open]: fail_streak={_LLM_FAIL_STREAK}, elapsed={_LLM_ELAPSED_SECS:.1f}s — skipping remaining optional LLM calls.")
         return ""
 
     if GEMINI_KEY:
@@ -4074,8 +4144,8 @@ def _batch_generate_cantonese_intros(items):
     if not has_llm_key() or not items:
         return {}
     results = {}
-    batch_size = 25 if is_paid_openrouter_active() else 15
-    batch_max_tok = 6000 if batch_size >= 25 else 4500
+    batch_size = 15
+    batch_max_tok = 4500
     filler_re = re.compile(r"^(?:這是一家|該公司是一家|該公司為|該公司主要|該公司|這間公司係|這間公司|本公司)[，,：:\s]*")
     for start_idx in range(0, len(items), batch_size):
         chunk = items[start_idx: start_idx + batch_size]
@@ -4526,6 +4596,684 @@ def load_json_safe(path, default_val):
     return default_val
 
 
+# ==============================================================================
+# V6.2 T2 OPENROUTER INTELLIGENCE SUITE + SEC EDGAR + REPORT CALL SCORECARD
+# ==============================================================================
+_SEC_HEADERS = {
+    "User-Agent": "QMWarRoomResearch/6.2 (research@qm-warroom.org)",
+    "Accept-Encoding": "gzip, deflate",
+    "Accept": "application/json",
+}
+_SEC_HIGH_FORMS = {"424B5", "424B4", "424B3", "424B2", "S-1", "S-1/A", "F-1"}
+_SEC_WATCH_FORMS = {"S-3", "S-3/A", "S-3ASR", "F-3", "EFFECT"}
+_SEC_MATERIAL_FORMS = {"10-Q", "10-K", "8-K", "6-K", "10-Q/A", "10-K/A"}
+
+
+def _sec_fetch_json(url, timeout=15):
+    req = urllib.request.Request(url, headers=_SEC_HEADERS)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+        if str(resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+            raw = gzip.decompress(raw)
+        return json.loads(raw.decode("utf-8", errors="replace"))
+
+
+def _days_between(d_old, d_new):
+    try:
+        a = datetime.strptime(str(d_old)[:10], "%Y-%m-%d").date()
+        b = datetime.strptime(str(d_new)[:10], "%Y-%m-%d").date()
+        return (b - a).days
+    except Exception:
+        return 9999
+
+
+def fetch_sec_edgar_intel(tickers, trade_date):
+    """Inspect recent SEC EDGAR filings for dilution risk (S-3/424B/S-1) and material 10-Q/10-K/8-K."""
+    clean = []
+    seen = set()
+    for t in (tickers or []):
+        tu = str(t or "").strip().upper()
+        if tu and re.match(r"^[A-Z]{1,5}$", tu) and tu not in seen:
+            seen.add(tu)
+            clean.append(tu)
+    clean = clean[:15]
+    if not clean:
+        return {}
+
+    try:
+        tk_map_raw = _sec_fetch_json("https://www.sec.gov/files/company_tickers.json", timeout=20)
+        cik_map = {}
+        if isinstance(tk_map_raw, dict):
+            for v in tk_map_raw.values():
+                sym = str((v or {}).get("ticker") or "").upper()
+                cik = (v or {}).get("cik_str")
+                if sym in seen and cik is not None:
+                    cik_map[sym] = str(cik).zfill(10)
+    except Exception as exc:
+        print(f"WARN [SEC EDGAR ticker map]: {exc}")
+        return {}
+
+    out = {}
+    for sym in clean:
+        cik = cik_map.get(sym)
+        if not cik:
+            continue
+        try:
+            time.sleep(0.18)
+            sub = _sec_fetch_json(f"https://data.sec.gov/submissions/CIK{cik}.json", timeout=15)
+            recent = ((sub or {}).get("filings") or {}).get("recent") or {}
+            forms = recent.get("form") or []
+            fdates = recent.get("filingDate") or []
+            accs = recent.get("accessionNumber") or []
+            pdocs = recent.get("primaryDocument") or []
+            items_list = recent.get("items") or []
+
+            dilution_risk = "CLEAR"
+            dilution_hits = []
+            material_filing = None
+
+            for i in range(min(len(forms), len(fdates), 80)):
+                form = str(forms[i] or "").strip().upper()
+                fdate = str(fdates[i] or "").strip()[:10]
+                age = _days_between(fdate, trade_date)
+                if age < -2 or age > 95:
+                    continue
+                acc_clean = str(accs[i] or "").replace("-", "") if i < len(accs) else ""
+                pdoc = str(pdocs[i] or "") if i < len(pdocs) else ""
+                doc_url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc_clean}/{pdoc}" if (acc_clean and pdoc) else ""
+
+                if form in _SEC_HIGH_FORMS and age <= 60:
+                    dilution_risk = "HIGH"
+                    dilution_hits.append({"form": form, "date": fdate, "url": doc_url})
+                elif form in _SEC_WATCH_FORMS and age <= 90:
+                    if dilution_risk != "HIGH":
+                        dilution_risk = "WATCH"
+                    dilution_hits.append({"form": form, "date": fdate, "url": doc_url})
+
+                if material_filing is None and form in _SEC_MATERIAL_FORMS and age <= 30:
+                    it_raw = items_list[i] if i < len(items_list) else []
+                    it_str = ", ".join(str(x) for x in it_raw) if isinstance(it_raw, list) else str(it_raw or "")
+                    material_filing = {"form": form, "date": fdate, "items": it_str[:80], "url": doc_url}
+
+            out[sym] = {
+                "cik": cik,
+                "dilution_risk": dilution_risk,
+                "dilution_hits": dilution_hits[:3],
+                "recent_material_filing": material_filing,
+            }
+        except Exception as exc:
+            print(f"WARN [SEC EDGAR {sym}]: {exc}")
+            continue
+    return out
+
+
+def _calc_ema_list(vals, span):
+    out = []
+    if not vals:
+        return out
+    k = 2.0 / (span + 1.0)
+    ema = float(vals[0])
+    out.append(ema)
+    for v in vals[1:]:
+        ema = float(v) * k + ema * (1.0 - k)
+        out.append(ema)
+    return out
+
+
+def render_candidates_contact_sheet_b64(candidates_info):
+    """Render up to 5 candidate 90D candlestick charts into a single 1080x960 PNG contact sheet."""
+    if Image is None or ImageDraw is None or not candidates_info:
+        return ""
+    try:
+        items = candidates_info[:5]
+        cell_w, cell_h = 360, 480
+        sheet = Image.new("RGB", (cell_w * 3, cell_h * 2), (7, 12, 9))
+        draw = ImageDraw.Draw(sheet)
+
+        for idx, info in enumerate(items):
+            sym = str(info.get("ticker") or "")
+            bars = info.get("bars") or []
+            if len(bars) < 15:
+                continue
+            bars = bars[-90:]
+            pivot = float(info.get("pivot") or 0)
+            stop5 = float(info.get("stop_5d") or 0)
+
+            col = idx % 3
+            row = idx // 3
+            x0 = col * cell_w + 10
+            y0 = row * cell_h + 10
+            pw = cell_w - 20
+            ph = cell_h - 20
+
+            # Panel border & header
+            draw.rectangle([x0, y0, x0 + pw, y0 + ph], fill=(11, 20, 15), outline=(36, 59, 46), width=2)
+            draw.text((x0 + 10, y0 + 8), f"{idx + 1}: {sym}  P:{pivot:.2f}  S:{stop5:.2f}", fill=(229, 193, 88))
+
+            closes = [float(b["close"]) for b in bars]
+            highs = [float(b["high"]) for b in bars]
+            lows = [float(b["low"]) for b in bars]
+            vols = [float(b.get("volume") or 0) for b in bars]
+            e9 = _calc_ema_list(closes, 9)
+            e21 = _calc_ema_list(closes, 21)
+            e50 = _calc_ema_list(closes, 50)
+
+            p_hi = max(highs + ([pivot] if pivot > 0 else []))
+            p_lo = min(lows + ([stop5] if stop5 > 0 else []))
+            if p_hi <= p_lo:
+                p_hi = p_lo + 1.0
+            pad_p = (p_hi - p_lo) * 0.08
+            p_hi += pad_p
+            p_lo -= pad_p
+
+            chart_top = y0 + 34
+            chart_bot = y0 + int(ph * 0.74)
+            vol_top = chart_bot + 10
+            vol_bot = y0 + ph - 12
+            n = len(bars)
+            step = (pw - 20) / max(1, n)
+
+            def py(price):
+                return int(chart_bot - (price - p_lo) / (p_hi - p_lo) * (chart_bot - chart_top))
+
+            # Grid lines
+            for gi in range(4):
+                gy = int(chart_top + (chart_bot - chart_top) * gi / 3)
+                draw.line([(x0 + 8, gy), (x0 + pw - 8, gy)], fill=(20, 35, 27), width=1)
+
+            # Volume bars
+            vmax = max(vols) if vols and max(vols) > 0 else 1.0
+            for i, b in enumerate(bars):
+                cx = x0 + 10 + int(i * step + step * 0.5)
+                up = float(b["close"]) >= float(b["open"])
+                vcol = (16, 185, 129) if up else (244, 63, 94)
+                vy = int(vol_bot - (vols[i] / vmax) * (vol_bot - vol_top))
+                bw = max(1, int(step * 0.6))
+                draw.rectangle([cx - bw // 2, vy, cx + bw // 2, vol_bot], fill=vcol)
+
+            # Pivot & Stop dashed lines
+            if pivot > 0:
+                pvy = py(pivot)
+                for dx in range(x0 + 10, x0 + pw - 12, 8):
+                    draw.line([(dx, pvy), (min(dx + 4, x0 + pw - 12), pvy)], fill=(16, 185, 129), width=1)
+            if stop5 > 0:
+                sty = py(stop5)
+                for dx in range(x0 + 10, x0 + pw - 12, 8):
+                    draw.line([(dx, sty), (min(dx + 4, x0 + pw - 12), sty)], fill=(244, 63, 94), width=1)
+
+            # Candlesticks
+            bw = max(1, int(step * 0.6))
+            for i, b in enumerate(bars):
+                cx = x0 + 10 + int(i * step + step * 0.5)
+                op, hi, lo, cl = float(b["open"]), float(b["high"]), float(b["low"]), float(b["close"])
+                ccol = (16, 185, 129) if cl >= op else (244, 63, 94)
+                draw.line([(cx, py(hi)), (cx, py(lo))], fill=ccol, width=1)
+                yt, yb = py(max(op, cl)), py(min(op, cl))
+                if yb == yt:
+                    yb = yt + 1
+                draw.rectangle([cx - bw // 2, yt, cx + bw // 2, yb], fill=ccol)
+
+            # EMAs (9E white, 21E teal, 50E yellow)
+            for arr, ecol in ((e50, (251, 191, 36)), (e21, (45, 212, 191)), (e9, (255, 255, 255))):
+                pts = [(x0 + 10 + int(i * step + step * 0.5), py(arr[i])) for i in range(len(arr))]
+                if len(pts) >= 2:
+                    draw.line(pts, fill=ecol, width=2)
+
+        # Legend box in slot 6 (bottom-right)
+        lx, ly = 2 * cell_w + 20, cell_h + 40
+        draw.text((lx, ly), "T2 VISION BASE GRADER", fill=(229, 193, 88))
+        draw.text((lx, ly + 28), "White  = EMA9", fill=(255, 255, 255))
+        draw.text((lx, ly + 52), "Teal   = EMA21", fill=(45, 212, 191))
+        draw.text((lx, ly + 76), "Yellow = EMA50", fill=(251, 191, 36))
+        draw.text((lx, ly + 100), "Green Dash = PIVOT", fill=(16, 185, 129))
+        draw.text((lx, ly + 124), "Red Dash   = 5D STOP", fill=(244, 63, 94))
+        draw.text((lx, ly + 156), "Bars: 90D Daily + Vol", fill=(148, 163, 184))
+
+        buf = io.BytesIO()
+        sheet.save(buf, format="PNG", optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    except Exception as exc:
+        print(f"WARN [PIL contact sheet]: {exc}")
+        return ""
+
+
+def _safe_load_bars(sym):
+    path = os.path.join(CANDLES_DIR, f"{str(sym).upper()}.json")
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return (json.load(f) or {}).get("1D") or []
+    except Exception:
+        return []
+
+
+def build_t2_ai_reviews(screener_data, sec_intel, regime_score, gates_out, trade_date, existing_reviews=None):
+    """V6.2 T2 Intelligence Suite: Catalysts + SEC Dilution + Tri-Model Council + Red-Team + Vision Base Grader."""
+    existing_reviews = existing_reviews if isinstance(existing_reviews, dict) else {}
+    cands_all = (screener_data or {}).get("candidates") or (screener_data or {}).get("Candidates") or []
+    if not cands_all:
+        return existing_reviews
+
+    # Sort S/A priority by Score descending
+    def _cand_key(r):
+        tier = str(r.get("Tier") or r.get("tier") or "C").upper()
+        trank = {"S": 0, "A": 1, "B": 2, "C": 3}.get(tier, 3)
+        return (trank, -safe_float(r.get("Score"), 0))
+
+    sorted_cands = sorted(cands_all, key=_cand_key)
+    top12 = sorted_cands[:12]
+    top5 = sorted_cands[:5]
+
+    if not has_llm_key():
+        return existing_reviews
+    if existing_reviews.get("trade_date") == trade_date and len(existing_reviews.get("items") or {}) >= 3:
+        # Still refresh SEC info if newly fetched
+        return existing_reviews
+
+    gate_verdict = str((gates_out or {}).get("verdict_v24") or (gates_out or {}).get("verdict") or "OPEN")
+    items_out = {}
+
+    def _build_ctx(r):
+        sym = str(r.get("Ticker") or "").upper()
+        sec = sec_intel.get(sym) or {}
+        mat = sec.get("recent_material_filing")
+        return {
+            "ticker": sym,
+            "tier": str(r.get("Tier") or r.get("tier") or ""),
+            "score": safe_float(r.get("Score"), 0),
+            "price": safe_float(r.get("Price"), 0),
+            "pivot": safe_float(r.get("Buy_Stop_Price") or r.get("Pivot_Price") or r.get("Price"), 0),
+            "stop_5d": safe_float(r.get("Hard_Stop_Price") or r.get("Swing_Low_5D"), 0),
+            "stop_pct": safe_float(r.get("Stop_5D_Pct"), 0),
+            "adr_pct": safe_float(r.get("ADR_PCT"), 0),
+            "rs_rating": safe_float(r.get("RSRating"), 0),
+            "vcp_ratio": safe_float(r.get("VCP_Ratio"), 0),
+            "vol_dryup": safe_float(r.get("Vol_Dryup_Ratio"), 0),
+            "dvol_m": safe_float(r.get("DollarVol_M"), 0),
+            "track": str(r.get("Primary_Track") or r.get("Setup") or ""),
+            "order_type": str(r.get("Entry_Order_Type") or "BUY_STOP"),
+            "industry_quadrant": str(r.get("Industry_Quadrant") or ""),
+            "binary_event": bool(r.get("Binary_Event_Flag")),
+            "news": str(r.get("Catalyst_News") or "")[:220],
+            "sec_dilution": sec.get("dilution_risk") or "UNKNOWN",
+            "sec_dilution_forms": [h["form"] + " " + h["date"] for h in (sec.get("dilution_hits") or [])],
+            "sec_recent_filing": f"{mat['form']} ({mat['date']} items:{mat['items']})" if mat else "",
+            "regime_score": regime_score,
+            "gate08_verdict": gate_verdict,
+        }
+
+    ctx12 = [_build_ctx(r) for r in top12]
+    ctx5 = ctx12[:5]
+    for c in ctx12:
+        sym = c["ticker"]
+        sec = sec_intel.get(sym) or {}
+        items_out[sym] = {
+            "ticker": sym,
+            "catalyst_tag": "TECH",
+            "catalyst_zh": "",
+            "dilution_risk": sec.get("dilution_risk") or "UNKNOWN",
+            "dilution_hits": sec.get("dilution_hits") or [],
+            "dilution_note_zh": "",
+            "sec_preview_bullets": [],
+            "council_votes": [],
+            "council_tally": None,
+            "bear_case_zh": "",
+            "invalidation_zh": "",
+            "vision_grade": "",
+            "chase_risk": "",
+            "vision_comment_zh": "",
+        }
+
+    # --- Step 1: Catalyst Classification + Dilution Note + SEC 3-Bullet Preview (Top 12, 1 batched call) ---
+    cat_prompt = (
+        "你係香港專業美股動能研究員。根據以下 12 隻候選股嘅新聞同 SEC EDGAR 申報資料，"
+        "嚴格只根據提供數據分類（嚴禁捏造未提供數字、股價或財報業績）。\n"
+        "請輸出 JSON object，key 為大寫代號，value 欄位：\n"
+        "- catalyst_tag: 只限 'EARNINGS'|'FDA'|'CONTRACT'|'MNA'|'GUIDANCE'|'DILUTION'|'TECH'\n"
+        "- catalyst_zh: 1 句簡潔廣東話（<=28字）講主要催化\n"
+        "- dilution_note_zh: 若 sec_dilution 為 HIGH 或 WATCH，寫 1 句風險提示（<=30字）；否則空字串\n"
+        "- sec_preview_bullets: 若 binary_event 為 true 或有 sec_recent_filing，寫 3 點簡短廣東話預覽陣列（各<=28字）；否則 []\n"
+        "候選數據：\n" + json.dumps(ctx12, ensure_ascii=False)
+    )
+    raw_cat = call_llm_text(
+        cat_prompt, expect_json=True, temperature=0.15, max_tokens=3600,
+        model_override="deepseek/deepseek-v4-flash", fallback_chain=["qwen/qwen3.8-flash", "qwen/qwen3.7-flash"],
+        wall_timeout=50,
+    )
+    cat_json = parse_llm_json(raw_cat)
+    if isinstance(cat_json, dict):
+        for sym, v in cat_json.items():
+            su = str(sym or "").upper()
+            if su in items_out and isinstance(v, dict):
+                tag = str(v.get("catalyst_tag") or "TECH").upper()
+                if tag not in {"EARNINGS", "FDA", "CONTRACT", "MNA", "GUIDANCE", "DILUTION", "TECH"}:
+                    tag = "TECH"
+                items_out[su]["catalyst_tag"] = tag
+                items_out[su]["catalyst_zh"] = str(v.get("catalyst_zh") or "").strip()[:80]
+                items_out[su]["dilution_note_zh"] = str(v.get("dilution_note_zh") or "").strip()[:100]
+                bl = v.get("sec_preview_bullets")
+                if isinstance(bl, list):
+                    items_out[su]["sec_preview_bullets"] = [str(x).strip()[:90] for x in bl[:3] if str(x).strip()]
+
+    # --- Step 2: Tri-Model Council + Red-Team Bear Case (Top 5, 3 batched calls) ---
+    council_seats = [
+        ("DEEPSEEK", "deepseek/deepseek-v4-pro", ["deepseek/deepseek-v4-flash", "qwen/qwen3.8-flash"]),
+        ("QWEN", "qwen/qwen3.7-plus", ["qwen/qwen3.8-flash", "qwen/qwen3.7-flash"]),
+        ("GLM", "z-ai/glm-5.4", ["minimax/minimax-m3.1-flash", "deepseek/deepseek-v4-flash"]),
+    ]
+    council_prompt = (
+        "你係「T2 三核審議團」嘅獨立評審，角色係紅隊風控官。請嚴格只根據以下 5 隻候選股提供嘅客觀數字審核，"
+        "絕對禁止捏造任何額外價格、營收、目標價或未提供嘅指標。\n"
+        "請輸出 JSON object，key 為大寫代號，value 欄位：\n"
+        "- vote: 只限 'BULL'|'CAUTION'|'PASS'\n"
+        "- reason_zh: 1 句地道廣東話理由（<=36字）\n"
+        "- bear_case_zh: 2 句最關鍵淡友反對理由／可能失敗點（追高、止損、量能、板塊、事件、攤薄；<=85字）\n"
+        "- invalidation_zh: 1 句「咩情況證明呢個 setup 失敗」（<=40字）\n"
+        "候選數據：\n" + json.dumps(ctx5, ensure_ascii=False)
+    )
+    top5_syms = [c["ticker"] for c in ctx5]
+    for seat_name, m_pri, m_fb in council_seats:
+        raw_c = call_llm_text(
+            council_prompt, expect_json=True, temperature=0.25, max_tokens=2800,
+            model_override=m_pri, fallback_chain=m_fb, wall_timeout=60,
+        )
+        c_json = parse_llm_json(raw_c)
+        used_m = _LLM_STATS.get("last_model") or m_pri
+        if isinstance(c_json, dict):
+            for sym in top5_syms:
+                ent = c_json.get(sym) or c_json.get(sym.lower())
+                if not isinstance(ent, dict):
+                    continue
+                vt = str(ent.get("vote") or "CAUTION").upper()
+                if vt not in ("BULL", "CAUTION", "PASS"):
+                    vt = "CAUTION"
+                items_out[sym]["council_votes"].append({
+                    "seat": seat_name,
+                    "model": used_m,
+                    "vote": vt,
+                    "reason_zh": str(ent.get("reason_zh") or "").strip()[:90],
+                })
+                bc = str(ent.get("bear_case_zh") or "").strip()
+                inv = str(ent.get("invalidation_zh") or "").strip()
+                # Prefer DeepSeek-Pro / first available non-empty bear case
+                if bc and (seat_name == "DEEPSEEK" or not items_out[sym]["bear_case_zh"]):
+                    items_out[sym]["bear_case_zh"] = bc[:180]
+                if inv and (seat_name == "DEEPSEEK" or not items_out[sym]["invalidation_zh"]):
+                    items_out[sym]["invalidation_zh"] = inv[:100]
+
+    for sym in top5_syms:
+        votes = items_out[sym]["council_votes"]
+        if votes:
+            b_cnt = sum(1 for v in votes if v["vote"] == "BULL")
+            c_cnt = sum(1 for v in votes if v["vote"] == "CAUTION")
+            p_cnt = sum(1 for v in votes if v["vote"] == "PASS")
+            tot = len(votes)
+            if b_cnt == tot:
+                v_zh = f"{b_cnt}:0 一致睇好"
+            elif p_cnt >= 2:
+                v_zh = f"建議略過 ({p_cnt}/{tot} PASS)"
+            elif b_cnt >= 2:
+                v_zh = f"{b_cnt}:{tot - b_cnt} 偏好看好"
+            else:
+                v_zh = f"分歧審慎 ({b_cnt}好/{c_cnt}慎/{p_cnt}過)"
+            items_out[sym]["council_tally"] = {
+                "bull": b_cnt, "caution": c_cnt, "pass": p_cnt, "total": tot, "verdict_zh": v_zh
+            }
+
+    # --- Step 3: Vision Chart Base Grader (1 single multimodal contact-sheet call) ---
+    sheet_inputs = []
+    for c in ctx5:
+        bars = _safe_load_bars(c["ticker"])
+        if len(bars) >= 20:
+            sheet_inputs.append({"ticker": c["ticker"], "bars": bars, "pivot": c["pivot"], "stop_5d": c["stop_5d"]})
+    sheet_b64 = render_candidates_contact_sheet_b64(sheet_inputs)
+    if sheet_b64:
+        sym_legend = ", ".join(f"{i+1}:{it['ticker']}" for i, it in enumerate(sheet_inputs))
+        vis_prompt = (
+            f"呢張拼圖包含 {len(sheet_inputs)} 隻美股 90 日 K 線圖（白=9EMA, 青=21EMA, 黃=50EMA, 綠虛線=Pivot, 紅虛線=5日止損，底部=成交量）。"
+            f"對應編號：{sym_legend}。\n"
+            "請以專業動能交易員角度評估每隻圖嘅 base 質素、收窄程度、量縮同追高風險。\n"
+            "只回傳純 JSON object，key 為大寫代號，value 欄位：\n"
+            "- vision_grade: 只限 'A+'|'A'|'B'|'C'\n"
+            "- chase_risk: 只限 'LOW'|'MED'|'HIGH'\n"
+            "- vision_comment_zh: 1 句簡潔廣東話圖表評語（<=40字）"
+        )
+        raw_v = call_llm_text(
+            vis_prompt, expect_json=True, temperature=0.15, max_tokens=1600,
+            model_override="qwen/qwen3.7-plus", fallback_chain=["qwen/qwen3.8-flash"],
+            image_data_url=sheet_b64, wall_timeout=60,
+        )
+        v_json = parse_llm_json(raw_v)
+        if isinstance(v_json, dict):
+            for it in sheet_inputs:
+                sym = it["ticker"]
+                ent = v_json.get(sym) or v_json.get(sym.lower())
+                if not isinstance(ent, dict):
+                    continue
+                vg = str(ent.get("vision_grade") or "").upper()
+                cr = str(ent.get("chase_risk") or "").upper()
+                if vg in ("A+", "A", "B", "C"):
+                    items_out[sym]["vision_grade"] = vg
+                if cr in ("LOW", "MED", "HIGH"):
+                    items_out[sym]["chase_risk"] = cr
+                items_out[sym]["vision_comment_zh"] = str(ent.get("vision_comment_zh") or "").strip()[:100]
+
+    return {
+        "version": "6.2",
+        "trade_date": trade_date,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "top5_tickers": top5_syms,
+        "sec_scanned_count": len(sec_intel),
+        "vision_enabled": bool(sheet_b64),
+        "items": items_out,
+    }
+
+
+def build_weekly_ai_memo(trade_date, breadth_history, gates_out, sectors_out, paper_data, report_calls_summary, existing_memo=None):
+    """Generate weekly deep strategy memo via qwen3.8-max-0902 (fallback deepseek-v4-pro / qwen3.7-plus)."""
+    existing_memo = existing_memo if isinstance(existing_memo, dict) else {}
+    if not has_llm_key():
+        return existing_memo
+    try:
+        dt_obj = datetime.strptime(str(trade_date)[:10], "%Y-%m-%d").date()
+        is_fri = dt_obj.weekday() == 4
+    except Exception:
+        is_fri = False
+    age = _days_between(existing_memo.get("trade_date") or "", trade_date)
+    if existing_memo.get("headline_zh") and (existing_memo.get("trade_date") == trade_date or (age < 5 and not is_fri)):
+        return existing_memo
+
+    top_sec = sorted(sectors_out or [], key=lambda x: safe_float(x.get("rel20"), 0), reverse=True)[:3]
+    bot_sec = sorted(sectors_out or [], key=lambda x: safe_float(x.get("rel20"), 0))[:3]
+    acc = (paper_data or {}).get("account") or {}
+    payload = {
+        "trade_date": trade_date,
+        "recent_5d_breadth": (breadth_history or [])[-5:],
+        "gate08_verdict": (gates_out or {}).get("verdict_v24") or (gates_out or {}).get("verdict"),
+        "top_sectors_rel20": [{"t": x.get("ticker"), "n": x.get("name"), "r20": x.get("rel20")} for x in top_sec],
+        "bot_sectors_rel20": [{"t": x.get("ticker"), "n": x.get("name"), "r20": x.get("rel20")} for x in bot_sec],
+        "paper_account": {k: acc.get(k) for k in ("live_equity", "cash_pct", "ytd_pct", "max_dd_pct", "win_rate")},
+        "report_calls_scorecard": (report_calls_summary or {}).get("scorecard") or {},
+    }
+    prompt = (
+        "你係資深美股動能基金策略總監。請嚴格根據以下本週客觀數據寫一份簡潔精闢嘅【香港廣東話每週深度策略備忘】。"
+        "不可捏造未提供數字。只回傳純 JSON object，欄位：\n"
+        "- headline_zh: 1 句本週總結標題（<=35字）\n"
+        "- market_structure_zh: 2-3 句剖析大市寬度同板塊輪動（<=160字）\n"
+        "- what_worked_zh: 2 句講邊類做法/點名有效（<=120字）\n"
+        "- red_flags_zh: 2 句講目前最大風險或要注意位（<=120字）\n"
+        "- next_week_plan_zh: 2-3 句具體執行紀律（<=150字）\n"
+        "數據：\n" + json.dumps(payload, ensure_ascii=False)
+    )
+    raw = call_llm_text(
+        prompt, expect_json=True, temperature=0.25, max_tokens=2000,
+        model_override="qwen/qwen3.8-max-0902",
+        fallback_chain=["deepseek/deepseek-v4-pro", "qwen/qwen3.7-plus"],
+        wall_timeout=60,
+    )
+    parsed = parse_llm_json(raw)
+    if not isinstance(parsed, dict) or not parsed.get("headline_zh"):
+        return existing_memo
+    return {
+        "trade_date": trade_date,
+        "model": _LLM_STATS.get("last_model") or "qwen/qwen3.8-max-0902",
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "headline_zh": str(parsed.get("headline_zh") or "").strip()[:100],
+        "market_structure_zh": str(parsed.get("market_structure_zh") or "").strip()[:400],
+        "what_worked_zh": str(parsed.get("what_worked_zh") or "").strip()[:300],
+        "red_flags_zh": str(parsed.get("red_flags_zh") or "").strip()[:300],
+        "next_week_plan_zh": str(parsed.get("next_week_plan_zh") or "").strip()[:350],
+    }
+
+
+def sync_and_evaluate_report_calls(trade_date, paper_data, screener_data=None):
+    """Sync new forward-looking Paper/Control calls into report_calls_ledger.json and re-score 5D/20D alpha vs SPY."""
+    ledger = load_json_safe(REPORT_CALLS_FILE, {"version": "6.2", "calls": [], "by_ticker": {}, "scorecard": {}})
+    if not isinstance(ledger, dict):
+        ledger = {"version": "6.2", "calls": [], "by_ticker": {}, "scorecard": {}}
+    calls = list(ledger.get("calls") or [])
+    seen_keys = {(str(c.get("date") or ""), str(c.get("ticker") or "").upper()) for c in calls if isinstance(c, dict)}
+
+    # Append new pending orders (public forward setups, never personal holdings) & control group WATCH/SKIP
+    if isinstance(paper_data, dict):
+        for po in (paper_data.get("pending_orders") or [])[:10]:
+            tk = str(po.get("ticker") or "").strip().upper()
+            d0 = str(po.get("plan_date") or trade_date)[:10]
+            if tk and (d0, tk) not in seen_keys:
+                calls.append({
+                    "date": d0, "report_date": trade_date, "ticker": tk,
+                    "source": "Paper_Queue", "tag": "條件單", "stance": "BULL",
+                    "reason": str(po.get("setup_tag") or "Pending_Orders 突破/回踩單")[:60],
+                })
+                seen_keys.add((d0, tk))
+        for cg in (paper_data.get("control_group") or [])[:20]:
+            tk = str(cg.get("ticker") or "").strip().upper()
+            d0 = str(cg.get("scan_date") or trade_date)[:10]
+            dec = str(cg.get("ai_decision") or "").upper()
+            if dec in ("WATCH", "SKIP") and tk and (d0, tk) not in seen_keys:
+                calls.append({
+                    "date": d0, "report_date": trade_date, "ticker": tk,
+                    "source": "Paper_Queue", "tag": f"審計{dec}", "stance": dec,
+                    "reason": str(cg.get("pass_reason") or f"Control_Queue {dec}")[:60],
+                })
+                seen_keys.add((d0, tk))
+
+    spy_bars = _safe_load_bars("SPY")
+    spy_idx_map = {b["time"]: i for i, b in enumerate(spy_bars)}
+    c_cache = {}
+
+    for c in calls:
+        if not isinstance(c, dict):
+            continue
+        tk = str(c.get("ticker") or "").upper()
+        if tk not in c_cache:
+            c_cache[tk] = _safe_load_bars(tk)
+        bars = c_cache[tk]
+        d0 = str(c.get("date") or "")
+        ei = None
+        for i, b in enumerate(bars):
+            if b["time"] >= d0:
+                ei = i
+                break
+        if ei is None or not bars:
+            c.setdefault("status", "NO_CANDLE")
+            continue
+        e_px = float(bars[ei]["close"])
+        a_date = bars[ei]["time"]
+        elapsed = (len(bars) - 1) - ei
+        si = spy_idx_map.get(a_date)
+
+        def _wret(bl, i0, off):
+            if i0 is None or i0 + off >= len(bl):
+                return None
+            p0, p1 = float(bl[i0]["close"]), float(bl[i0 + off]["close"])
+            return round((p1 / p0 - 1.0) * 100.0, 2) if p0 > 0 else None
+
+        r5, r20 = _wret(bars, ei, 5), _wret(bars, ei, 20)
+        s5, s20 = _wret(spy_bars, si, 5), _wret(spy_bars, si, 20)
+        a5 = round(r5 - s5, 2) if (r5 is not None and s5 is not None) else None
+        a20 = round(r20 - s20, 2) if (r20 is not None and s20 is not None) else None
+        rnow = round((float(bars[-1]["close"]) / e_px - 1.0) * 100.0, 2) if (elapsed >= 1 and e_px > 0) else 0.0
+        snow = None
+        if elapsed >= 1 and si is not None:
+            s_end = min(len(spy_bars) - 1, si + elapsed)
+            snow = round((float(spy_bars[s_end]["close"]) / float(spy_bars[si]["close"]) - 1.0) * 100.0, 2)
+        anow = round(rnow - snow, 2) if snow is not None else None
+        stance = str(c.get("stance") or "BULL").upper()
+        c.update({
+            "anchor_date": a_date, "entry_close": round(e_px, 2), "days_elapsed": elapsed,
+            "ret_5d_pct": r5, "ret_20d_pct": r20, "spy_5d_pct": s5, "spy_20d_pct": s20,
+            "alpha_5d_pct": a5, "alpha_20d_pct": a20, "ret_now_pct": rnow, "alpha_now_pct": anow,
+            "hit_5d": ((a5 if a5 is not None else r5) > 0) if (r5 is not None and stance == "BULL") else ((r5 < 0) if (r5 is not None and stance in ("SKIP", "AVOID")) else None),
+            "hit_20d": ((a20 if a20 is not None else r20) > 0) if (r20 is not None and stance == "BULL") else ((r20 < 0) if (r20 is not None and stance in ("SKIP", "AVOID")) else None),
+            "status": "COMPLETED_20D" if elapsed >= 20 else ("COMPLETED_5D" if elapsed >= 5 else "TRACKING"),
+        })
+
+    def _sb(rows):
+        r5 = [x for x in rows if x.get("ret_5d_pct") is not None]
+        r20 = [x for x in rows if x.get("ret_20d_pct") is not None]
+        h5 = [x for x in r5 if x.get("hit_5d") is not None]
+        h20 = [x for x in r20 if x.get("hit_20d") is not None]
+        mtm = [x for x in rows if x.get("status") != "NO_CANDLE" and int(x.get("days_elapsed") or 0) >= 1 and x.get("ret_now_pct") is not None]
+        a5s = [x["alpha_5d_pct"] for x in r5 if x.get("alpha_5d_pct") is not None]
+        a20s = [x["alpha_20d_pct"] for x in r20 if x.get("alpha_20d_pct") is not None]
+        anows = [x["alpha_now_pct"] for x in mtm if x.get("alpha_now_pct") is not None]
+        return {
+            "total": len(rows), "n_5d": len(r5),
+            "avg_ret_5d_pct": round(sum(x["ret_5d_pct"] for x in r5) / len(r5), 2) if r5 else None,
+            "avg_alpha_5d_pct": round(sum(a5s) / len(a5s), 2) if a5s else None,
+            "hit_5d_pct": round(sum(1 for x in h5 if x["hit_5d"]) / len(h5) * 100.0, 1) if h5 else None,
+            "n_20d": len(r20),
+            "avg_ret_20d_pct": round(sum(x["ret_20d_pct"] for x in r20) / len(r20), 2) if r20 else None,
+            "avg_alpha_20d_pct": round(sum(a20s) / len(a20s), 2) if a20s else None,
+            "hit_20d_pct": round(sum(1 for x in h20 if x["hit_20d"]) / len(h20) * 100.0, 1) if h20 else None,
+            "n_mtm": len(mtm),
+            "avg_ret_now_pct": round(sum(x["ret_now_pct"] for x in mtm) / len(mtm), 2) if mtm else None,
+            "avg_alpha_now_pct": round(sum(anows) / len(anows), 2) if anows else None,
+        }
+
+    bull_r = [x for x in calls if x.get("stance") == "BULL"]
+    mtm_bull = [x for x in bull_r if x.get("status") != "NO_CANDLE" and int(x.get("days_elapsed") or 0) >= 1 and x.get("ret_now_pct") is not None]
+    ranked = sorted(mtm_bull, key=lambda x: (x["alpha_5d_pct"] if x.get("alpha_5d_pct") is not None else (x["alpha_now_pct"] if x.get("alpha_now_pct") is not None else x["ret_now_pct"])), reverse=True)
+    by_ticker = {}
+    for x in sorted(calls, key=lambda z: str(z.get("date") or "")):
+        tk = str(x.get("ticker") or "").upper()
+        if tk:
+            by_ticker[tk] = {
+                "date": x.get("date"), "stance": x.get("stance"), "tag": x.get("tag"),
+                "source": x.get("source"), "alpha_5d_pct": x.get("alpha_5d_pct"),
+                "alpha_now_pct": x.get("alpha_now_pct"), "ret_now_pct": x.get("ret_now_pct"),
+                "days_elapsed": x.get("days_elapsed"),
+            }
+    scorecard = {
+        "total_calls": len(calls),
+        "bull": _sb(bull_r),
+        "watch": _sb([x for x in calls if x.get("stance") == "WATCH"]),
+        "skip_avoid": _sb([x for x in calls if x.get("stance") in ("SKIP", "AVOID")]),
+        "best_calls": [{"date": x["date"], "ticker": x["ticker"], "tag": x["tag"], "ret_pct": x.get("ret_5d_pct") if x.get("ret_5d_pct") is not None else x.get("ret_now_pct"), "alpha_pct": x.get("alpha_5d_pct") if x.get("alpha_5d_pct") is not None else x.get("alpha_now_pct")} for x in ranked[:3]],
+        "worst_calls": [{"date": x["date"], "ticker": x["ticker"], "tag": x["tag"], "ret_pct": x.get("ret_5d_pct") if x.get("ret_5d_pct") is not None else x.get("ret_now_pct"), "alpha_pct": x.get("alpha_5d_pct") if x.get("alpha_5d_pct") is not None else x.get("alpha_now_pct")} for x in ranked[-3:][::-1]],
+    }
+    calls_sorted = sorted(calls, key=lambda x: (str(x.get("date") or ""), str(x.get("ticker") or "")), reverse=True)
+    ledger.update({
+        "version": "6.2",
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "scorecard": scorecard,
+        "by_ticker": by_ticker,
+        "calls": calls_sorted,
+    })
+    with open(REPORT_CALLS_FILE, "w", encoding="utf-8") as f:
+        json.dump(ledger, f, ensure_ascii=False, indent=2)
+    return {
+        "updated_at": ledger["updated_at"],
+        "reports_scanned": ledger.get("reports_scanned") or 0,
+        "scorecard": scorecard,
+        "by_ticker": by_ticker,
+        "recent_calls": calls_sorted[:60],
+    }
+
+
 def main():
     if not API_KEY:
         raise SystemExit("ERROR: MASSIVE_API_KEY 未設定！請於 GitHub Settings -> Secrets 加入。")
@@ -4974,8 +5722,39 @@ def main():
     else:
         rs_benchmarks_out = compute_rs_benchmarks_from_candles()
 
+    # V6.2: Sync Report Call Scorecard & run T2 AI Suite BEFORE optional wiki intros so T2 has priority budget
+    report_calls_out = sync_and_evaluate_report_calls(trade_date, paper_data, screener_data=screener_data)
+    sec_targets = []
+    if screener_data:
+        cands_tmp = sorted(
+            (screener_data.get("candidates") or screener_data.get("Candidates") or []),
+            key=lambda r: ({"S": 0, "A": 1, "B": 2, "C": 3}.get(str(r.get("Tier") or r.get("tier") or "C").upper(), 3), -safe_float(r.get("Score"), 0)),
+        )
+        sec_targets.extend([r.get("Ticker") for r in cands_tmp[:12]])
+    if paper_data:
+        sec_targets.extend([(p.get("ticker") or p.get("Ticker")) for p in (paper_data.get("active_positions") or [])[:4]])
+    sec_intel_out = fetch_sec_edgar_intel(sec_targets, trade_date) if sec_targets else {}
+    t2_ai_reviews_out = build_t2_ai_reviews(
+        screener_data=screener_data,
+        sec_intel=sec_intel_out,
+        regime_score=breadth_out.get("score"),
+        gates_out=trading_system_gates_out,
+        trade_date=trade_date,
+        existing_reviews=existing.get("t2_ai_reviews"),
+    )
+    weekly_ai_memo_out = build_weekly_ai_memo(
+        trade_date=trade_date,
+        breadth_history=breadth_history_20d,
+        gates_out=trading_system_gates_out,
+        sectors_out=sectors_out,
+        paper_data=paper_data,
+        report_calls_summary=report_calls_out,
+        existing_memo=existing.get("weekly_ai_memo"),
+    )
+    gate3_backtest_out = load_json_safe(GATE3_BACKTEST_FILE, {})
+
     summary_out = {
-        "version": "6.1",
+        "version": "6.2",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
         "data_health": data_health,
@@ -4995,12 +5774,16 @@ def main():
         "mini_candles": mini_candles,
         "pdf_reports": pdf_list if pdf_list else existing.get("pdf_reports", []),
         "scanner_history": scan_hist,
+        "report_calls": report_calls_out,
+        "t2_ai_reviews": t2_ai_reviews_out,
+        "weekly_ai_memo": weekly_ai_memo_out,
+        "gate3_backtest": gate3_backtest_out,
     }
 
     existing_meta = load_json_safe(TICKER_META_FILE, {})
-    wiki_data = load_json_safe(TICKER_WIKI_FILE, {"version": "6.1", "updated": trade_date, "count": 0, "tickers": {}})
+    wiki_data = load_json_safe(TICKER_WIKI_FILE, {"version": "6.2", "updated": trade_date, "count": 0, "tickers": {}})
     if not isinstance(wiki_data, dict):
-        wiki_data = {"version": "6.1", "updated": trade_date, "count": 0, "tickers": {}}
+        wiki_data = {"version": "6.2", "updated": trade_date, "count": 0, "tickers": {}}
     if not isinstance(wiki_data.get("tickers"), dict):
         wiki_data["tickers"] = {}
 
@@ -5070,6 +5853,19 @@ def main():
             json.dump(wiki_data, f, ensure_ascii=False, separators=(",", ":"))
         print(f"Persisted {wiki_added} AI Cantonese intros into ticker_wiki_zh.json (total={len(wiki_tickers_map)}).")
 
+    summary_out["llm_telemetry"] = {
+        "provider": _LLM_STATS["provider"],
+        "calls": _LLM_STATS["calls"],
+        "ok": _LLM_STATS["ok"],
+        "prompt_tokens": _LLM_STATS["prompt_tokens"],
+        "completion_tokens": _LLM_STATS["completion_tokens"],
+        "cost_usd": round(_LLM_STATS["cost_usd"], 5),
+        "daily_cap_usd": round(_LLM_DAILY_COST_CAP_USD, 2),
+        "models_used": list(_LLM_STATS["models_used"]),
+        "blocked_models": sorted(_LLM_BLOCKED_MODELS),
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -5077,15 +5873,18 @@ def main():
     if _LLM_STATS["calls"] > 0:
         llm_extra = (
             f", model={_LLM_STATS['last_model'] or 'none'}, "
+            f"used={len(_LLM_STATS['models_used'])}, "
             f"tok={_LLM_STATS['prompt_tokens']}+{_LLM_STATS['completion_tokens']}, "
-            f"cost=${_LLM_STATS['cost_usd']:.4f}"
+            f"cost=${_LLM_STATS['cost_usd']:.4f}/${_LLM_DAILY_COST_CAP_USD:.2f}"
         )
     print(
-        f"SUCCESS: V6.1 built! health={health_status}, breadth={breadth_source}, "
+        f"SUCCESS: V6.2 built! health={health_status}, breadth={breadth_source}, "
         f"gates2y={gh_2y_cnt}, ind_qt={ind_qt_cnt}/{len(industry_momentum_out.get('industries') or [])}, "
         f"themes={len((theme_atlas_out or {}).get('themes') or [])}, cards={len(ticker_cards_out or {})}, "
         f"rs_bench={rs_benchmarks_out.get('source', 'none')}(n1m={rs_benchmarks_out.get('n_1m', 0)},n3m={rs_benchmarks_out.get('n_3m', 0)},n6m={rs_benchmarks_out.get('n_6m', 0)}), "
         f"ledger_days={len(signal_ledger_out.get('days') or {})}, "
+        f"calls={len((report_calls_out.get('recent_calls') or []))}, sec={len(sec_intel_out)}, "
+        f"t2={len((t2_ai_reviews_out or {}).get('items') or {})}, "
         f"summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}, "
         f"llm={_LLM_STATS['provider']}({_LLM_STATS['ok']}/{_LLM_STATS['calls']}{llm_extra})."
     )

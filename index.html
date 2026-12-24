@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V6.0 · 08 TACTICAL UNIT 動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V6.2 · 08 TACTICAL UNIT 動能戰情終端</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23070C09' stroke='%23E5C158' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23E5C158' font-family='monospace' font-weight='900' font-size='16'%3E08%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -140,10 +141,13 @@
     .hud-scroll::-webkit-scrollbar-thumb { background: #243B2E; border-radius: 2px; }
     .hud-scroll::-webkit-scrollbar-thumb:hover { background: #C9A24D; }
 
-    /* Dual-Cockpit Desktop Split Mode & V5.5c Slim Desktop Chrome (>=1280px) */
+    /* V6.2 SectorPulse-Style Desktop Layout: Left Icon Rail + 58% Center + 42% Right Sticky Chart */
     @media (min-width: 1280px) {
+      header, #load-alert-bar, #skeleton-loader, #main-content {
+        padding-left: 62px;
+      }
       #shared-chart-section {
-        padding: 10px 14px;
+        padding: 10px 12px;
       }
       #main-content.cockpit-split #chart-main-layout {
         grid-template-columns: 1fr;
@@ -152,37 +156,48 @@
         display: none !important;
       }
       #main-content.cockpit-split {
-        max-width: 1640px;
+        max-width: 1740px;
         display: grid;
-        grid-template-columns: 64% 36%;
+        grid-template-columns: minmax(0, 58%) minmax(420px, 42%);
         gap: 14px;
         align-items: start;
       }
+      #main-content.cockpit-split #v60-timemachine-bar,
+      #main-content.cockpit-split #verdict-30s-card,
+      #main-content.cockpit-split #view-equities,
+      #main-content.cockpit-split #view-futures,
+      #main-content.cockpit-split #view-screener,
+      #main-content.cockpit-split #view-paper {
+        grid-column: 1;
+        margin-top: 0 !important;
+        min-width: 0;
+      }
       #main-content.cockpit-split #shared-chart-section {
+        grid-column: 2;
+        grid-row: 1 / span 8;
         position: sticky;
-        top: 106px;
-        max-height: calc(100vh - 114px);
+        top: 76px;
+        max-height: calc(100vh - 84px);
         overflow-y: auto;
         overscroll-behavior: contain;
-        grid-column: 1;
         margin-bottom: 0;
       }
       #main-content.cockpit-split #chart-stage {
-        height: clamp(320px, 54vh, 480px) !important;
-      }
-      #main-content.cockpit-split #view-screener,
-      #main-content.cockpit-split #view-paper {
-        grid-column: 2;
-        margin-top: 0 !important;
+        height: clamp(410px, 60vh, 560px) !important;
       }
       #main-content.cockpit-split #screener-cards-grid,
       #main-content.cockpit-split #pt-active-grid,
       #main-content.cockpit-split #pt-control-grid {
         grid-template-columns: 1fr !important;
       }
-      #main-content.cockpit-split #mod-4,
+      #main-content.cockpit-split #mod-4 {
+        grid-column: 1;
+        min-width: 0;
+        margin-top: 0 !important;
+      }
       #main-content.cockpit-split footer {
         grid-column: 1 / -1;
+        grid-row: 9;
       }
     }
 
@@ -211,10 +226,10 @@
     .chart-fullscreen {
       position: fixed !important;
       inset: 0 !important;
-      width: 100vw !important;
+      width: 100% !important;
       height: 100vh !important;
       height: 100dvh !important;
-      max-width: 100vw !important;
+      max-width: 100% !important;
       max-height: 100dvh !important;
       z-index: 9999 !important;
       margin: 0 !important;
@@ -763,7 +778,7 @@
       box-shadow: 0 16px 40px rgba(0,0,0,0.88);
     }
 
-    /* V5.5b War-Damaged Battlefield Backdrop (08 Squad Military Aesthetic) */
+    /* V6.2 Battle-Damaged Action HUD Backdrop (4 Scenes + 30fps FX + Regime Grade + Visor + Tab Breach) */
     html { background-color: #070C09; }
     body:not(.war-bg-off) { background-color: transparent; background-image: none; }
     #war-bg-layer {
@@ -771,23 +786,171 @@
       inset: 0;
       z-index: -1;
       pointer-events: none;
+      overflow: hidden;
       background-color: #070C09;
-      background-image:
-        radial-gradient(ellipse at 50% 45%, rgba(7, 12, 9, 0.18) 0%, rgba(7, 12, 9, 0.45) 62%, rgba(5, 9, 7, 0.78) 100%),
-        url('./assets/war_bg.jpg');
+    }
+    .war-scene-layer {
+      position: absolute;
+      inset: -3%;
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
-      filter: brightness(1.15) contrast(1.06);
+      opacity: 0;
+      transform: scale(1.02);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.8s ease;
+      will-change: transform, opacity;
+      filter: brightness(1.08) contrast(1.08) saturate(1.05);
     }
-    body.war-bg-off #war-bg-layer { display: none !important; }
+    .war-scene-layer.active {
+      opacity: 0.92;
+      animation: warKenBurns 28s ease-in-out infinite alternate;
+    }
+    .war-scene-layer.breach-in {
+      animation: warSceneBreach 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards, warKenBurns 28s 0.65s ease-in-out infinite alternate;
+    }
+    @keyframes warKenBurns {
+      0% { transform: scale(1.02) translate3d(-0.6%, -0.3%, 0); }
+      100% { transform: scale(1.075) translate3d(0.7%, 0.4%, 0); }
+    }
+    @keyframes warSceneBreach {
+      0% { transform: scale(1.12) translate3d(0, 0, 0); filter: brightness(1.45) contrast(1.22); }
+      100% { transform: scale(1.02) translate3d(0, 0, 0); filter: brightness(1.08) contrast(1.08); }
+    }
+    #war-bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+    #war-bg-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at 50% 42%, rgba(7, 12, 9, 0.12) 0%, rgba(7, 12, 9, 0.38) 60%, rgba(4, 8, 6, 0.72) 100%);
+      transition: background 0.9s ease;
+    }
+    body.war-regime-on #war-bg-vignette {
+      background: radial-gradient(ellipse at 50% 38%, rgba(16, 185, 129, 0.06) 0%, rgba(7, 14, 10, 0.34) 58%, rgba(4, 12, 8, 0.72) 100%);
+    }
+    body.war-regime-neutral #war-bg-vignette {
+      background: radial-gradient(ellipse at 50% 40%, rgba(229, 193, 88, 0.06) 0%, rgba(14, 12, 7, 0.38) 58%, rgba(8, 7, 4, 0.74) 100%);
+    }
+    body.war-regime-off #war-bg-vignette {
+      background: radial-gradient(ellipse at 50% 42%, rgba(255, 42, 95, 0.11) 0%, rgba(20, 7, 10, 0.42) 56%, rgba(12, 4, 6, 0.80) 100%);
+    }
+    #war-fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #war-breach-scanline {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: -12px;
+      height: 6px;
+      z-index: 44;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(229,193,88,0.85) 20%, rgba(255,255,255,0.95) 50%, rgba(255,42,95,0.85) 80%, transparent 100%);
+      box-shadow: 0 0 22px 6px rgba(229, 193, 88, 0.55);
+    }
+    #war-breach-scanline.firing {
+      animation: warScanSweep 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+    }
+    @keyframes warScanSweep {
+      0% { top: -10px; opacity: 0.95; }
+      75% { opacity: 0.85; }
+      100% { top: 102vh; opacity: 0; }
+    }
+    #war-visor-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 43;
+      pointer-events: none;
+      opacity: 0.72;
+    }
+    body.war-bg-static #war-fx-canvas,
+    body.war-bg-static #war-bg-video,
+    body.war-bg-static #war-breach-scanline { display: none !important; }
+    body.war-bg-static .war-scene-layer.active { animation: none !important; }
+    body.war-bg-off #war-bg-layer,
+    body.war-bg-off #war-visor-overlay,
+    body.war-bg-off #war-breach-scanline { display: none !important; }
     body:not(.war-bg-off) .hud-card {
-      background: rgba(11, 20, 15, 0.76);
-      backdrop-filter: blur(3px);
+      background: rgba(10, 18, 14, 0.68);
+      backdrop-filter: blur(2.5px);
     }
     body:not(.war-bg-off) header {
-      background-color: rgba(7, 12, 9, 0.84) !important;
+      background-color: rgba(7, 12, 9, 0.80) !important;
     }
+    body.war-tab-recoil #main-content {
+      animation: warHudRecoil 0.24s ease-out;
+    }
+    @keyframes warHudRecoil {
+      0% { transform: translateY(3px); }
+      100% { transform: translateY(0); }
+    }
+    /* V6.2 Left Rail & Popover Menus */
+    .v62-rail-btn {
+      width: 38px;
+      height: 36px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      line-height: 1;
+      color: #94a3b8;
+      transition: all 0.16s ease;
+    }
+    .v62-rail-btn:hover {
+      background: #132019;
+      border-color: rgba(201, 162, 77, 0.45);
+      color: #E5C158;
+    }
+    .v62-rail-btn.rail-active {
+      background: linear-gradient(135deg, rgba(201,162,77,0.22), rgba(16,185,129,0.14));
+      border-color: #E5C158;
+      color: #E5C158;
+      box-shadow: inset 2px 0 0 #E5C158;
+    }
+    .v62-rail-lbl {
+      font-size: 8px;
+      font-weight: 800;
+      margin-top: 2px;
+      letter-spacing: -0.02em;
+    }
+    .v62-pop-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      z-index: 55;
+      min-width: 260px;
+      max-width: min(92vw, 420px);
+      padding: 8px;
+      border-radius: 4px;
+      background: rgba(7, 13, 10, 0.98);
+      border: 1px solid rgba(201, 162, 77, 0.65);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
+    }
+    .v62-pop-right { left: auto; right: 0; }
+    #chart-stage .lw-tv-hint { opacity: 0; transition: opacity 0.2s ease; }
+    #chart-stage:hover .lw-tv-hint { opacity: 0.92; }
+    #btn-exit-chart-fs { display: none; }
+    #shared-chart-section.chart-fullscreen #btn-exit-chart-fs { display: inline-flex; }
+    #shared-chart-section.chart-fullscreen #btn-mobile-chart-fs { display: none !important; }
+    #shared-chart-section.chart-fullscreen .rng-btn { padding-left: 0.3rem; padding-right: 0.3rem; }
+    #shared-chart-section.chart-fullscreen #btn-chart-log,
+    #shared-chart-section.chart-fullscreen #btn-chart-auto { padding-left: 0.35rem; padding-right: 0.35rem; }
+    #shared-chart-section.chart-fullscreen { padding: 8px 8px 12px 8px !important; }
 
     /* V5.5b RRG Military Radar & 4-Quadrant Tactical CG Animations */
     @keyframes rrgRadarSpin {
@@ -956,7 +1119,55 @@
   </style>
 </head>
 <body class="simple-mode antialiased selection:bg-amber-500/30 pb-20 sm:pb-4">
-  <div id="war-bg-layer" aria-hidden="true"></div>
+  <!-- V6.2 Battle-Damaged Action HUD Backdrop (4 Scenes + 30fps FX + Regime Grade + Visor + Tab Breach) -->
+  <div id="war-bg-layer" aria-hidden="true">
+    <div id="war-bg-scene-a" class="war-scene-layer active" style="background-image:url('./assets/bg_equities.jpg')"></div>
+    <div id="war-bg-scene-b" class="war-scene-layer"></div>
+    <video id="war-bg-video" muted loop playsinline class="hidden"></video>
+    <div id="war-bg-vignette"></div>
+    <canvas id="war-fx-canvas"></canvas>
+  </div>
+  <div id="war-breach-scanline" aria-hidden="true"></div>
+  <div id="war-visor-overlay" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="none" class="w-full h-full">
+      <!-- Top-left cracked ballistic glass & HUD corner bracket -->
+      <path d="M14 58 L14 14 L78 14" fill="none" stroke="rgba(229,193,88,0.34)" stroke-width="1.5"/>
+      <path d="M0 120 L26 98 L42 68 L62 56 M26 98 L58 112 M42 68 L22 36 M62 56 L86 42" fill="none" stroke="rgba(226,232,240,0.16)" stroke-width="1"/>
+      <path d="M18 14 L18 22 M32 14 L32 19 M46 14 L46 22" stroke="rgba(229,193,88,0.28)" stroke-width="1"/>
+      <!-- Top-right corner bracket & hairline fracture -->
+      <path d="M1362 14 L1426 14 L1426 58" fill="none" stroke="rgba(229,193,88,0.34)" stroke-width="1.5"/>
+      <path d="M1440 86 L1404 72 L1382 40 L1356 26 M1404 72 L1378 88" fill="none" stroke="rgba(226,232,240,0.15)" stroke-width="1"/>
+      <!-- Bottom-left corner bracket -->
+      <path d="M14 842 L14 886 L78 886" fill="none" stroke="rgba(16,185,129,0.32)" stroke-width="1.5"/>
+      <path d="M0 818 L34 838 L66 862 M34 838 L24 872" fill="none" stroke="rgba(226,232,240,0.13)" stroke-width="0.9"/>
+      <!-- Bottom-right corner bracket -->
+      <path d="M1362 886 L1426 886 L1426 842" fill="none" stroke="rgba(255,42,95,0.28)" stroke-width="1.5"/>
+      <path d="M1440 808 L1412 830 L1388 852 M1412 830 L1428 864" fill="none" stroke="rgba(226,232,240,0.14)" stroke-width="0.9"/>
+    </svg>
+  </div>
+
+  <!-- V6.2 Desktop Left Narrow Tactical Icon Navigation Rail (SectorPulse-inspired) -->
+  <nav id="v62-left-rail" aria-label="快捷導航欄" class="hidden xl:flex flex-col justify-between fixed left-0 top-0 bottom-0 w-[52px] z-[48] bg-[#070C09]/92 backdrop-blur-md border-r border-[#243B2E] py-2.5 items-center font-mono-hud">
+    <div class="flex flex-col items-center gap-1.5">
+      <div class="w-8 h-8 rounded-[3px] bg-gradient-to-br from-[#C9A24D]/25 to-[#132019] border border-[#C9A24D]/70 flex items-center justify-center text-[10px] font-black text-[#E5C158] mb-1">08</div>
+      <button type="button" data-rail-tab="equities" class="v62-rail-btn rail-active" title="01 大市總部"><span>📊</span><span class="v62-rail-lbl">大市</span></button>
+      <button type="button" data-rail-tab="futures" class="v62-rail-btn" title="02 期貨與大戶"><span>🌐</span><span class="v62-rail-lbl">期貨</span></button>
+      <button type="button" data-rail-tab="screener" class="v62-rail-btn" title="03 選股結果"><span>🎯</span><span class="v62-rail-lbl">選股</span></button>
+      <button type="button" data-rail-tab="paper" class="v62-rail-btn" title="04 模擬倉"><span>🧪</span><span class="v62-rail-lbl">模擬</span></button>
+      <div class="w-7 h-px bg-[#243B2E] my-1"></div>
+      <button type="button" data-rail-jump="verdict-30s-card" class="v62-rail-btn" title="30秒結論"><span>⚡</span><span class="v62-rail-lbl">結論</span></button>
+      <button type="button" data-rail-jump="tricore-gate-console" class="v62-rail-btn" title="GATE-08 三核審議"><span>🛡️</span><span class="v62-rail-lbl">三核</span></button>
+      <button type="button" data-rail-jump="regime-agent-board" class="v62-rail-btn" title="Regime 變化 & 廣度"><span>🌡️</span><span class="v62-rail-lbl">廣度</span></button>
+      <button type="button" data-rail-jump="sec-sectors" class="v62-rail-btn" title="11 大板塊矩陣 & RRG"><span>🧭</span><span class="v62-rail-lbl">板塊</span></button>
+      <button type="button" data-rail-jump="v53-industry-section" class="v62-rail-btn" title="主題圖譜雷達"><span>🔥</span><span class="v62-rail-lbl">主題</span></button>
+      <button type="button" data-rail-jump="mod-4" class="v62-rail-btn" title="雙軌風控計算機"><span>🧮</span><span class="v62-rail-lbl">風控</span></button>
+    </div>
+    <div class="flex flex-col items-center gap-1.5">
+      <button type="button" id="rail-btn-scorecard" class="v62-rail-btn" title="📊 戰報點名成績表 & 信號帳本"><span>📊</span><span class="v62-rail-lbl">成績</span></button>
+      <button type="button" id="rail-btn-weekly" class="v62-rail-btn" title="📅 每週 AI 深度策略備忘"><span>📅</span><span class="v62-rail-lbl">週策</span></button>
+      <button type="button" id="rail-btn-guide" class="v62-rail-btn" title="📘 新手戰術圖解"><span>📘</span><span class="v62-rail-lbl">教學</span></button>
+    </div>
+  </nav>
   <!-- Multi-Layer Blast Gate Entrance (Barbed-Wire Mesh + Armor Panels + 08 TRADING 小隊 Patch) -->
   <div id="blast-gate-overlay" aria-hidden="true" title="點擊任意位置跳過開場動畫">
     <div class="bg-wire-panel bg-wire-left"><div class="bg-wire-barbs"></div></div>
@@ -1031,7 +1242,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V6.0</span>
+              <span class="hud-gold-text font-bold text-xs">V6.2</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TACTICAL UNIT</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
@@ -1083,7 +1294,7 @@
             <div class="grid grid-cols-2 gap-1.5">
               <button type="button" id="btn-open-pdf-modal" class="px-2.5 py-1.5 hud-btn-gold text-xs font-extrabold font-mono-hud">📁 PDF 戰報歸檔</button>
               <button type="button" id="btn-more-ep-radar" class="px-2.5 py-1.5 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F]/75 text-[#ffd1dc] text-xs font-extrabold font-mono-hud">⚡ 開盤異動雷達</button>
-              <button type="button" id="btn-war-bg-toggle" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-emerald-300">🏞️ 戰場底圖：開</button>
+              <button type="button" id="btn-war-bg-toggle" class="px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-emerald-300">🔥 戰場：動態</button>
               <button type="button" id="btn-cockpit-toggle" class="hidden xl:inline-flex items-center justify-center gap-1 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud">
                 <span>雙艙: ON</span>
               </button>
@@ -1093,6 +1304,9 @@
               <button type="button" id="more-v60-timemachine" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-cyan-300">⏳ 時光機</button>
               <button type="button" id="more-v60-scorecard" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-sky-300">📊 成績表</button>
               <button type="button" id="more-v60-mirror" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-rose-200">🪞 錯誤鏡</button>
+              <button type="button" id="more-v62-weekly" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-amber-200">📅 AI 週策備忘</button>
+              <button type="button" id="more-v62-guide" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-emerald-200">📘 新手戰術圖解</button>
+              <div id="v62-ai-budget-pill" class="col-span-2 px-2 py-1 rounded-[2px] bg-[#070C09] border border-[#243B2E] text-[10px] font-mono-hud text-slate-300 text-center">⚡ AI T2：讀取中...</div>
               <button type="button" id="btn-replay-gate" class="col-span-2 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]">重播開場閘門</button>
             </div>
           </div>
@@ -1214,77 +1428,122 @@
           <div class="flex flex-wrap items-center gap-1.5">
             <span id="candle-title" class="text-base sm:text-xl font-extrabold text-white tracking-tight">SPY · 美股</span>
             <span id="chart-hero-price" class="text-sm sm:text-base font-extrabold font-mono-hud text-slate-200"></span>
+            <div class="inline-flex items-center bg-[#070C09] rounded-[2px] border border-[#243B2E] text-[10px] font-bold font-mono-hud">
+              <button type="button" id="btn-nav-prev-sym" class="px-1.5 py-0.5 text-slate-300 hover:text-[#E5C158]" title="上一隻 (↑)">◀</button>
+              <span id="nav-sym-pos" class="px-1.5 py-0.5 text-slate-400 border-x border-[#243B2E]">--</span>
+              <button type="button" id="btn-nav-next-sym" class="px-1.5 py-0.5 text-slate-300 hover:text-[#E5C158]" title="下一隻 (↓)">▶</button>
+            </div>
             <button type="button" id="btn-chart-star" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-extrabold font-mono-hud text-slate-300 hover:text-[#E5C158]" title="加入/移除本機私密自選股（拍檔睇唔到）">☆ 加自選</button>
             <span id="candle-mode-badge" class="px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] font-bold font-mono-hud text-emerald-300">NATIVE</span>
             <span id="candle-sector-badge" class="hidden px-2 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-xs font-semibold text-[#E5C158]">--</span>
+            <span id="chart-call-badge" class="hidden px-2 py-0.5 rounded-[2px] bg-sky-950/70 border border-sky-500/60 text-[10px] font-extrabold font-mono-hud text-sky-200"></span>
             <span id="candle-rel-badges" class="flex flex-wrap items-center gap-1 text-[10px] font-bold font-mono-hud"></span>
           </div>
           <p id="candle-stats" class="hidden text-xs text-slate-400 mt-1">支援全美股 / ETF / 期貨 5Y 圖表</p>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
+
+        <!-- V6.2 Consolidated 1-Row Tactical Chart Toolbar -->
+        <div class="w-full flex flex-wrap items-center gap-1 text-[11px] font-mono-hud pt-1 border-t border-[#1e3126]">
           <div class="flex items-center gap-1">
-            <input id="any-ticker-input" type="text" placeholder="[/] 代號 (如 NVDA, GC)" class="hud-input w-32 sm:w-40 min-w-0 px-2 py-1 text-xs uppercase font-bold font-mono-hud" />
-            <button type="button" id="any-ticker-go" class="chamfer-btn hud-btn-gold px-2.5 py-1 text-xs font-extrabold font-mono-hud">查圖</button>
+            <input id="any-ticker-input" type="text" placeholder="[/] 代號" class="hud-input w-24 sm:w-28 min-w-0 px-2 py-1 text-xs uppercase font-bold font-mono-hud" />
+            <button type="button" id="any-ticker-go" class="chamfer-btn hud-btn-gold px-2 py-1 text-xs font-extrabold font-mono-hud">查</button>
           </div>
-          <div class="flex bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-xs font-bold font-mono-hud">
-            <button type="button" data-tf="5m" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">5m</button>
-            <button type="button" data-tf="15m" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">15m</button>
-            <button type="button" data-tf="1H" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">1H</button>
-            <button type="button" data-tf="1D" class="tf-btn px-2 py-0.5 bg-[#1b2e23] text-[#E5C158]">1D</button>
-            <button type="button" data-tf="1W" class="tf-btn px-2 py-0.5 text-slate-400 hover:text-white">1W</button>
+          <div class="flex bg-[#070C09] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
+            <button type="button" data-tf="5m" class="tf-btn px-1.5 py-0.5 text-slate-400 hover:text-white">5m</button>
+            <button type="button" data-tf="15m" class="tf-btn px-1.5 py-0.5 text-slate-400 hover:text-white">15m</button>
+            <button type="button" data-tf="1H" class="tf-btn px-1.5 py-0.5 text-slate-400 hover:text-white">1H</button>
+            <button type="button" data-tf="1D" class="tf-btn px-1.5 py-0.5 bg-[#1b2e23] text-[#E5C158]">1D</button>
+            <button type="button" data-tf="1W" class="tf-btn px-1.5 py-0.5 text-slate-400 hover:text-white">1W</button>
           </div>
-          <button type="button" id="btn-chart-xray" class="px-2 py-1 hud-btn text-xs font-extrabold font-mono-hud text-emerald-300 border-emerald-500/60" title="5 燈白話一鍵體檢">🩺 體檢</button>
-          <button type="button" onclick="window.v59OpenOrderGuard && window.v59OpenOrderGuard()" class="px-2 py-1 hud-btn text-xs font-extrabold font-mono-hud text-[#E5C158]" title="20 秒落單防 FOMO 安檢門 + 富途小抄">🚦 安檢</button>
-          <button type="button" id="btn-chart-touch-lock" class="xl:hidden px-2.5 py-1 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]" title="鎖定上下滑動以免誤拉圖表；解鎖可上下自由拉價軸">🔒 護頁滾動</button>
-          <button type="button" id="btn-chart-peers" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-cyan-300" title="同題材兄弟股與未爆補漲尋寶">🔗 兄弟股</button>
-          <button type="button" id="btn-chart-alert" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-amber-300" title="設定突破買入位 / 止損位實時到價警報">🔔 警報</button>
-          <button type="button" id="btn-chart-tools-toggle" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-200" title="展開/收合畫線、縮放、籌碼峰及進階工具">🛠️ 工具 ▾</button>
-          <button type="button" id="btn-fullscreen" class="px-2 py-1 hud-btn text-xs font-bold font-mono-hud">全螢幕</button>
-          <a id="candle-tv-btn" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-1 hud-btn text-xs font-extrabold font-mono-hud text-sky-300">TV ↗</a>
-          <button type="button" data-collapse="chart-collapsible-body" class="hidden xl:inline-flex collapse-btn px-2 py-1 hud-btn text-xs font-bold font-mono-hud" title="收合/展開圖表">▲</button>
+          <!-- Dropdown 1: Indicators -->
+          <div class="relative">
+            <button type="button" id="btn-pop-ind" class="v62-pop-btn px-2 py-1 hud-btn text-[11px] font-bold text-slate-200" data-pop="pop-ind-panel">📊 指標 ▾</button>
+            <div id="pop-ind-panel" class="v62-pop-menu hidden space-y-2">
+              <div class="text-[10px] font-extrabold text-[#E5C158]">主圖 / 副格指標（v5 原生分格）</div>
+              <div id="indicator-toolbar" class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
+                <button type="button" data-ind="ema10" style="--led-color:#ffffff" class="ind-toggle ind-btn-on" title="EMA 9 (白線)">9E</button>
+                <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on" title="EMA 21 (Tiffany Blue)">21E</button>
+                <button type="button" data-ind="ema50" style="--led-color:#fbbf24" class="ind-toggle ind-btn-on" title="EMA 50 (黃線)">50E</button>
+                <button type="button" data-ind="ma30w" style="--led-color:#3b82f6" class="ind-toggle ind-btn-on" title="30 週均線 (藍線)">30W</button>
+                <button type="button" data-ind="ma200" style="--led-color:#ef4444" class="ind-toggle ind-btn-on" title="SMA 200 (紅線)">200M</button>
+                <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
+                <button type="button" data-ind="vpvr" style="--led-color:#E5C158" class="ind-toggle ind-btn-on">🧱籌碼峰</button>
+                <button type="button" data-ind="autosr" style="--led-color:#fb7185" class="ind-toggle ind-btn-on">S/R</button>
+                <button type="button" data-ind="rsi" style="--led-color:#c084fc" class="ind-toggle ind-btn-off">RSI</button>
+                <button type="button" data-ind="macd" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">MACD</button>
+                <button type="button" data-ind="avwap" style="--led-color:#e879f9" class="ind-toggle ind-btn-off">VWAP</button>
+                <button type="button" data-ind="rsline" style="--led-color:#22d3ee" class="ind-toggle ind-btn-on">RS雙格</button>
+                <button type="button" data-ind="bb" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">BB</button>
+                <button type="button" data-ind="cotpane" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-off">COT</button>
+              </div>
+              <div class="flex flex-wrap gap-1 pt-1.5 border-t border-[#1e3126]">
+                <button type="button" id="btn-preset-clean" class="px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[10px] text-slate-300 hover:text-white">乾淨5線</button>
+                <button type="button" id="btn-preset-vp" class="px-2 py-0.5 rounded bg-[#132019] border border-[#C9A24D]/50 text-[10px] text-[#E5C158] hover:text-white">籌碼支阻</button>
+                <button type="button" id="btn-preset-mom" class="px-2 py-0.5 rounded bg-[#132019] border border-sky-500/50 text-[10px] text-sky-300 hover:text-white">動能全開</button>
+              </div>
+              <div class="flex flex-wrap gap-1 pt-1 border-t border-[#1e3126]">
+                <button type="button" id="btn-vpvr-mode" class="px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-[#C9A24D]/60 text-[10px] font-extrabold text-[#E5C158]">VP200</button>
+                <button type="button" id="btn-vpvr-dock" class="px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-[#243B2E] text-[10px] font-extrabold text-slate-300">VP:右</button>
+                <button type="button" id="btn-toggle-rbox" class="px-2 py-0.5 rounded-[2px] bg-emerald-500/20 border border-emerald-400 text-[10px] font-bold text-emerald-200">🎯 盈虧框</button>
+              </div>
+            </div>
+          </div>
+          <!-- Dropdown 2: Draw & Ruler -->
+          <div class="relative">
+            <button type="button" id="btn-pop-draw" class="v62-pop-btn px-2 py-1 hud-btn text-[11px] font-bold text-slate-200" data-pop="pop-draw-panel">✏️ 畫圖 ▾</button>
+            <div id="pop-draw-panel" class="v62-pop-menu hidden space-y-1.5">
+              <div class="flex flex-wrap gap-1">
+                <button type="button" id="btn-toggle-ruler" class="pro-only px-2 py-1 hud-btn text-[11px] font-bold text-slate-200">📏 止損尺</button>
+                <button type="button" id="btn-toggle-drawbar" class="px-2 py-1 hud-btn text-[11px] font-bold text-slate-200">✏️ 畫線工具列</button>
+                <button type="button" id="btn-measure-tool" class="pro-only px-2 py-1 hud-btn text-[11px] font-bold text-slate-200">📐 測距</button>
+              </div>
+              <div class="text-[10px] text-slate-400 font-sans">滾輪：縮放時間 · <b class="text-amber-200">Shift+滾輪</b>：左右移 · <b class="text-amber-200">Ctrl/Alt+滾輪</b>：縮放價軸 · <b class="text-amber-200">直拖圖</b>：自由上下移 · 雙擊或 <b class="text-amber-200">A</b>：還原 AUTO</div>
+            </div>
+          </div>
+          <!-- Dropdown 3: Tactical Tools -->
+          <div class="relative">
+            <button type="button" id="btn-chart-tools-toggle" class="v62-pop-btn px-2 py-1 hud-btn text-[11px] font-bold text-slate-200" data-pop="chart-tools-drawer">⚡ 工具 ▾</button>
+            <div id="chart-tools-drawer" class="v62-pop-menu v62-pop-right hidden space-y-2">
+              <div class="flex flex-wrap gap-1">
+                <button type="button" id="btn-chart-xray" class="px-2 py-1 hud-btn text-[11px] font-extrabold text-emerald-300 border-emerald-500/60">🩺 體檢</button>
+                <button type="button" onclick="window.v59OpenOrderGuard && window.v59OpenOrderGuard()" class="px-2 py-1 hud-btn text-[11px] font-extrabold text-[#E5C158]">🚦 安檢</button>
+                <button type="button" id="btn-chart-peers" class="px-2 py-1 hud-btn text-[11px] font-bold text-cyan-300">🔗 兄弟股</button>
+                <button type="button" id="btn-chart-alert" class="px-2 py-1 hud-btn text-[11px] font-bold text-amber-300">🔔 警報</button>
+                <button type="button" id="btn-wall-toggle" class="pro-only px-2 py-1 hud-btn text-[11px] font-bold"><span>2×2 牆</span></button>
+                <button type="button" id="btn-chart-snap" class="pro-only px-2 py-1 hud-btn text-[11px] font-bold">截圖</button>
+                <button type="button" id="btn-set-proxy" class="pro-only px-2 py-1 hud-btn text-[11px] font-bold text-[#E5C158]">PROXY</button>
+                <a id="candle-tv-btn" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-1 hud-btn text-[11px] font-extrabold text-sky-300">TV ↗</a>
+              </div>
+              <div class="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[#1e3126]">
+                <button type="button" id="btn-chart-zin" class="px-2 py-0.5 hud-btn text-[11px]">+</button>
+                <button type="button" id="btn-chart-zout" class="px-2 py-0.5 hud-btn text-[11px]">−</button>
+                <button type="button" id="btn-chart-reset-home" class="px-2 py-0.5 hud-btn text-[11px] text-emerald-300">⇥ 歸位</button>
+                <button type="button" id="btn-chart-touch-lock" class="xl:hidden px-2 py-0.5 hud-btn text-[10px] font-bold text-[#E5C158]">🔒 護頁滾動</button>
+              </div>
+              <div id="candle-etf-compare" class="text-[10px] text-slate-300 font-semibold"></div>
+            </div>
+          </div>
+
+          <!-- Range + Scale + Fullscreen -->
+          <div class="flex bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[10px] font-bold ml-auto">
+            <button type="button" data-rng="63" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">3M</button>
+            <button type="button" data-rng="126" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">6M</button>
+            <button type="button" data-rng="252" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">1Y</button>
+            <button type="button" data-rng="505" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">2Y</button>
+            <button type="button" data-rng="1265" class="rng-btn px-1.5 py-0.5 text-[#E5C158] hover:text-white">5Y</button>
+          </div>
+          <button type="button" id="btn-chart-log" class="px-1.5 py-1 hud-btn text-[10px] font-bold text-slate-400 hover:text-white" title="對數/線性">LOG</button>
+          <button type="button" id="btn-chart-auto" class="px-1.5 py-1 hud-btn text-[10px] font-bold text-[#E5C158]" title="重設自動價軸 (A)">AUTO</button>
+          <button type="button" id="btn-mobile-chart-fs" class="xl:hidden px-2 py-1 hud-btn-gold text-[10px] font-extrabold" title="全螢幕自由拉圖與雙指縮放">⤢ 全屏拉圖</button>
+          <button type="button" id="btn-fullscreen" class="hidden xl:inline-flex px-1.5 py-1 hud-btn text-[11px] font-bold" title="全螢幕">⤢</button>
+          <button type="button" id="btn-exit-chart-fs" class="px-2.5 py-1 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-[11px] font-extrabold">✕ 退出全屏</button>
+          <button type="button" data-collapse="chart-collapsible-body" class="hidden xl:inline-flex collapse-btn px-1.5 py-1 hud-btn text-[10px] font-bold" title="收合/展開圖表">▲</button>
         </div>
       </div>
 
       <div id="v60-mirror-banner" class="hidden mb-2 px-3 py-2 rounded-[3px] border border-rose-500/70 bg-rose-950/45 text-xs text-rose-100 space-y-1"></div>
 
       <div id="chart-collapsible-body">
-        <!-- Collapsible Chart Tools Drawer -->
-        <div id="chart-tools-drawer" class="hidden mb-2 px-2.5 py-2 rounded-[3px] bg-[#070C09] border border-[#243B2E] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-hud">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" id="btn-toggle-ruler" class="hidden xl:inline-flex pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-300" title="展開/收合注碼與止損尺">📏 止損尺</button>
-            <button type="button" id="btn-toggle-drawbar" class="hidden xl:inline-flex px-2 py-1 hud-btn text-xs font-bold font-mono-hud text-slate-300" title="展開/收合畫線工具 (AVWAP / Fib / 趨勢線)">✏️ 畫線</button>
-            <button type="button" id="btn-wall-toggle" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud inline-flex items-center gap-1" title="切換 2×2 四格戰術牆"><span>2×2 牆</span></button>
-            <button type="button" id="btn-measure-tool" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud" title="測距尺">測距</button>
-            <button type="button" id="btn-chart-snap" class="pro-only px-2 py-1 hud-btn text-xs font-bold font-mono-hud" title="匯出截圖">截圖</button>
-            <button type="button" id="btn-set-proxy" class="pro-only px-2 py-1 hud-btn text-[11px] font-bold font-mono-hud text-[#E5C158]" title="設定 Cloudflare Worker 網址">PROXY</button>
-            <span class="text-slate-600 px-0.5">|</span>
-            <button type="button" id="btn-vpvr-mode" class="px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-[#C9A24D]/60 text-[10px] font-extrabold font-mono-hud text-[#E5C158] hover:bg-[#132019]" title="點擊切換籌碼峰計法：VP200（最近 200 支燭）vs 可視範圍（隨圖表縮放重計）">VP200</button>
-            <button type="button" id="btn-vpvr-dock" class="px-1.5 py-0.5 rounded-[2px] bg-[#070C09] border border-[#243B2E] text-[10px] font-extrabold font-mono-hud text-slate-300 hover:text-white" title="切換籌碼峰停泊位置（左邊／右邊）">VP:右</button>
-            <button type="button" id="btn-toggle-rbox" class="px-2 py-0.5 rounded-[2px] bg-emerald-500/20 border border-emerald-400 text-[11px] font-bold font-mono-hud text-emerald-200" title="顯示/隱藏視覺 -1R/+2R/+3R 盈虧框及 ReclaimZone 陰影區">🎯 盈虧框</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <div class="flex items-center bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[10px] font-bold font-mono-hud">
-              <button type="button" id="btn-preset-clean" class="px-1.5 py-0.5 text-slate-300 hover:text-white" title="乾淨 5 均線圖 (EMA9/21/50/30W/SMA200)">乾淨5線</button>
-              <button type="button" id="btn-preset-vp" class="px-1.5 py-0.5 text-[#E5C158] hover:text-white border-l border-[#243B2E]" title="5 均線 + 籌碼峰 + 支阻 + 盈虧框">籌碼支阻</button>
-              <button type="button" id="btn-preset-mom" class="px-1.5 py-0.5 text-sky-300 hover:text-white border-l border-[#243B2E]" title="全開均線 + RSI + MACD + RS + AVWAP">動能全開</button>
-            </div>
-            <div class="flex items-center bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
-              <button type="button" id="btn-chart-zin" class="px-2 py-0.5 text-slate-300 hover:text-white" title="放大">+</button>
-              <button type="button" id="btn-chart-zout" class="px-2 py-0.5 text-slate-300 hover:text-white" title="縮小">−</button>
-              <button type="button" id="btn-chart-log" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-[#243B2E]" title="對數/線性">LOG</button>
-              <button type="button" id="btn-chart-auto" class="px-1.5 py-0.5 text-[#E5C158] hover:text-white border-l border-[#243B2E]" title="重設視角">AUTO</button>
-              <button type="button" id="btn-chart-reset-home" class="px-1.5 py-0.5 text-emerald-300 hover:text-white border-l border-[#243B2E]" title="歸位並保留右側籌碼峰安全走廊">⇥ 歸位</button>
-            </div>
-            <div class="flex bg-[#0a140f] p-0.5 rounded-[3px] border border-[#243B2E] text-[11px] font-bold font-mono-hud">
-              <button type="button" data-rng="63" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">3M</button>
-              <button type="button" data-rng="126" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">6M</button>
-              <button type="button" data-rng="252" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">1Y</button>
-              <button type="button" data-rng="505" class="rng-btn px-1.5 py-0.5 text-slate-400 hover:text-white">2Y</button>
-              <button type="button" data-rng="1265" class="rng-btn px-1.5 py-0.5 text-[#E5C158] hover:text-white">5Y</button>
-            </div>
-            <div id="candle-etf-compare" class="text-[11px] text-slate-300 font-semibold font-mono-hud"></div>
-          </div>
-        </div>
 
         <!-- Interactive Position Size & ADR% Stop Ruler (Desktop default collapsed; click 📏 止損尺 to expand) -->
         <div id="chart-pos-ruler" class="pro-only desk-drawer-closed mb-2 px-2.5 py-1.5 rounded-[2px] bg-[#070C09] border border-[#243B2E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-hud">
@@ -1367,31 +1626,14 @@
 
         <!-- Chart Interface 2.5: 2-Column Left Chart + Right Stock Profile Card -->
         <div id="chart-main-layout" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-3 items-start">
-          <!-- Left Column: Slim Indicator Strip + Elevated Stage + Sub-panes -->
+          <!-- Left Column: Elevated Multi-Pane v5 Stage + Sub-panes -->
           <div id="chart-left-col" class="min-w-0">
-            <div id="indicator-toolbar" class="flex flex-wrap items-center gap-1 mb-1.5 px-0.5 text-[11px] font-bold">
-              <button type="button" data-ind="ema10" style="--led-color:#ffffff" class="ind-toggle ind-btn-on" title="EMA 9 (白線)">9E</button>
-              <button type="button" data-ind="ema21" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-on" title="EMA 21 (Tiffany Blue)">21E</button>
-              <button type="button" data-ind="ema50" style="--led-color:#fbbf24" class="ind-toggle ind-btn-on" title="EMA 50 (黃線)">50E</button>
-              <button type="button" data-ind="ma30w" style="--led-color:#3b82f6" class="ind-toggle ind-btn-on" title="30 週移動平均線 (日線 150SMA / 週線 30W SMA · 藍線)">30W</button>
-              <button type="button" data-ind="ma200" style="--led-color:#ef4444" class="ind-toggle ind-btn-on" title="SMA 200 (紅線)">200M</button>
-              <span class="text-slate-600 px-0.5 select-none">·</span>
-              <button type="button" data-ind="volsig" style="--led-color:#818cf8" class="ind-toggle ind-btn-on">縮量/PP</button>
-              <button type="button" data-ind="vpvr" style="--led-color:#E5C158" class="ind-toggle ind-btn-on" title="橫向籌碼峰：鮮紅閃爍線=POC · 黃區=68%核心價值區(VAH/VAL) · 灰區=外圍籌碼">🧱籌碼峰</button>
-              <button type="button" data-ind="autosr" style="--led-color:#fb7185" class="ind-toggle ind-btn-on" title="自動顯示最近關鍵波段阻力位與支持位">S/R</button>
-              <span class="text-slate-600 px-0.5 select-none">·</span>
-              <button type="button" data-ind="rsi" style="--led-color:#c084fc" class="ind-toggle ind-btn-off">RSI</button>
-              <button type="button" data-ind="macd" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">MACD</button>
-              <button type="button" data-ind="avwap" style="--led-color:#e879f9" class="ind-toggle ind-btn-off">VWAP</button>
-              <button type="button" data-ind="rsline" style="--led-color:#22d3ee" class="ind-toggle ind-btn-off">RS</button>
-              <button type="button" data-ind="bb" style="--led-color:#38bdf8" class="ind-toggle ind-btn-off">BB</button>
-              <button type="button" data-ind="cotpane" style="--led-color:#2dd4bf" class="ind-toggle ind-btn-off" title="期貨專用：同步顯示商業 COT vs 投機客 (0–100) 副圖">COT</button>
-            </div>
-
-            <div id="chart-stage" class="w-full h-[340px] sm:h-[420px] xl:h-[500px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
+            <div id="chart-stage" class="w-full h-[380px] sm:h-[460px] xl:h-[540px] rounded-[2px] overflow-hidden border border-[#243B2E] relative bg-[#0C1510]">
               <div id="chart-watermark" class="pointer-events-none select-none absolute inset-0 z-[1] flex flex-col items-center justify-center text-center opacity-[0.07] px-4"></div>
               <div id="chart-ohlc-legend" class="pointer-events-none absolute top-1.5 left-2 z-10 px-2 py-1 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E]/80 text-[11px] font-mono-hud text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[66%] sm:max-w-[68%]">--</div>
-              <div id="vpvr-zone-badge" class="hidden pointer-events-none absolute top-1.5 right-16 z-10 px-2 py-0.5 rounded-[2px] text-[11px] font-extrabold font-mono-hud border"></div>
+              <button type="button" id="chart-manual-scale-badge" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-[2px] bg-amber-950/95 border border-[#E5C158] text-[10px] font-extrabold font-mono-hud text-[#E5C158] shadow-lg hover:brightness-125 whitespace-nowrap" title="點擊或按 A / 雙擊圖還原自動價軸">↕ 手動價軸 · 按 A 還原</button>
+              <div id="chart-axis-hint" class="lw-tv-hint pointer-events-none select-none absolute right-1 top-1/2 -translate-y-1/2 z-10 px-1 py-1.5 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E] text-[9px] font-bold font-mono-hud text-slate-300" style="writing-mode:vertical-rl;">↕ 拖價軸縮放</div>
+              <div id="vpvr-zone-badge" class="hidden pointer-events-none absolute bottom-8 right-[66px] z-10 px-1.5 py-0.5 rounded-[2px] text-[10px] font-extrabold font-mono-hud border"></div>
               <div id="tv-measure-badge" class="hidden pointer-events-none absolute top-10 left-2 z-20 px-2.5 py-1 rounded-[2px] bg-[#070C09]/95 border border-[#C9A24D] text-xs font-mono-hud text-slate-100 shadow-lg"></div>
               <div id="chart-loading-mask" class="hidden absolute inset-0 z-20 bg-[#070C09]/85 flex items-center justify-center text-xs font-bold font-mono-hud text-[#E5C158]">載入 K 線數據中...</div>
               <div id="lw-chart-container" class="relative z-[2] w-full h-full touch-scroll-pass"></div>
@@ -1400,7 +1642,7 @@
               <div id="vpvr-poc-line" class="hidden"><span id="vpvr-poc-tag">POC --</span></div>
               <div id="tv-embed-container" class="hidden relative z-[3] w-full h-full"></div>
               <div class="pointer-events-none select-none absolute bottom-7 left-2 z-[9] text-[10px] text-slate-500/80 font-mono-hud">歷史價格不代表未來表現</div>
-              <div id="chart-next-earnings-tag" class="hidden pointer-events-none select-none absolute bottom-7 right-16 z-[9] px-1.5 py-0.5 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E] text-[10px] font-bold font-mono-hud text-slate-300"></div>
+              <div id="chart-next-earnings-tag" class="hidden pointer-events-none select-none absolute top-1.5 right-[66px] z-[9] px-1.5 py-0.5 rounded-[2px] bg-[#070C09]/85 border border-[#243B2E] text-[10px] font-bold font-mono-hud text-slate-300"></div>
             </div>
 
             <!-- 2x2 Subsector Tactical Wall (ETF + Top 3 Leaders) -->
@@ -1441,7 +1683,13 @@
               </div>
               <div id="lw-cot-container" class="w-full h-[120px] rounded-[2px] overflow-hidden border border-[#243B2E]"></div>
             </div>
-            <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線預設約 6 個月；EMA9 白、EMA21 Tiffany藍、EMA50 黃、30週線 藍、SMA200 紅；E 為業績日</div>
+            <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線 3 格原生分格 (主圖 / 成交量+PP / 雙 RS 線) · EMA9 白、EMA21 Tiffany藍、EMA50 黃、30週線 藍、SMA200 紅 · E 為業績日</div>
+            <div id="v62-dock-1r-bar" class="mt-1.5 px-2.5 py-1.5 rounded-[3px] bg-[#070C09] border border-[#243B2E] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-hud">
+              <span class="text-[#E5C158] font-extrabold">1R 快算</span>
+              <span id="v62-dock-1r-txt" class="text-slate-200 flex-1 min-w-[180px]">風險 $-- → 建議 -- 股 (--% 淨值)</span>
+              <button type="button" id="v62-dock-jump-calc" class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[10px] text-emerald-300 hover:text-white">詳算 ↘</button>
+            </div>
+            <div id="v62-chart-t2-strip" class="hidden mt-1.5 p-2.5 rounded-[3px] bg-[#0b1310] border border-[#C9A24D]/45 text-[11px] space-y-1"></div>
           </div>
 
           <!-- Right Column: Stock Profile & Quantitative Metrics Card -->
@@ -1701,53 +1949,18 @@
             </div>
           </div>
 
-          <!-- Regime & Multi-Agent Context Board (Pro Mode) -->
-          <div id="regime-agent-board" class="pro-only rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 font-mono-hud space-y-2.5">
+          <!-- V6.2 Regime Context & 5-Factor D-1 Delta Board (Replaced dashed SVG animation) -->
+          <div id="regime-agent-board" class="rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 font-mono-hud space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#C9A24D]/60 text-[10px] font-extrabold text-[#E5C158]">REGIME CONTEXT BOARD</span>
-                <span id="agent-board-gate-txt" class="text-[11px] font-bold text-slate-200">CONTEXT EVALUATING...</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#C9A24D]/60 text-[10px] font-extrabold text-[#E5C158]">今日 REGIME 變咗乜</span>
+                <span id="agent-board-gate-txt" class="text-[11px] font-bold text-slate-200">計算中...</span>
               </div>
-              <span id="agent-board-sync-txt" class="text-[10px] text-slate-400">LET CONTEXT DECIDE STRATEGY</span>
+              <span id="agent-board-sync-txt" class="text-[10px] text-slate-400">對比昨日變化 (±)</span>
             </div>
-            <!-- Animated SVG Pipeline Connector -->
-            <div class="hidden sm:block w-full overflow-hidden">
-              <svg viewBox="0 0 800 22" class="w-full h-[20px]" preserveAspectRatio="none">
-                <line x1="80" y1="11" x2="720" y2="11" stroke="#243B2E" stroke-width="1.5" />
-                <line class="agent-flow-line" x1="80" y1="11" x2="720" y2="11" stroke="#E5C158" stroke-width="1.8" />
-                <circle class="agent-ping-ring" cx="80" cy="11" r="4" fill="#22d3ee" />
-                <circle class="agent-ping-ring" cx="240" cy="11" r="4" fill="#E5C158" />
-                <circle class="agent-ping-ring" cx="400" cy="11" r="4" fill="#38bdf8" />
-                <circle class="agent-ping-ring" cx="560" cy="11" r="4" fill="#FF2A5F" />
-                <circle class="agent-ping-ring" cx="720" cy="11" r="4" fill="#10b981" />
-              </svg>
-            </div>
-            <div id="agent-stages-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px]">
-              <div id="ag-node-breadth" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
-                <div class="flex justify-between items-center"><span class="font-extrabold text-[#22d3ee]">1. BREADTH</span><span id="ag-st-breadth" class="text-slate-400">--</span></div>
-                <div id="ag-val-breadth" class="text-xs font-bold text-white mt-0.5">--</div>
-                <div id="ag-sub-breadth" class="text-[9px] text-slate-400 truncate">市場參與度主導</div>
-              </div>
-              <div id="ag-node-vol" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
-                <div class="flex justify-between items-center"><span class="font-extrabold text-[#E5C158]">2. VOLATILITY</span><span id="ag-st-vol" class="text-slate-400">--</span></div>
-                <div id="ag-val-vol" class="text-xs font-bold text-white mt-0.5">--</div>
-                <div id="ag-sub-vol" class="text-[9px] text-slate-400 truncate">波動率與均線狀態</div>
-              </div>
-              <div id="ag-node-liq" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
-                <div class="flex justify-between items-center"><span class="font-extrabold text-sky-300">3. LIQUIDITY</span><span id="ag-st-liq" class="text-slate-400">--</span></div>
-                <div id="ag-val-liq" class="text-xs font-bold text-white mt-0.5">--</div>
-                <div id="ag-sub-liq" class="text-[9px] text-slate-400 truncate">有效容量與成交額</div>
-              </div>
-              <div id="ag-node-risk" class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
-                <div class="flex justify-between items-center"><span class="font-extrabold text-[#FF2A5F]">4. RISK LIMIT</span><span id="ag-st-risk" class="text-slate-400">--</span></div>
-                <div id="ag-val-risk" class="text-xs font-bold text-white mt-0.5">--</div>
-                <div id="ag-sub-risk" class="text-[9px] text-slate-400 truncate">相關性與單筆上限</div>
-              </div>
-              <div id="ag-node-exec" class="col-span-2 sm:col-span-1 p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">
-                <div class="flex justify-between items-center"><span class="font-extrabold text-emerald-300">5. EXECUTION</span><span id="ag-st-exec" class="text-slate-400">--</span></div>
-                <div id="ag-val-exec" class="text-xs font-bold text-white mt-0.5">--</div>
-                <div id="ag-sub-exec" class="text-[9px] text-slate-400 truncate">策略交接與防追高</div>
-              </div>
+            <div id="v62-factor-delta-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px]"></div>
+            <div id="v62-weakest-link-bar" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-[2px] bg-[#0C1510] border border-[#243B2E] text-[11px] font-sans text-slate-200">
+              <span>載入最弱一環同晉級距離中...</span>
             </div>
           </div>
           <div id="regime-banner" class="rounded-[3px] p-4 sm:p-5 text-white bg-gradient-to-r from-rose-900/90 to-red-950 border border-rose-500/40">
@@ -1818,7 +2031,8 @@
                       <button type="button" data-bsrc="BOTH" class="bsrc-btn px-2 py-1 rounded text-slate-400 hover:text-white">疊加</button>
                     </div>
                     <div class="flex flex-wrap bg-[#111b17] p-0.5 rounded-lg border border-[#22322b] text-[11px] font-bold">
-                      <button type="button" data-bview="bars4" class="bview-btn px-2 py-1 rounded bg-amber-500/20 text-amber-300">4% 柱形</button>
+                      <button type="button" data-bview="dual_thrust" class="bview-btn px-2 py-1 rounded bg-amber-500/20 text-amber-300">雙層廣度+推力</button>
+                      <button type="button" data-bview="bars4" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">4% 柱形</button>
                       <button type="button" data-bview="regime" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">Regime 趨勢</button>
                       <button type="button" data-bview="ratios" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">5D/10D 比率</button>
                       <button type="button" data-bview="t2108" class="bview-btn px-2 py-1 rounded text-slate-400 hover:text-white">T2108 均線%</button>
@@ -1827,7 +2041,10 @@
                     </div>
                   </div>
                 </div>
+                <div id="v62-breadth-kpi-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2 font-mono-hud"></div>
+                <div id="v62-breadth-alerts" class="flex flex-wrap items-center gap-1.5 mb-2 text-[11px]"></div>
                 <div id="breadth-chart-box" class="w-full overflow-x-auto"></div>
+                <div id="v62-breadth-hover-readout" class="mt-1.5 px-2.5 py-1 rounded-[2px] bg-[#0c1510] border border-[#1d3126] text-[11px] font-mono-hud text-slate-300">滑鼠停喺圖上任何一日，即顯示當日廣度與 4% 推力明細</div>
               </div>
               <div class="lg:col-span-4 rounded-[3px] border border-[#22322b] bg-[#080e0c] p-3 sm:p-4 flex flex-col justify-between">
                 <div>
@@ -1864,6 +2081,17 @@
             <button type="button" id="btn-v60-brief-redteam" class="px-2 py-1 rounded-[3px] bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/60 text-rose-200 text-xs font-bold whitespace-nowrap" title="自動填入今日 AI 簡報與數據，複製紅隊挑戰 Prompt 去 Gemini">🔴 紅隊挑戰</button>
           </div>
           <ul id="ai-bullets" class="compact-hide list-disc pl-5 space-y-1 text-xs sm:text-sm text-slate-300"></ul>
+        </div>
+        <!-- V6.2 SectorPulse-Style 11-Sector Health Matrix & Weak Sector Warning Strip -->
+        <div id="v62-sector-matrix-wrap" class="mb-4 rounded-[3px] bg-[#080e0c] border border-[#243B2E] p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#C9A24D]/60 text-[10px] font-extrabold font-mono-hud text-[#E5C158]">11 板塊健康矩陣</span>
+              <span class="text-[11px] text-slate-400">撳任何一行，即刻喺右邊開圖 + 喺 RRG 亮燈</span>
+            </div>
+          </div>
+          <div id="v62-weak-sectors-strip" class="hidden flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] bg-rose-950/35 border border-rose-500/45 text-[11px]"></div>
+          <div id="v62-sector-matrix" class="overflow-x-auto"></div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex flex-wrap items-center gap-2">
@@ -2449,7 +2677,7 @@
     </section>
 
     <footer class="text-center text-xs text-slate-500 py-4">
-      TACTICAL WAR ROOM V6.0 · 08 TACTICAL UNIT · 僅供個人覆盤參考
+      TACTICAL WAR ROOM V6.2 · 08 TACTICAL UNIT · 僅供個人覆盤參考
     </footer>
   </main>
 
@@ -2976,7 +3204,7 @@ function setChartTouchLock(locked) {
 var ACTIVE_MAINTAB = "equities";
 var ACTIVE_SYMBOL = "SPY";
 var ACTIVE_TF = "1D";
-var ACTIVE_BVIEW = "bars4";
+var ACTIVE_BVIEW = "dual_thrust";
 var ACTIVE_BSRC = "A";
 var ACTIVE_IVIEW = "level";
 var ACTIVE_SVIEW = "cards";
@@ -3035,7 +3263,8 @@ function isDefaultRegimeWeights() {
   return WEIGHTS.ratio === DEFAULT_WEIGHTS.ratio && WEIGHTS.t2108 === DEFAULT_WEIGHTS.t2108 && WEIGHTS.ma === DEFAULT_WEIGHTS.ma && WEIGHTS.vol === DEFAULT_WEIGHTS.vol && WEIGHTS.pulse === DEFAULT_WEIGHTS.pulse;
 }
 
-var IND_STATE = { ema10: true, ema21: true, ema50: true, ma30w: true, ma200: true, avwap: false, rsline: false, volsig: true, bb: false, rsi: false, macd: false, vpvr: true, autosr: true, cotpane: false };
+var IND_STATE = { ema10: true, ema21: true, ema50: true, ma30w: true, ma200: true, avwap: false, rsline: true, volsig: true, bb: false, rsi: false, macd: false, vpvr: true, autosr: true, cotpane: false };
+var LW_RS_SEC = null, CHART_MANUAL_PRICE_SCALE = false, LAST_RENDERED_SYM_TF = "";
 var MASSIVE_PROXY_URL = (function(){ try { return localStorage.getItem('hub_v4_proxy_url') || 'https://massive-proxy.logg1314156.workers.dev'; } catch(e){ return 'https://massive-proxy.logg1314156.workers.dev'; } })();
 var LW_AVWAP = null, LW_RSLINE = null, LAST_BARS = [], LAST_DEC = 2, LAST_IS_FUT = false, LAST_MACD_MAP = {}, LAST_RSI_MAP = {}, LAST_COT_MAP = {}, LAST_EMA10_MAP = {}, LAST_EMA21_MAP = {}, LAST_EMA50_MAP = {}, LAST_MA30W_MAP = {}, LAST_MA200_MAP = {}, LAST_BASE_MARKERS = [];
 var LW_CHART = null, LW_CANDLE = null, LW_DVOL = null, LW_DVOL_MA = null;
@@ -3921,6 +4150,182 @@ function aggregateWeekly(dailyBars) {
   return weeks;
 }
 
+function attachV5Compat(chart) {
+  if (!chart || chart._v5Compat) return chart;
+  var hasV5Add = (typeof chart.addSeries === "function" && LightweightCharts.CandlestickSeries);
+  function wrapSeries(ser) {
+    if (!ser || ser._v5MarkerWrap) return ser;
+    ser._v5MarkerWrap = true;
+    var markerCtrl = null;
+    if (typeof LightweightCharts.createSeriesMarkers === "function") {
+      ser.setMarkers = function(markers) {
+        var arr = Array.isArray(markers) ? markers : [];
+        if (!markerCtrl) {
+          markerCtrl = LightweightCharts.createSeriesMarkers(ser, arr);
+        } else {
+          markerCtrl.setMarkers(arr);
+        }
+      };
+    }
+    return ser;
+  }
+  if (hasV5Add) {
+    chart.addCandlestickSeries = function(opts, paneIdx) {
+      return wrapSeries(chart.addSeries(LightweightCharts.CandlestickSeries, opts || {}, paneIdx || 0));
+    };
+    chart.addLineSeries = function(opts, paneIdx) {
+      return wrapSeries(chart.addSeries(LightweightCharts.LineSeries, opts || {}, paneIdx || 0));
+    };
+    chart.addHistogramSeries = function(opts, paneIdx) {
+      return wrapSeries(chart.addSeries(LightweightCharts.HistogramSeries, opts || {}, paneIdx || 0));
+    };
+    chart.addAreaSeries = function(opts, paneIdx) {
+      return wrapSeries(chart.addSeries(LightweightCharts.AreaSeries, opts || {}, paneIdx || 0));
+    };
+  }
+  chart._v5Compat = true;
+  return chart;
+}
+
+function getPane0Height() {
+  var c = document.getElementById("lw-chart-container");
+  var totalH = (c && c.clientHeight) ? c.clientHeight : 380;
+  try {
+    if (LW_CHART && typeof LW_CHART.panes === "function") {
+      var ps = LW_CHART.panes();
+      if (ps && ps.length > 0 && typeof ps[0].getHeight === "function") {
+        var p0 = ps[0].getHeight();
+        if (p0 > 60) return Math.min(totalH, p0);
+      }
+    }
+  } catch (e) {}
+  return totalH;
+}
+
+function setManualPriceScaleBadge(on) {
+  CHART_MANUAL_PRICE_SCALE = !!on;
+  var badge = document.getElementById("chart-manual-scale-badge");
+  if (badge) badge.classList.toggle("hidden", !CHART_MANUAL_PRICE_SCALE);
+}
+
+function resetChartPriceAuto() {
+  if (LW_CHART) {
+    try { LW_CHART.priceScale("right").setAutoScale(true); } catch (e) {}
+    try { LW_CHART.priceScale("right").applyOptions({ autoScale: true }); } catch (e) {}
+  }
+  setManualPriceScaleBadge(false);
+  if (typeof scheduleVpvrRedraw === "function") scheduleVpvrRedraw();
+  if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
+}
+
+function updateMainChartPaneStretches() {
+  if (!LW_CHART || typeof LW_CHART.panes !== "function") return;
+  try {
+    var ps = LW_CHART.panes();
+    if (ps && ps.length >= 3) {
+      if (typeof ps[0].setStretchFactor === "function") ps[0].setStretchFactor(3.4);
+      if (typeof ps[1].setStretchFactor === "function") ps[1].setStretchFactor(0.95);
+      if (typeof ps[2].setStretchFactor === "function") ps[2].setStretchFactor(IND_STATE.rsline ? 1.05 : 0.02);
+    }
+  } catch (e) {}
+}
+
+function bindV62ChartGestures(c) {
+  if (!c || c._v62GesturesBound) return;
+  c._v62GesturesBound = true;
+  var dragState = null;
+
+  c.addEventListener("pointerdown", function(e) {
+    if (e.button !== 0 || !LW_CHART || !LW_CANDLE || DRAW_MODE || MEASURE_ACTIVE) return;
+    if (e.pointerType === "touch" && CHART_TOUCH_LOCKED) return;
+    var rect = c.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+    var p0H = getPane0Height();
+    var psW = 64;
+    try { var rp = LW_CHART.priceScale("right"); if (rp && typeof rp.width === "function") psW = Math.max(48, rp.width() || 64); } catch (err) {}
+    if (x >= rect.width - psW || y >= p0H) return;
+    var vr = null;
+    try { vr = LW_CHART.priceScale("right").getVisibleRange(); } catch (err) {}
+    if (!vr || !(vr.to > vr.from)) return;
+    dragState = { startX: e.clientX, startY: e.clientY, vr0: { from: vr.from, to: vr.to }, p0H: p0H, active: false };
+  }, { passive: true });
+
+  window.addEventListener("pointermove", function(e) {
+    if (!dragState || !LW_CHART) return;
+    var dx = e.clientX - dragState.startX;
+    var dy = e.clientY - dragState.startY;
+    if (!dragState.active) {
+      if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        dragState.active = true;
+        setManualPriceScaleBadge(true);
+      } else if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        dragState = null;
+        return;
+      } else {
+        return;
+      }
+    }
+    var span = dragState.vr0.to - dragState.vr0.from;
+    var shift = (dy / Math.max(80, dragState.p0H)) * span;
+    try {
+      LW_CHART.priceScale("right").setVisibleRange({
+        from: dragState.vr0.from + shift,
+        to: dragState.vr0.to + shift
+      });
+    } catch (err) {}
+    if (typeof scheduleVpvrRedraw === "function") scheduleVpvrRedraw();
+    if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
+  }, { passive: true });
+
+  window.addEventListener("pointerup", function() { dragState = null; }, { passive: true });
+  window.addEventListener("pointercancel", function() { dragState = null; }, { passive: true });
+
+  c.addEventListener("dblclick", function(e) {
+    var rect = c.getBoundingClientRect();
+    if (e.clientY - rect.top < getPane0Height()) {
+      resetChartPriceAuto();
+    }
+  });
+
+  c.addEventListener("wheel", function(e) {
+    if (!LW_CHART || !LW_CANDLE) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      var rect = c.getBoundingClientRect();
+      var y = e.clientY - rect.top;
+      if (y > getPane0Height()) return;
+      var vr = null;
+      try { vr = LW_CHART.priceScale("right").getVisibleRange(); } catch (err) {}
+      if (!vr || !(vr.to > vr.from)) return;
+      var anchor = null;
+      try { anchor = LW_CANDLE.coordinateToPrice(y); } catch (err) {}
+      if (anchor == null || isNaN(anchor)) anchor = (vr.from + vr.to) * 0.5;
+      var factor = e.deltaY > 0 ? 1.12 : 0.89;
+      var nFrom = anchor - (anchor - vr.from) * factor;
+      var nTo = anchor + (vr.to - anchor) * factor;
+      if (nTo > nFrom && (nTo - nFrom) > 0.0001) {
+        try { LW_CHART.priceScale("right").setVisibleRange({ from: nFrom, to: nTo }); } catch (err) {}
+        setManualPriceScaleBadge(true);
+        if (typeof scheduleVpvrRedraw === "function") scheduleVpvrRedraw();
+        if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay();
+      }
+      return;
+    }
+    if (e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      var lr = null;
+      try { lr = LW_CHART.timeScale().getVisibleLogicalRange(); } catch (err) {}
+      if (lr) {
+        var delta = e.deltaY > 0 ? 10 : -10;
+        try { LW_CHART.timeScale().setVisibleLogicalRange({ from: lr.from + delta, to: lr.to + delta }); } catch (err) {}
+      }
+    }
+  }, { passive: false, capture: true });
+}
+
 function initCharts() {
   var c = document.getElementById("lw-chart-container");
   if (!c || typeof LightweightCharts === "undefined") return;
@@ -3929,38 +4334,47 @@ function initCharts() {
     layout: { background: { type: "solid", color: "#0C1510" }, textColor: "#94a3b8" },
     grid: { vertLines: { color: "#14231b" }, horzLines: { color: "#14231b" } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-    rightPriceScale: { borderColor: "#243B2E", autoScale: true, scaleMargins: { top: 0.10, bottom: 0.20 } },
+    rightPriceScale: { borderColor: "#243B2E", autoScale: true, scaleMargins: { top: 0.07, bottom: 0.07 } },
     timeScale: { borderColor: "#243B2E", timeVisible: true, rightOffset: 22 },
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: !CHART_TOUCH_LOCKED },
     handleScale: { axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true }, mouseWheel: true, pinch: true }
   };
   var mainChartOpts = Object.assign({}, baseOpts, {
     width: c.clientWidth || 720,
-    height: c.clientHeight || 380,
-    layout: { background: { type: "solid", color: "rgba(12,21,16,0)" }, textColor: "#94a3b8" }
+    height: c.clientHeight || 420,
+    layout: { background: { type: "solid", color: "rgba(12,21,16,0)" }, textColor: "#94a3b8", panes: { enableResize: true, separatorColor: "#243B2E", separatorHoverColor: "rgba(229,193,88,0.45)" } }
   });
-  LW_CHART = LightweightCharts.createChart(c, mainChartOpts);
-  LW_CANDLE = LW_CHART.addCandlestickSeries({ upColor: "#10b981", downColor: "#f43f5e", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e" });
-  LW_EMA10 = LW_CHART.addLineSeries({ color: "#ffffff", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema10 });
-  LW_EMA21 = LW_CHART.addLineSeries({ color: "#2dd4bf", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema21 });
-  LW_EMA50 = LW_CHART.addLineSeries({ color: "#fbbf24", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema50 });
-  LW_MA30W = LW_CHART.addLineSeries({ color: "#3b82f6", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma30w });
-  LW_MA200 = LW_CHART.addLineSeries({ color: "#ef4444", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma200 });
-  LW_BB_UP = LW_CHART.addLineSeries({ color: "rgba(56,189,248,0.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.bb });
-  LW_BB_LO = LW_CHART.addLineSeries({ color: "rgba(56,189,248,0.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.bb });
+  LW_CHART = attachV5Compat(LightweightCharts.createChart(c, mainChartOpts));
+  // Pane 0: Main Price & Preserved 5 MAs (9E white, 21E Tiffany Blue, 50E yellow, 30W blue, 200M red)
+  LW_CANDLE = LW_CHART.addCandlestickSeries({ upColor: "#10b981", downColor: "#f43f5e", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e" }, 0);
+  LW_EMA10 = LW_CHART.addLineSeries({ color: "#ffffff", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema10 }, 0);
+  LW_EMA21 = LW_CHART.addLineSeries({ color: "#2dd4bf", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema21 }, 0);
+  LW_EMA50 = LW_CHART.addLineSeries({ color: "#fbbf24", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ema50 }, 0);
+  LW_MA30W = LW_CHART.addLineSeries({ color: "#3b82f6", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma30w }, 0);
+  LW_MA200 = LW_CHART.addLineSeries({ color: "#ef4444", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.ma200 }, 0);
+  LW_BB_UP = LW_CHART.addLineSeries({ color: "rgba(56,189,248,0.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.bb }, 0);
+  LW_BB_LO = LW_CHART.addLineSeries({ color: "rgba(56,189,248,0.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.bb }, 0);
+  LW_AVWAP = LW_CHART.addLineSeries({ color: "#e879f9", lineWidth: 1.5, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.avwap }, 0);
+  window.LW_IVWAP = LW_CHART.addLineSeries({ color: "#f472b6", lineWidth: 1.8, lineStyle: 0, priceLineVisible: false, lastValueVisible: false, visible: false }, 0);
 
-  LW_DVOL = LW_CHART.addHistogramSeries({ priceScaleId: "dvol", priceLineVisible: false, lastValueVisible: false });
-  LW_DVOL_MA = LW_CHART.addLineSeries({ color: "rgba(148,163,184,0.7)", lineWidth: 1.1, priceLineVisible: false, lastValueVisible: false, priceScaleId: "dvol" });
-  LW_CHART.priceScale("dvol").applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
+  // Pane 1: Dedicated Volume + Pocket Pivot (PP) markers
+  LW_DVOL = LW_CHART.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, title: "VOL" }, 1);
+  LW_DVOL_MA = LW_CHART.addLineSeries({ color: "rgba(148,163,184,0.75)", lineWidth: 1.1, priceLineVisible: false, lastValueVisible: false }, 1);
+
+  // Pane 2: Dedicated Dual RS Pane (RS/SPY cyan + RS/Sector ETF gold dashed + RS 60D High emerald dots)
+  LW_RSLINE = LW_CHART.addLineSeries({ color: "#22d3ee", lineWidth: 1.6, priceLineVisible: false, lastValueVisible: true, title: "RS/SPY", visible: IND_STATE.rsline }, 2);
+  LW_RS_SEC = LW_CHART.addLineSeries({ color: "#E5C158", lineWidth: 1.3, lineStyle: 2, priceLineVisible: false, lastValueVisible: true, title: "RS/板塊", visible: IND_STATE.rsline }, 2);
+  updateMainChartPaneStretches();
+  bindV62ChartGestures(c);
 
   var rc = document.getElementById("lw-rsi-container");
   if (LW_RSI_CHART) { LW_RSI_CHART.remove(); LW_RSI_CHART = null; }
-  LW_RSI_CHART = LightweightCharts.createChart(rc, Object.assign({ width: c.clientWidth || 720, height: 105 }, baseOpts));
+  LW_RSI_CHART = attachV5Compat(LightweightCharts.createChart(rc, Object.assign({ width: c.clientWidth || 720, height: 105 }, baseOpts)));
   LW_RSI_SER = LW_RSI_CHART.addLineSeries({ color: "#c084fc", lineWidth: 1.6, priceLineVisible: false });
 
   var mc = document.getElementById("lw-macd-container");
   if (LW_MACD_CHART) { LW_MACD_CHART.remove(); LW_MACD_CHART = null; }
-  LW_MACD_CHART = LightweightCharts.createChart(mc, Object.assign({ width: c.clientWidth || 720, height: 115 }, baseOpts));
+  LW_MACD_CHART = attachV5Compat(LightweightCharts.createChart(mc, Object.assign({ width: c.clientWidth || 720, height: 115 }, baseOpts)));
   LW_MACD_HIST = LW_MACD_CHART.addHistogramSeries({ priceLineVisible: false });
   LW_MACD_DIF = LW_MACD_CHART.addLineSeries({ color: "#38bdf8", lineWidth: 1.4, priceLineVisible: false });
   LW_MACD_SIG = LW_MACD_CHART.addLineSeries({ color: "#fb923c", lineWidth: 1.4, priceLineVisible: false });
@@ -3968,18 +4382,13 @@ function initCharts() {
   var cc = document.getElementById("lw-cot-container");
   if (LW_COT_CHART) { LW_COT_CHART.remove(); LW_COT_CHART = null; }
   if (cc) {
-    LW_COT_CHART = LightweightCharts.createChart(cc, Object.assign({ width: c.clientWidth || 720, height: 120 }, baseOpts));
+    LW_COT_CHART = attachV5Compat(LightweightCharts.createChart(cc, Object.assign({ width: c.clientWidth || 720, height: 120 }, baseOpts)));
     LW_COT_COMM = LW_COT_CHART.addLineSeries({ color: "#2dd4bf", lineWidth: 1.8, priceLineVisible: false, autoscaleInfoProvider: function() { return { priceRange: { minValue: 0, maxValue: 100 } }; } });
     LW_COT_SPEC = LW_COT_CHART.addLineSeries({ color: "#c084fc", lineWidth: 1.4, priceLineVisible: false, autoscaleInfoProvider: function() { return { priceRange: { minValue: 0, maxValue: 100 } }; } });
     LW_COT_COMM.createPriceLine({ price: 80, color: "rgba(16,185,129,0.5)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "80" });
     LW_COT_COMM.createPriceLine({ price: 50, color: "rgba(148,163,184,0.55)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "50" });
     LW_COT_COMM.createPriceLine({ price: 20, color: "rgba(244,63,94,0.5)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "20" });
   }
-
-  LW_AVWAP = LW_CHART.addLineSeries({ color: "#e879f9", lineWidth: 1.5, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, visible: IND_STATE.avwap });
-  window.LW_IVWAP = LW_CHART.addLineSeries({ color: "#f472b6", lineWidth: 1.8, lineStyle: 0, priceLineVisible: false, lastValueVisible: false, visible: false });
-  LW_RSLINE = LW_CHART.addLineSeries({ color: "#22d3ee", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, priceScaleId: "rs", visible: IND_STATE.rsline });
-  LW_CHART.priceScale("rs").applyOptions({ scaleMargins: { top: 0.15, bottom: 0.35 }, visible: false });
 
   function syncRangeFrom(src, range) {
     if (!range || SYNC_LOCK) return;
@@ -4240,12 +4649,13 @@ function renderVolumeProfileOverlay() {
   if (!canvas || !container) return;
   var ctx = canvas.getContext("2d");
   var w = container.clientWidth || 0;
-  var h = container.clientHeight || 0;
+  var h = getPane0Height();
   var tvHidden = document.getElementById("tv-embed-container") ? document.getElementById("tv-embed-container").classList.contains("hidden") : true;
 
-  if (!IND_STATE.vpvr || IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS.length || w < 120 || h < 120) {
+  if (!IND_STATE.vpvr || IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS.length || w < 120 || h < 80) {
     canvas.width = Math.max(1, w);
     canvas.height = Math.max(1, h);
+    canvas.style.height = Math.max(1, h) + "px";
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (badge) badge.classList.add("hidden");
     if (pocLineEl) pocLineEl.classList.add("hidden");
@@ -4880,6 +5290,8 @@ function applyIndicatorVisibility() {
   if (LW_BB_LO) LW_BB_LO.applyOptions({ visible: IND_STATE.bb });
   if (LW_AVWAP) LW_AVWAP.applyOptions({ visible: IND_STATE.avwap });
   if (LW_RSLINE) LW_RSLINE.applyOptions({ visible: IND_STATE.rsline });
+  if (LW_RS_SEC) LW_RS_SEC.applyOptions({ visible: IND_STATE.rsline });
+  updateMainChartPaneStretches();
   document.getElementById("rsi-pane-wrap").classList.toggle("hidden", !IND_STATE.rsi);
   document.getElementById("macd-pane-wrap").classList.toggle("hidden", !IND_STATE.macd);
   var cotWrap = document.getElementById("cot-pane-wrap");
@@ -5039,19 +5451,67 @@ function plotNativeBars(symbol, tf, bars, isReal) {
   }
   if (LW_AVWAP) LW_AVWAP.setData(avwapArr);
 
-  // RS Line vs SPY (if SPY cached)
+  // V6.2 Dual RS Pane: RS/SPY (cyan + 60D-high emerald dots) & RS/Sector ETF (gold dashed)
   var rsArr = [];
+  var rsHighMarkers = [];
   if (CANDLE_CACHE["SPY"] && CANDLE_CACHE["SPY"]["1D"] && symbol !== "SPY") {
     var spyMap = {};
     CANDLE_CACHE["SPY"]["1D"].forEach(function(sb) { spyMap[sb.time] = sb.close; });
     for (var i = 0; i < bars.length; i++) {
       if (spyMap[bars[i].time] > 0) rsArr.push({ time: bars[i].time, value: (bars[i].close / spyMap[bars[i].time]) * 100 });
     }
+    var lastRsDot = -10;
+    for (var ri = 59; ri < rsArr.length; ri++) {
+      var rMax = -Infinity;
+      for (var rj = ri - 59; rj < ri; rj++) if (rsArr[rj].value > rMax) rMax = rsArr[rj].value;
+      if (rsArr[ri].value > rMax && (ri - lastRsDot) >= 5) {
+        rsHighMarkers.push({ time: rsArr[ri].time, position: "inBar", color: "#10b981", shape: "circle", text: "" });
+        lastRsDot = ri;
+      }
+    }
   }
-  if (LW_RSLINE) LW_RSLINE.setData(rsArr);
+  if (LW_RSLINE) {
+    LW_RSLINE.setData(rsArr);
+    try { LW_RSLINE.setMarkers(IND_STATE.rsline ? rsHighMarkers.slice(-24) : []); } catch (e) {}
+  }
+  if (LW_RS_SEC) {
+    var secEtf = (window.v62ResolveSectorEtf ? window.v62ResolveSectorEtf(symbol, scrRow) : "");
+    if (!isFut && secEtf && secEtf !== symbol && CANDLE_CACHE[secEtf] && CANDLE_CACHE[secEtf]["1D"]) {
+      var secMap = {}, rsSecArr = [];
+      CANDLE_CACHE[secEtf]["1D"].forEach(function(sb) { secMap[sb.time] = sb.close; });
+      for (var si = 0; si < bars.length; si++) {
+        if (secMap[bars[si].time] > 0) rsSecArr.push({ time: bars[si].time, value: (bars[si].close / secMap[bars[si].time]) * 100 });
+      }
+      LW_RS_SEC.applyOptions({ title: "RS/" + secEtf });
+      LW_RS_SEC.setData(rsSecArr);
+    } else {
+      LW_RS_SEC.setData([]);
+      if (!isFut && secEtf && secEtf !== symbol && !window._v62SecFetching) window._v62SecFetching = {};
+      if (!isFut && secEtf && secEtf !== symbol && !window._v62SecFetching[secEtf] && (!CANDLE_CACHE[secEtf] || !CANDLE_CACHE[secEtf]["1D"])) {
+        window._v62SecFetching[secEtf] = true;
+        fetch("./data/candles/" + secEtf + ".json", { cache: "no-store" })
+          .then(function(r) { return r.ok ? r.json() : null; })
+          .then(function(j) {
+            if (j && j["1D"] && j["1D"].length) {
+              if (!CANDLE_CACHE[secEtf]) CANDLE_CACHE[secEtf] = {};
+              CANDLE_CACHE[secEtf]["1D"] = j["1D"];
+              if (ACTIVE_SYMBOL === symbol && LW_RS_SEC && LAST_BARS.length) {
+                var sm2 = {}, arr2 = [];
+                j["1D"].forEach(function(sb) { sm2[sb.time] = sb.close; });
+                for (var s2 = 0; s2 < LAST_BARS.length; s2++) {
+                  if (sm2[LAST_BARS[s2].time] > 0) arr2.push({ time: LAST_BARS[s2].time, value: (LAST_BARS[s2].close / sm2[LAST_BARS[s2].time]) * 100 });
+                }
+                LW_RS_SEC.applyOptions({ title: "RS/" + secEtf });
+                LW_RS_SEC.setData(arr2);
+              }
+            }
+          }).catch(function() {});
+      }
+    }
+  }
 
-  // Volume with Dry-Up (<50% 20D avg -> indigo/purple) & Pocket Pivot (up-day > max down-day vol in 10d -> gold)
-  var vBars = [], vMa = [], vSum = 0, rawVals = [];
+  // Volume with Dry-Up (<50% 20D avg -> indigo/purple) & Pocket Pivot (gold + cyan PP marker on Pane 1)
+  var vBars = [], vMa = [], vSum = 0, rawVals = [], ppMarkers = [];
   for (var i = 0; i < bars.length; i++) {
     var val = isFut ? (bars[i].volume || 0) : (bars[i].close * (bars[i].volume || 0));
     rawVals.push(val);
@@ -5061,17 +5521,22 @@ function plotNativeBars(symbol, tf, bars, isReal) {
     vMa.push({ time: bars[i].time, value: avg20 });
 
     var isUp = bars[i].close >= bars[i].open;
-    var col = isUp ? "rgba(16,185,129,0.38)" : "rgba(244,63,94,0.38)";
+    var col = isUp ? "rgba(16,185,129,0.42)" : "rgba(244,63,94,0.42)";
     if (IND_STATE.volsig && i >= 10) {
       var maxDn10 = 0;
       for (var j = i - 10; j < i; j++) { if (bars[j].close < bars[j].open) maxDn10 = Math.max(maxDn10, rawVals[j]); }
-      if (isUp && maxDn10 > 0 && val > maxDn10) col = "rgba(251,191,36,0.85)";
-      else if (avg20 > 0 && val < avg20 * 0.5) col = "rgba(129,140,248,0.65)";
+      if (isUp && maxDn10 > 0 && val > maxDn10) {
+        col = "rgba(251,191,36,0.9)";
+        ppMarkers.push({ time: bars[i].time, position: "aboveBar", color: "#22d3ee", shape: "circle", text: "PP" });
+      } else if (avg20 > 0 && val < avg20 * 0.5) {
+        col = "rgba(129,140,248,0.68)";
+      }
     }
     vBars.push({ time: bars[i].time, value: val, color: col });
   }
   LW_DVOL.setData(vBars);
   LW_DVOL_MA.setData(vMa);
+  try { LW_DVOL.setMarkers(IND_STATE.volsig ? ppMarkers.slice(-28) : []); } catch (e) {}
 
   var rsiArr = calcRsiSeries(bars, 14);
   LW_RSI_SER.setData(rsiArr);
@@ -5127,6 +5592,11 @@ function plotNativeBars(symbol, tf, bars, isReal) {
     }
   }
 
+  var symTfKey = symbol + "|" + tf;
+  if (symTfKey !== LAST_RENDERED_SYM_TF) {
+    LAST_RENDERED_SYM_TF = symTfKey;
+    resetChartPriceAuto();
+  }
   applyIndicatorVisibility();
   var showCount = (tf === "1D") ? 140 : bars.length;
   var rightPad = (IND_STATE.vpvr && window.V59_VP_DOCK !== "left") ? 28 : 10;
@@ -5155,6 +5625,7 @@ function plotNativeBars(symbol, tf, bars, isReal) {
 
   updateChartStarButton();
   renderLiveAlertsPanel();
+  if (window.v62SyncChartInspector) window.v62SyncChartInspector(symbol, bars, scrRow, ptTrade);
   var peersDrawer = document.getElementById("chart-peers-drawer");
   if (peersDrawer && !peersDrawer.classList.contains("hidden") && !window._v56WasSilent) {
     loadAndRenderPeers(symbol);
@@ -5613,50 +6084,71 @@ function applyCardStagger(containerId) {
   }
 }
 
-function updateRegimeContextBoard(r5, r10, t2108, atrPct, up4, dn4, score) {
-  var bVal = document.getElementById("ag-val-breadth"), bSt = document.getElementById("ag-st-breadth"), bSub = document.getElementById("ag-sub-breadth");
-  var vVal = document.getElementById("ag-val-vol"), vSt = document.getElementById("ag-st-vol"), vSub = document.getElementById("ag-sub-vol");
-  var lVal = document.getElementById("ag-val-liq"), lSt = document.getElementById("ag-st-liq"), lSub = document.getElementById("ag-sub-liq");
-  var rVal = document.getElementById("ag-val-risk"), rSt = document.getElementById("ag-st-risk"), rSub = document.getElementById("ag-sub-risk");
-  var eVal = document.getElementById("ag-val-exec"), eSt = document.getElementById("ag-st-exec"), eSub = document.getElementById("ag-sub-exec");
+function updateRegimeContextBoard(r5, r10, t2108, atrPct, up4, dn4, score, maPass) {
+  var grid = document.getElementById("v62-factor-delta-grid");
+  var weakBar = document.getElementById("v62-weakest-link-bar");
   var gTxt = document.getElementById("agent-board-gate-txt");
-  if (!bVal) return;
+  var syncTxt = document.getElementById("agent-board-sync-txt");
 
-  var bOn = r5 >= 1.0;
-  bVal.textContent = "5D " + r5.toFixed(2) + " · >40MA " + t2108.toFixed(0) + "%";
-  bSt.textContent = bOn ? "LEAD" : "LOCK";
-  bSt.className = bOn ? "text-emerald-400 font-bold" : "text-[#FF2A5F] font-bold";
-  bSub.textContent = bOn ? "市場寬度擴散確認" : "5D比<1.0 寬度偏緊";
+  // Atmospheric Regime grading on backdrop
+  document.body.classList.toggle("war-regime-on", score >= 65);
+  document.body.classList.toggle("war-regime-neutral", score >= 38 && score < 65);
+  document.body.classList.toggle("war-regime-off", score < 38);
 
-  vVal.textContent = "SPY ATR " + atrPct.toFixed(2) + "% · " + up4 + "升/" + dn4 + "跌";
-  vSt.textContent = atrPct <= 1.8 ? "CALM" : "HIGH";
-  vSt.className = atrPct <= 1.8 ? "text-emerald-300 font-bold" : "text-amber-300 font-bold";
-  vSub.textContent = "10D比 " + r10.toFixed(2) + " · 5維 " + score + "/100";
+  if (!grid) return;
+  var curMa = (maPass != null) ? maPass : 4;
+  var curR = compute5FactorRegime(r5, r10, t2108, curMa, atrPct, up4, dn4);
+  var hist = (SUMMARY && SUMMARY.breadth_history) ? SUMMARY.breadth_history : [];
+  var prevRow = null;
+  if (hist.length >= 2) {
+    var _activeDt = (typeof CURRENT_REPORT !== "undefined" && CURRENT_REPORT && CURRENT_REPORT.trade_date) || (SUMMARY && SUMMARY.latest_date) || "";
+    var curIdx = hist.findIndex(function(h) { return h.full_date === _activeDt || h.date === String(_activeDt || "").slice(5); });
+    if (curIdx > 0) prevRow = hist[curIdx - 1];
+    else if (curIdx === -1) prevRow = hist[hist.length - 2];
+  }
+  var prevR = prevRow ? compute5FactorRegime(
+    Number(prevRow.r5 != null ? prevRow.r5 : r5),
+    Number(prevRow.r10 != null ? prevRow.r10 : r10),
+    Number(prevRow.t2108 != null ? prevRow.t2108 : t2108),
+    curMa,
+    Number(prevRow.spy_atr != null ? prevRow.spy_atr : atrPct),
+    Number(prevRow.up4 != null ? prevRow.up4 : up4),
+    Number(prevRow.dn4 != null ? prevRow.dn4 : dn4)
+  ) : null;
 
-  var pt = PAPER_DATA || FALLBACK_PAPER_DATA;
-  var acc = (pt && pt.account) ? pt.account : {};
-  var cashP = Number(acc.cash_pct != null ? acc.cash_pct : 90);
-  lVal.textContent = "現金 " + cashP.toFixed(0) + "% · 淨值 $" + Math.round((acc.live_equity || 100000) / 1000) + "K";
-  lSt.textContent = "READY";
-  lSt.className = "text-sky-300 font-bold";
-  lSub.textContent = "高流動性主力標的優先";
+  var weakest = curR.parts[0];
+  var cards = curR.parts.map(function(p, idx) {
+    var pct = p.max > 0 ? Math.max(0, Math.min(100, (p.pts / p.max) * 100)) : 0;
+    var wPct = weakest.max > 0 ? (weakest.pts / weakest.max) : 1;
+    if ((p.max > 0 ? p.pts / p.max : 1) < wPct) weakest = p;
+    var prevP = (prevR && prevR.parts[idx]) ? prevR.parts[idx].pts : null;
+    var dlt = prevP != null ? (p.pts - prevP) : null;
+    var dltHtml = dlt != null
+      ? ('<span class="px-1 py-0.5 rounded-[2px] font-bold ' + (dlt > 0.05 ? 'bg-emerald-950/80 text-emerald-300' : (dlt < -0.05 ? 'bg-rose-950/80 text-rose-300' : 'bg-slate-900 text-slate-400')) + '">' + (dlt > 0 ? '+' : '') + dlt.toFixed(1) + '</span>')
+      : '<span class="text-slate-500">—</span>';
+    var barCol = pct >= 70 ? "bg-emerald-400" : (pct >= 40 ? "bg-[#E5C158]" : "bg-rose-500");
+    return '<div class="p-2 rounded-[2px] bg-[#0C1510] border border-[#243B2E] space-y-1">'
+      + '<div class="flex items-center justify-between gap-1"><span class="font-bold text-slate-300 truncate">' + p.name + '</span>' + dltHtml + '</div>'
+      + '<div class="flex items-baseline justify-between"><b class="text-xs text-white">' + p.pts.toFixed(1) + '</b><span class="text-[9px] text-slate-400">/ ' + p.max.toFixed(0) + '</span></div>'
+      + '<div class="w-full h-1.5 rounded bg-slate-900 overflow-hidden"><div class="h-full ' + barCol + ' transition-all" style="width:' + pct.toFixed(0) + '%"></div></div>'
+      + '<div class="text-[9px] text-slate-400 truncate">' + p.raw + '</div></div>';
+  });
+  grid.innerHTML = cards.join("");
 
-  var riskCap = bOn ? (score >= 65 ? "0.75%" : "0.50%") : "0.30%";
-  rVal.textContent = "上限 " + riskCap + " · 單股20%";
-  rSt.textContent = bOn ? "UNLOCK" : "GUARD";
-  rSt.className = bOn ? "text-emerald-300 font-bold" : "text-[#ffd1dc] font-bold";
-  rSub.textContent = "防集中暴露與超倍ADR止損";
-
-  var modeTxt = bOn ? "EP / VCP / Flag 突破" : "僅 A+ 緊湊型態 / 觀察";
-  eVal.textContent = modeTxt;
-  eSt.textContent = "ACTIVE";
-  eSt.className = "text-emerald-300 font-bold";
-  eSub.textContent = "跳空超 Pivot+0.5×ADR 不追";
-
+  var dTot = prevRow && prevRow.score != null ? (score - Number(prevRow.score)) : null;
   if (gTxt) {
-    gTxt.textContent = bOn
-      ? ("CONTEXT: BREADTH-ON (" + r5.toFixed(2) + ") → 允許動能突破策略執行 (" + riskCap + ")")
-      : ("CONTEXT: BREADTH-DEFENSIVE (" + r5.toFixed(2) + ") → 限制高追高策略，鎖倉防守 (" + riskCap + ")");
+    gTxt.textContent = "總分 " + score + "/100" + (dTot != null ? ("（對比昨日 " + (dTot >= 0 ? "+" : "") + dTot + "）") : "") + " · " + curR.meta.label;
+  }
+  if (syncTxt) {
+    syncTxt.textContent = prevRow ? ("基準對照日：" + (prevRow.full_date || prevRow.date)) : "暫無昨日基準";
+  }
+  if (weakBar) {
+    var wRatio = weakest.max > 0 ? Math.round((weakest.pts / weakest.max) * 100) : 0;
+    var distHtml = "";
+    if (score >= 65) distHtml = '<span class="text-emerald-300 font-bold">🟢 進攻區緩衝 +' + (score - 65) + ' 分（跌穿 65 轉震盪）</span>';
+    else if (score >= 38) distHtml = '<span class="text-[#E5C158] font-bold">距離進攻 Risk-On (65)：仲差 +' + (65 - score) + ' 分</span>';
+    else distHtml = '<span class="text-rose-300 font-bold">距離震盪 Neutral (38)：仲差 +' + (38 - score) + ' 分</span>';
+    weakBar.innerHTML = '<span><b class="text-rose-300">⚠️ 最弱一環：' + weakest.name + '</b>（僅 ' + wRatio + '% 滿分 · ' + weakest.raw + '）</span>' + distHtml;
   }
 }
 
@@ -5665,7 +6157,8 @@ function renderRegime(r5, r10, t2108, maPass, atrPct, up4, dn4, ema5Bench, sma10
   LAST_SUGGESTED_RISK = res.meta.risk;
   document.getElementById("regime-banner").className = "rounded-[3px] p-4 sm:p-5 text-white bg-gradient-to-r border " + res.meta.cls;
   animateNumberValue(document.getElementById("score-val"), res.score, { decimals: 0 });
-  updateRegimeContextBoard(r5, r10, t2108, atrPct, up4, dn4, res.score);
+  window.LAST_REGIME_SCORE = res.score;
+  updateRegimeContextBoard(r5, r10, t2108, atrPct, up4, dn4, res.score, maPass);
   document.getElementById("regime-label").textContent = res.meta.label;
   document.getElementById("regime-action").textContent = res.meta.action;
   document.getElementById("regime-risk-badge").textContent = res.meta.riskText;
@@ -5842,16 +6335,76 @@ function renderVerdict30sCard() {
 }
 
 function renderBreadthChart() {
-  var hist = (SUMMARY.breadth_history || []).slice(-40);
+  if (window.v62RenderBreadthKpisAndAlerts) window.v62RenderBreadthKpisAndAlerts();
+  var hist = (SUMMARY.breadth_history || []).slice(ACTIVE_BVIEW === "dual_thrust" ? -90 : -40);
   var box = document.getElementById("breadth-chart-box");
   if (!hist.length) { box.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">等待寬度歷史數據...</p>'; return; }
-  var w = 720, h = 215, padL = 42, padR = 16, padT = 18, padB = 26, plotW = w - padL - padR, plotH = h - padT - padB, n = hist.length;
+  var w = 720, h = 215, padL = 42, padR = 28, padT = 18, padB = 26, plotW = w - padL - padR, plotH = h - padT - padB, n = hist.length;
   var titleEl = document.getElementById("breadth-chart-title"), subEl = document.getElementById("breadth-chart-sub");
   var useB = (ACTIVE_BSRC === "B");
   var isBoth = (ACTIVE_BSRC === "BOTH");
   var srcTag = isBoth ? "🅐+🅑 疊加" : (useB ? "🅑 Kelileo" : "🅐 Stockbee");
 
   function xAt(idx) { return n === 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW; }
+
+  if (ACTIVE_BVIEW === "dual_thrust") {
+    titleEl.textContent = "雙層廣度 × 4% 淨推力（近 " + n + " 日 · " + srcTag + "）";
+    subEl.textContent = "上層：青 >20MA% · 金 >40MA%(T2108) · 綠 >50MA%（35% 警戒 / 55% 順風）｜ 下層：每日 4% 淨推力 (升−跌)";
+    var hh = 248, uTop = 14, uBot = 136, lTop = 152, lBot = 216, lMid = (lTop + lBot) / 2;
+    function yU(v) { return uBot - (Math.max(0, Math.min(100, v)) / 100) * (uBot - uTop); }
+    var maxNet = 40;
+    for (var i = 0; i < n; i++) {
+      var u0 = Number((useB ? (hist[i].b_up4 != null ? hist[i].b_up4 : hist[i].up4) : hist[i].up4) || 0);
+      var d0 = Number((useB ? (hist[i].b_dn4 != null ? hist[i].b_dn4 : hist[i].dn4) : hist[i].dn4) || 0);
+      maxNet = Math.max(maxNet, Math.abs(u0 - d0) + 10);
+    }
+    var p20s = [], p40s = [], p50s = [], bars = "", hits = "", labels = "";
+    var bw = Math.max(2.5, Math.min(12, plotW / Math.max(1, n) * 0.72));
+    var colW = plotW / Math.max(1, n);
+    for (var i = 0; i < n; i++) {
+      var x = xAt(i);
+      var r = hist[i];
+      var v20 = useB ? (r.b_p20 != null ? r.b_p20 : r.p20) : r.p20;
+      var v40 = useB ? (r.b_p40 != null ? r.b_p40 : r.t2108) : r.t2108;
+      var v50 = useB ? (r.b_ma50 != null ? r.b_ma50 : r.ma50) : r.ma50;
+      if (v20 != null) p20s.push(x.toFixed(1) + "," + yU(v20).toFixed(1));
+      if (v40 != null) p40s.push(x.toFixed(1) + "," + yU(v40).toFixed(1));
+      if (v50 != null) p50s.push(x.toFixed(1) + "," + yU(v50).toFixed(1));
+      var uV = Number((useB ? (r.b_up4 != null ? r.b_up4 : r.up4) : r.up4) || 0);
+      var dV = Number((useB ? (r.b_dn4 != null ? r.b_dn4 : r.dn4) : r.dn4) || 0);
+      var netV = uV - dV;
+      var bh = (Math.abs(netV) / maxNet) * ((lBot - lTop) / 2 - 2);
+      bars += '<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + (netV >= 0 ? (lMid - bh) : lMid).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, bh).toFixed(1) + '" fill="' + (netV >= 0 ? "#10b981" : "#f43f5e") + '" rx="1" />';
+      hits += '<rect class="v62-bhit" data-bidx="' + i + '" x="' + (x - colW / 2).toFixed(1) + '" y="' + uTop + '" width="' + colW.toFixed(1) + '" height="' + (lBot - uTop) + '" fill="transparent" />';
+      if (i % Math.max(1, Math.ceil(n / 8)) === 0 || i === n - 1) labels += '<text x="' + x.toFixed(1) + '" y="' + (hh - 10) + '" text-anchor="middle" fill="#94a3b8" font-size="10">' + r.date + '</text>';
+    }
+    box.innerHTML = '<svg id="v62-dual-breadth-svg" viewBox="0 0 ' + w + ' ' + hh + '" class="w-full h-auto block">'
+      + '<line x1="' + padL + '" y1="' + yU(55).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yU(55).toFixed(1) + '" stroke="#10b981" stroke-opacity="0.45" stroke-dasharray="3,3" />'
+      + '<text x="' + (padL - 5) + '" y="' + (yU(55) + 3).toFixed(1) + '" text-anchor="end" fill="#10b981" font-size="9">55%</text>'
+      + '<line x1="' + padL + '" y1="' + yU(35).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yU(35).toFixed(1) + '" stroke="#f43f5e" stroke-opacity="0.5" stroke-dasharray="3,3" />'
+      + '<text x="' + (padL - 5) + '" y="' + (yU(35) + 3).toFixed(1) + '" text-anchor="end" fill="#f43f5e" font-size="9">35%</text>'
+      + (p50s.length ? '<polyline fill="none" stroke="#10b981" stroke-width="1.6" points="' + p50s.join(" ") + '" />' : '')
+      + (p40s.length ? '<polyline fill="none" stroke="#E5C158" stroke-width="2.1" points="' + p40s.join(" ") + '" />' : '')
+      + (p20s.length ? '<polyline fill="none" stroke="#22d3ee" stroke-width="1.5" points="' + p20s.join(" ") + '" />' : '')
+      + '<line x1="' + padL + '" y1="' + lMid.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + lMid.toFixed(1) + '" stroke="#475569" />'
+      + '<text x="' + (padL - 5) + '" y="' + (lTop + 7) + '" text-anchor="end" fill="#10b981" font-size="9">+' + Math.round(maxNet) + '</text>'
+      + '<text x="' + (padL - 5) + '" y="' + (lBot - 1) + '" text-anchor="end" fill="#f43f5e" font-size="9">-' + Math.round(maxNet) + '</text>'
+      + bars + labels + hits + '</svg>';
+    var svgEl = document.getElementById("v62-dual-breadth-svg");
+    var ro = document.getElementById("v62-breadth-hover-readout");
+    if (svgEl && ro) {
+      svgEl.addEventListener("mousemove", function(ev) {
+        var t = ev.target;
+        if (!t || !t.classList || !t.classList.contains("v62-bhit")) return;
+        var row = hist[Number(t.getAttribute("data-bidx"))];
+        if (!row) return;
+        var uV = Number((useB ? (row.b_up4 != null ? row.b_up4 : row.up4) : row.up4) || 0);
+        var dV = Number((useB ? (row.b_dn4 != null ? row.b_dn4 : row.dn4) : row.dn4) || 0);
+        ro.textContent = (row.full_date || row.date) + " ｜ >20MA " + (row.p20 != null ? row.p20 + "%" : "--") + " · >40MA " + (row.t2108 != null ? row.t2108 + "%" : "--") + " · >50MA " + (row.ma50 != null ? row.ma50 + "%" : "--") + " ｜ 升4% " + uV + " / 跌4% " + dV + " (淨 " + (uV - dV >= 0 ? "+" : "") + (uV - dV) + ") ｜ 5D比 " + (row.r5 != null ? Number(row.r5).toFixed(2) : "--");
+      });
+    }
+    return;
+  }
 
   if (ACTIVE_BVIEW === "mom") {
     titleEl.textContent = "動力股佔比走勢（63日 ≥20% · 成交額 ≥$5M）";
@@ -7355,6 +7908,7 @@ function renderSectorViews() {
     var bg = cmp >= 4 ? "bg-emerald-900/70 border-emerald-500/60" : (cmp >= 0 ? "bg-emerald-950/60 border-emerald-700/50" : (cmp <= -4 ? "bg-rose-900/70 border-rose-500/60" : "bg-rose-950/60 border-rose-700/50"));
     return '<button type="button" data-sym="' + s.ticker + '" class="view-candle-btn text-left p-3 rounded-[3px] border ' + bg + ' hover:brightness-125"><div class="flex justify-between"><span class="text-sm font-extrabold text-white">' + s.ticker + '</span><span class="text-[10px] text-slate-300">' + s.name + '</span></div><p class="text-lg font-extrabold mt-1 ' + (cmp >= 0 ? "text-emerald-300" : "text-rose-300") + '">' + fmtKeyVal(v) + '</p></button>';
   }).join("");
+  if (window.v62RenderSectorMatrix) window.v62RenderSectorMatrix(list);
   bindCandleButtons();
 }
 
@@ -8777,6 +9331,7 @@ function renderScreenerTab() {
       + (r.Industry_Quadrant === "LEADER" ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🔥主力熱炒</span>' : (r.Industry_Quadrant === "FALSE_STRENGTH" ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">⚠️高位退潮</span>' : (r.Industry_Quadrant === "EARLY_TURN" ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">🌱資金偷步</span>' : '')))
       + (r.Group_RS_Rank ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-mono-hud font-bold">GrpRS ' + r.Group_RS_Rank + '</span>' : '')
       + b2Badge + b3Badge + iceBadge + g08Badge
+      + (window.v62BuildCardBadgesHtml ? window.v62BuildCardBadgesHtml(tk) : '')
       + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + trackLbl + ' · ' + (r.Sub_Industry || r.Industry || r.Theme || "") + (r.Theme_Cluster ? (' <span class="text-emerald-300">[' + r.Theme_Cluster + ']</span>') : '') + '</p></div>'
       + '<a href="' + tvUrl(tk) + '" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] font-extrabold shrink-0">TV↗</a></div>'
       + '<button type="button" id="scr-mini-' + tk + '" data-sym="' + tk + '" class="compact-hide view-candle-btn block w-full" title="白: 10EMA · 青: 20EMA · 綠虛線: Buy Stop · 紅虛線: Hard Stop">' + buildMiniCandleSvg(minis[tk], pv, st5) + '</button>'
@@ -8788,6 +9343,7 @@ function renderScreenerTab() {
       + (epAvwap > 0 ? '<div>EP AVWAP: <span class="text-sky-300">$' + epAvwap.toFixed(2) + '</span></div>' : '<div>量縮: <span class="text-sky-300">' + r.Vol_Dryup_Ratio + '</span></div>')
       + '<div>額/ADR: <span class="text-slate-300">$' + r.DollarVol_M + 'M / ' + r.ADR_PCT + '%</span></div></div>'
       + '<p class="compact-hide text-[11px] text-slate-300 leading-relaxed">[SETUP] ' + (r.Chart_Description || "") + (r.Catalyst_News ? ('<br><span class="text-amber-200/90">[NEWS] ' + r.Catalyst_News + '</span>') : '') + '</p>'
+      + (window.v62BuildCardT2BlockHtml ? window.v62BuildCardT2BlockHtml(tk) : '')
       + '<div class="grid grid-cols-3 gap-1.5">'
       + '<button type="button" data-sym="' + tk + '" class="view-candle-btn py-1.5 rounded-lg bg-[#16241e] text-amber-300 text-xs font-bold">5Y 帶線圖</button>'
       + '<button type="button" data-ticker="' + tk + '" data-entry="' + (pv > 0 ? pv : r.Price) + '" data-stop="' + (st5 > 0 ? st5 : bl) + '" data-atr="' + (r.ATR20 || 2) + '" class="send-calc-btn py-1.5 rounded-lg bg-amber-500/20 border border-[#243B2E] text-amber-200 text-xs font-semibold">帶入計算機</button>'
@@ -9208,7 +9764,7 @@ function renderPaperTab() {
         ? ('<div class="text-amber-300">⚠️ 集中度警告: ' + heat.sector_concentration_warnings.join(', ') + '</div>')
         : '';
       var themeBreachTxt = (heat.theme_breaches && heat.theme_breaches.length)
-        ? ('<div class="text-rose-300 font-bold">🚨 單一主題超限 (&gt;' + Number(heat.single_theme_cap_pct || 0.8).toFixed(2) + '%): ' + heat.theme_breaches.join(', ') + '</div>')
+        ? ('<div class="text-rose-300 font-bold">🚨 單一主題超限 (&gt;' + Number(heat.single_theme_cap_pct || 0.8).toFixed(2) + '%): ' + heat.theme_breaches.map(function(b) { return (b && typeof b === 'object') ? ((b.theme || '主題') + ' (' + Number(b.heat_pct || 0).toFixed(2) + '%)') : String(b); }).join(', ') + '</div>')
         : '';
       var gapStressTxt = (heat.gap_stress_1_5x_adr && heat.gap_stress_1_5x_adr.total_gap_loss_usd != null)
         ? ('<div class="flex justify-between text-[10px]"><span>裂口壓力 (1.5× ADR):</span><b class="text-rose-300">-$' + Math.round(heat.gap_stress_1_5x_adr.total_gap_loss_usd) + ' (-' + Number(heat.gap_stress_1_5x_adr.total_gap_loss_pct || 0).toFixed(2) + '%)</b></div>')
@@ -9726,7 +10282,7 @@ function setDrawMode(mode) {
 
 function applyCockpitLayout() {
   var mainEl = document.getElementById("main-content");
-  var enable = COCKPIT_SPLIT_ON && (ACTIVE_MAINTAB === "screener" || ACTIVE_MAINTAB === "paper");
+  var enable = !!COCKPIT_SPLIT_ON;
   mainEl.classList.toggle("cockpit-split", enable);
   var btn = document.getElementById("btn-cockpit-toggle");
   if (btn) {
@@ -9749,7 +10305,17 @@ function getActiveNavSymbols() {
     });
     return syms;
   }
-  return [];
+  if (ACTIVE_MAINTAB === "futures") {
+    var fList = (FUTURES_DATA && FUTURES_DATA.contracts) ? FUTURES_DATA.contracts : [];
+    return fList.map(function(x) { return String(x.symbol || x.ticker || "").toUpperCase(); }).filter(Boolean);
+  }
+  var rep = (typeof CURRENT_REPORT !== "undefined" && CURRENT_REPORT) ? CURRENT_REPORT : ((SUMMARY && SUMMARY.reports_by_date && SUMMARY.latest_date) ? SUMMARY.reports_by_date[SUMMARY.latest_date] : null);
+  var eqSyms = ["SPY", "QQQ", "IWM", "DIA"];
+  if (rep) {
+    (rep.sectors || []).filter(function(s) { return s.core11; }).forEach(function(s) { if (eqSyms.indexOf(s.ticker) === -1) eqSyms.push(s.ticker); });
+    (rep.watchlist || []).slice(0, 20).forEach(function(w) { var t = String(w.ticker || "").toUpperCase(); if (t && eqSyms.indexOf(t) === -1) eqSyms.push(t); });
+  }
+  return eqSyms;
 }
 
 function highlightLockedCard(sym) {
@@ -9894,13 +10460,13 @@ function renderWallCell(idx, sym, bars) {
   var chg1d = prev.close > 0 ? ((last.close - prev.close) / prev.close) * 100 : 0;
   stat.innerHTML = '<span class="text-white font-bold">$' + last.close.toFixed(2) + '</span> <span class="' + pctClass(chg1d) + '">' + fmtPct(chg1d) + '</span>';
 
-  var ch = LightweightCharts.createChart(cont, {
+  var ch = attachV5Compat(LightweightCharts.createChart(cont, {
     width: cont.clientWidth || 320, height: 220,
     layout: { background: { type: "solid", color: "#0C1510" }, textColor: "#94a3b8" },
     grid: { vertLines: { color: "#14231b" }, horzLines: { color: "#14231b" } },
     rightPriceScale: { borderColor: "#243B2E" },
     timeScale: { borderColor: "#243B2E" }
-  });
+  }));
   var cs = ch.addCandlestickSeries({ upColor: "#10b981", downColor: "#f43f5e", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e" });
   cs.setData(bars.map(function(b) { return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }));
   ch.addLineSeries({ color: "#2dd4bf", lineWidth: 1.3, priceLineVisible: false }).setData(calcEma(bars, 21));
@@ -10147,6 +10713,7 @@ function switchMainTab(tab) {
   else if (tab === "paper") { ensurePaperLoaded(); }
   saveUiPrefs();
   applyCockpitLayout();
+  if (window.v62OnTabSwitched) window.v62OnTabSwitched(tab);
 }
 
 function switchCalcMode(mode) {
@@ -10574,7 +11141,29 @@ function bindEventsOnce() {
       if (inp) { inp.focus(); inp.select(); }
       return;
     }
-    if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && (ACTIVE_MAINTAB === "screener" || ACTIVE_MAINTAB === "paper")) {
+    if (ev.key === "a" || ev.key === "A") { resetChartPriceAuto(); return; }
+    if (ev.key === "Home" && LW_CHART && LAST_BARS.length) {
+      ev.preventDefault();
+      var sc = (ACTIVE_TF === "1D") ? 140 : LAST_BARS.length;
+      LW_CHART.timeScale().setVisibleLogicalRange({ from: Math.max(0, LAST_BARS.length - sc), to: LAST_BARS.length + 28 });
+      return;
+    }
+    if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") && LW_CHART) {
+      var lr = LW_CHART.timeScale().getVisibleLogicalRange();
+      if (lr) { ev.preventDefault(); var sh = ev.key === "ArrowRight" ? 10 : -10; LW_CHART.timeScale().setVisibleLogicalRange({ from: lr.from + sh, to: lr.to + sh }); }
+      return;
+    }
+    if ((ev.key === "+" || ev.key === "=" || ev.key === "-") && LW_CHART) {
+      ev.preventDefault();
+      var lr2 = LW_CHART.timeScale().getVisibleLogicalRange();
+      if (lr2) {
+        var f = (ev.key === "-") ? 1.25 : 0.8;
+        var sp = Math.max(12, (lr2.to - lr2.from) * f), mid = (lr2.to + lr2.from) / 2;
+        LW_CHART.timeScale().setVisibleLogicalRange({ from: mid - sp / 2, to: mid + sp / 2 });
+      }
+      return;
+    }
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
       var syms = getActiveNavSymbols();
       if (!syms.length) return;
       ev.preventDefault();
@@ -10632,9 +11221,8 @@ function bindEventsOnce() {
   });
   document.getElementById("btn-chart-auto").addEventListener("click", function() {
     if (!LW_CHART) return;
-    LW_CHART.priceScale("right").applyOptions({ autoScale: true });
+    resetChartPriceAuto();
     if (LAST_BARS.length) LW_CHART.timeScale().setVisibleLogicalRange({ from: Math.max(0, LAST_BARS.length - 180), to: LAST_BARS.length + 5 });
-    scheduleVpvrRedraw();
     showToast("已重設圖表自動縮放 (Auto)");
   });
   document.getElementById("btn-live-poll").addEventListener("click", function() {
@@ -11134,28 +11722,7 @@ function initV54Ui() {
     });
   }
 
-  // 7. War-Damaged Battlefield Background Toggle (Default = ON)
-  var warBgBtn = document.getElementById("btn-war-bg-toggle");
-  function applyWarBgState(on) {
-    document.body.classList.toggle("war-bg-off", !on);
-    if (warBgBtn) {
-      warBgBtn.textContent = on ? "🏞️ 戰場底圖：開" : "🏞️ 戰場底圖：關";
-      warBgBtn.className = on
-        ? "px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-emerald-300"
-        : "px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-slate-400";
-    }
-    try { localStorage.setItem("warroom_war_bg", on ? "on" : "off"); } catch (e) {}
-  }
-  var savedWarBg = "on";
-  try { savedWarBg = localStorage.getItem("warroom_war_bg") || "on"; } catch (e) {}
-  applyWarBgState(savedWarBg !== "off");
-  if (warBgBtn) {
-    warBgBtn.addEventListener("click", function() {
-      var nowOn = document.body.classList.contains("war-bg-off");
-      applyWarBgState(nowOn);
-      showToast(nowOn ? "🏞️ 已開啟戰場底圖" : "🏞️ 已關閉戰場底圖（純深軍綠背景）");
-    });
-  }
+  // 7. War-Damaged Battlefield Background Toggle delegated to V6.2 3-state controller
 
   // 8. PDF Archive Modal (opened from ⚙️ 更多)
   var openPdfBtn = document.getElementById("btn-open-pdf-modal");
@@ -11198,17 +11765,7 @@ function initV54Ui() {
       setTimeout(resizeCharts, 60);
     });
   }
-  var toolsToggleBtn = document.getElementById("btn-chart-tools-toggle");
-  var toolsDrawer = document.getElementById("chart-tools-drawer");
-  if (toolsToggleBtn && toolsDrawer) {
-    toolsToggleBtn.addEventListener("click", function() {
-      var nowHidden = toolsDrawer.classList.toggle("hidden");
-      toolsToggleBtn.classList.toggle("hud-btn-gold", !nowHidden);
-      toolsToggleBtn.classList.toggle("text-slate-200", nowHidden);
-      toolsToggleBtn.textContent = nowHidden ? "🛠️ 工具 ▾" : "🛠️ 工具 ▴";
-      setTimeout(resizeCharts, 60);
-    });
-  }
+  // toolsToggleBtn delegated cleanly to V6.2 popover manager (prevents double-toggle)
   var cpCardToggle = document.getElementById("btn-cp-card-toggle");
   var cpCardBody = document.getElementById("cp-card-body");
   var cpCardChev = document.getElementById("cp-card-chevron");
@@ -11386,6 +11943,7 @@ function finalizeBoot(dataObj, isLive) {
   });
   document.getElementById("skeleton-loader").classList.add("hidden");
   document.getElementById("main-content").classList.remove("hidden");
+  if (typeof applyCockpitLayout === "function") applyCockpitLayout();
   triggerBlastGateOpen();
   var sd = document.getElementById("status-dot");
   if (sd) sd.className = isLive ? "monoeye-visor" : "monoeye-visor opacity-60";
@@ -12452,7 +13010,8 @@ function triggerBlastGateOpen() {
         + '<div class="flex flex-wrap items-center justify-center gap-2">'
         + '<button type="button" onclick="g08ToggleStreak4()" class="px-2.5 py-1 rounded border text-xs font-bold ' + (g3Streak4 ? 'border-amber-400 bg-amber-950/50 text-amber-200' : 'border-[#243B2E] bg-[#132019] text-slate-300') + '">' + (g3Streak4 ? '☑' : '☐') + ' 連輸 ≥4 單 (0.5x 縮注)</button>'
         + '<button type="button" onclick="g08SyncPaperCount()" class="px-2.5 py-1 rounded border border-[#243B2E] bg-[#132019] text-emerald-300 text-xs font-bold">同步 AI 模擬倉 (' + refU + '/' + refO + ')</button></div>'
-        + objHtml;
+        + objHtml
+        + (window.v62RenderGate3BacktestHtml ? window.v62RenderGate3BacktestHtml() : "");
     }
     modal.classList.remove("hidden");
   }
@@ -12751,10 +13310,11 @@ function triggerBlastGateOpen() {
     var cont = document.getElementById("lw-chart-container");
     if (!cvs || !cont) return;
     var ctx = cvs.getContext("2d");
-    var w = cont.clientWidth || 0, h = cont.clientHeight || 0;
+    var w = cont.clientWidth || 0;
+    var h = (typeof getPane0Height === "function") ? getPane0Height() : (cont.clientHeight || 0);
     var tvHidden = !document.getElementById("tv-embed-container") || document.getElementById("tv-embed-container").classList.contains("hidden");
-    if (IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS || !LAST_BARS.length || w < 120 || h < 120) {
-      cvs.width = Math.max(1, w); cvs.height = Math.max(1, h);
+    if (IS_WALL_MODE || !tvHidden || !LW_CHART || !LW_CANDLE || !LAST_BARS || !LAST_BARS.length || w < 120 || h < 80) {
+      cvs.width = Math.max(1, w); cvs.height = Math.max(1, h); cvs.style.height = Math.max(1, h) + "px";
       ctx.clearRect(0, 0, cvs.width, cvs.height);
       return;
     }
@@ -13589,7 +14149,7 @@ function triggerBlastGateOpen() {
     setTimeout(function() { clearInterval(iv); }, 30000);
     window.addEventListener("resize", function() { if (window.v59RenderRBoxOverlay) window.v59RenderRBoxOverlay(); });
   }
-  window.v59MountScrubbers = function() { mountBreadthScrubber(); mountCotScrubber(); };
+  window.v59MountScrubbers = function() { mountCotScrubber(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindV59Ui);
   else bindV59Ui();
 })();
@@ -14105,6 +14665,7 @@ else v60BindPart3Actions();
     m.classList.remove("hidden");
     body.innerHTML = '<p class="text-slate-400 py-4 text-center">讀取歷史成績表中...</p>';
     window.v60EnsureSignalLedger(function(led) {
+      if (window.__v62ScTab === "calls") return;
       if (!led || !led.days) {
         body.innerHTML = '<p class="text-amber-200 py-4 text-center">暫未能讀取 data/signal_ledger.json。</p>';
         return;
@@ -14518,5 +15079,800 @@ function bootApp() {
 
 bootApp();
   </script>
+<script>
+// ==================== V6.2 TACTICAL WAR ROOM RUNTIME ====================
+(function() {
+  window.WAR_BG_VIDEO_ENABLED = false; // Flip true (or drop manifest) after adding Flow .webm clips
+
+  var SCENE_MAP = {
+    equities: "./assets/bg_equities.jpg",
+    futures: "./assets/bg_futures.jpg",
+    screener: "./assets/bg_screener.jpg",
+    paper: "./assets/bg_paper.jpg"
+  };
+  var activeSceneEl = "a";
+  var currentSceneTab = "equities";
+  var warBgMode = "dynamic"; // dynamic | static | off
+
+  function escV62(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // ---------- 1. 3-State Battle-Damaged Action Backdrop + 30fps FX Canvas + Tab Breach ----------
+  function applyWarBgMode(mode) {
+    warBgMode = (mode === "static" || mode === "off") ? mode : "dynamic";
+    document.body.classList.toggle("war-bg-static", warBgMode === "static");
+    document.body.classList.toggle("war-bg-off", warBgMode === "off");
+    var btn = document.getElementById("btn-war-bg-toggle");
+    if (btn) {
+      if (warBgMode === "dynamic") {
+        btn.textContent = "🔥 戰場：動態";
+        btn.className = "px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-emerald-300";
+      } else if (warBgMode === "static") {
+        btn.textContent = "🏞️ 戰場：靜態";
+        btn.className = "px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]";
+      } else {
+        btn.textContent = "⬛ 戰場：關";
+        btn.className = "px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-slate-400";
+      }
+    }
+    try { localStorage.setItem("warroom_war_bg_v62", warBgMode); } catch (e) {}
+  }
+
+  window.v62CycleWarBgMode = function() {
+    var nxt = warBgMode === "dynamic" ? "static" : (warBgMode === "static" ? "off" : "dynamic");
+    applyWarBgMode(nxt);
+    if (typeof showToast === "function") {
+      showToast(nxt === "dynamic" ? "🔥 戰場背景：動態戰火特效" : (nxt === "static" ? "🏞️ 戰場背景：靜態場景 + Regime 色調" : "⬛ 已關閉戰場背景"));
+    }
+  };
+
+  function crossfadeScene(tab) {
+    var url = SCENE_MAP[tab] || SCENE_MAP.equities;
+    if (tab === currentSceneTab) return;
+    currentSceneTab = tab;
+    var elA = document.getElementById("war-bg-scene-a");
+    var elB = document.getElementById("war-bg-scene-b");
+    if (!elA || !elB) return;
+    var inEl = (activeSceneEl === "a") ? elB : elA;
+    var outEl = (activeSceneEl === "a") ? elA : elB;
+    activeSceneEl = (activeSceneEl === "a") ? "b" : "a";
+
+    inEl.style.backgroundImage = "url('" + url + "')";
+    inEl.classList.remove("breach-in");
+    outEl.classList.remove("active", "breach-in");
+    void inEl.offsetWidth;
+    inEl.classList.add("active");
+
+    if (warBgMode === "dynamic" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      inEl.classList.add("breach-in");
+      var sl = document.getElementById("war-breach-scanline");
+      if (sl) {
+        sl.classList.remove("firing");
+        void sl.offsetWidth;
+        sl.classList.add("firing");
+      }
+      document.body.classList.remove("war-tab-recoil");
+      void document.body.offsetWidth;
+      document.body.classList.add("war-tab-recoil");
+      setTimeout(function() { document.body.classList.remove("war-tab-recoil"); }, 260);
+    }
+
+    if (window.WAR_BG_VIDEO_ENABLED) {
+      var vid = document.getElementById("war-bg-video");
+      if (vid) {
+        vid.src = "./assets/video/bg_" + tab + ".webm";
+        vid.classList.remove("hidden");
+        vid.play().catch(function() { vid.classList.add("hidden"); });
+      }
+    }
+  }
+
+  window.v62OnTabSwitched = function(tab) {
+    crossfadeScene(tab);
+    document.querySelectorAll("#v62-left-rail [data-rail-tab]").forEach(function(b) {
+      b.classList.toggle("rail-active", b.getAttribute("data-rail-tab") === tab);
+    });
+    updateNavCounter();
+  };
+
+  function startWarFxCanvas() {
+    var cvs = document.getElementById("war-fx-canvas");
+    if (!cvs) return;
+    var ctx = cvs.getContext("2d");
+    var w = 0, h = 0;
+    function fit() {
+      w = cvs.width = window.innerWidth;
+      h = cvs.height = window.innerHeight;
+    }
+    fit();
+    window.addEventListener("resize", fit);
+
+    var embers = [];
+    for (var i = 0; i < 42; i++) {
+      embers.push({
+        x: Math.random() * 1600,
+        y: Math.random() * 900,
+        vx: (Math.random() - 0.35) * 0.9,
+        vy: -0.4 - Math.random() * 1.4,
+        r: 1.0 + Math.random() * 2.1,
+        a: 0.25 + Math.random() * 0.65
+      });
+    }
+    var rain = [];
+    for (var r = 0; r < 55; r++) {
+      rain.push({ x: Math.random() * 1600, y: Math.random() * 900, len: 10 + Math.random() * 18, spd: 8 + Math.random() * 7 });
+    }
+    var radarAng = 0;
+    var flashAlpha = 0, flashX = 0.5;
+    var lastTs = 0;
+
+    function tick(ts) {
+      requestAnimationFrame(tick);
+      if (document.hidden || warBgMode !== "dynamic" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (ts - lastTs < 33) return; // Cap ~30fps
+      lastTs = ts;
+
+      ctx.clearRect(0, 0, w, h);
+      var regScore = Number(window.LAST_REGIME_SCORE != null ? window.LAST_REGIME_SCORE : 50);
+      var isOff = regScore < 38;
+      var isOn = regScore >= 65;
+
+      // Occasional distant horizon artillery / lightning flash
+      if (Math.random() < (isOff ? 0.018 : 0.005)) {
+        flashAlpha = isOff ? 0.16 : 0.07;
+        flashX = 0.15 + Math.random() * 0.7;
+      }
+      if (flashAlpha > 0.004) {
+        var g = ctx.createRadialGradient(w * flashX, h * 0.35, 10, w * flashX, h * 0.35, w * 0.42);
+        var fcol = isOff ? "255,42,95" : (isOn ? "16,185,129" : "229,193,88");
+        g.addColorStop(0, "rgba(" + fcol + "," + flashAlpha.toFixed(3) + ")");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        flashAlpha *= 0.86;
+      }
+
+      // Futures/Radar tab subtle sweeping arc
+      if (currentSceneTab === "futures" || currentSceneTab === "screener") {
+        radarAng += 0.014;
+        var rx = currentSceneTab === "futures" ? w * 0.24 : w * 0.5;
+        var ry = currentSceneTab === "futures" ? h * 0.32 : h * 0.48;
+        var rad = Math.min(w, h) * 0.28;
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(radarAng);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, rad, -0.22, 0.02);
+        ctx.closePath();
+        ctx.fillStyle = currentSceneTab === "futures" ? "rgba(34,211,238,0.06)" : "rgba(229,193,88,0.04)";
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Storm rain on futures / screener / Risk-Off
+      if (isOff || currentSceneTab === "futures" || currentSceneTab === "screener") {
+        ctx.strokeStyle = isOff ? "rgba(255,180,195,0.14)" : "rgba(186,230,253,0.10)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (var ri = 0; ri < rain.length; ri++) {
+          var dr = rain[ri];
+          ctx.moveTo(dr.x, dr.y);
+          ctx.lineTo(dr.x - 3, dr.y + dr.len);
+          dr.y += dr.spd;
+          dr.x -= 1.6;
+          if (dr.y > h) { dr.y = -20; dr.x = Math.random() * (w + 120); }
+        }
+        ctx.stroke();
+      }
+
+      // Rising combat embers/sparks
+      var emberRgb = isOff ? "255,95,90" : (isOn ? "250,204,95" : "245,158,66");
+      for (var ei = 0; ei < embers.length; ei++) {
+        var em = embers[ei];
+        em.x += em.vx + Math.sin(ts * 0.001 + ei) * 0.25;
+        em.y += em.vy;
+        if (em.y < -10 || em.x < -10 || em.x > w + 10) {
+          em.x = Math.random() * w;
+          em.y = h + 10;
+        }
+        ctx.beginPath();
+        ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(" + emberRgb + "," + em.a.toFixed(2) + ")";
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 2. Sector ETF Resolver (for Dual RS Pane) ----------
+  var IND_TO_SECTOR_ETF = {
+    "semiconductor": "XLK", "software": "XLK", "cloud": "XLK", "technology": "XLK", "computer": "XLK", "cyber": "XLK", "ai": "XLK", "科技": "XLK", "半導體": "XLK", "軟件": "XLK",
+    "communication": "XLC", "media": "XLC", "telecom": "XLC", "internet": "XLC", "entertainment": "XLC", "電訊": "XLC", "媒體": "XLC", "通訊": "XLC",
+    "retail": "XLY", "consumer discretionary": "XLY", "auto": "XLY", "travel": "XLY", "restaurant": "XLY", "apparel": "XLY", "非必需": "XLY", "零售": "XLY",
+    "industrial": "XLI", "aerospace": "XLI", "defense": "XLI", "machinery": "XLI", "transport": "XLI", "construction": "XLI", "工業": "XLI", "國防": "XLI", "航太": "XLI",
+    "bank": "XLF", "financ": "XLF", "insur": "XLF", "broker": "XLF", "asset": "XLF", "金融": "XLF", "銀行": "XLF",
+    "biotech": "XLV", "pharma": "XLV", "health": "XLV", "medical": "XLV", "醫療": "XLV", "生技": "XLV", "製藥": "XLV",
+    "energy": "XLE", "oil": "XLE", "gas": "XLE", "drill": "XLE", "能源": "XLE", "石油": "XLE",
+    "material": "XLB", "metal": "XLB", "mining": "XLB", "chemical": "XLB", "steel": "XLB", "gold": "XLB", "原物料": "XLB", "礦": "XLB",
+    "reit": "XLRE", "real estate": "XLRE", "房地產": "XLRE",
+    "utilit": "XLU", "power": "XLU", "electric": "XLU", "nuclear": "XLU", "公用": "XLU", "電力": "XLU",
+    "staple": "XLP", "food": "XLP", "beverage": "XLP", "household": "XLP", "必需": "XLP", "消費品": "XLP"
+  };
+  var CORE11_SET = { XLK:1, XLC:1, XLY:1, XLI:1, XLF:1, XLV:1, XLE:1, XLB:1, XLRE:1, XLU:1, XLP:1 };
+
+  window.v62ResolveSectorEtf = function(sym, scrRow) {
+    var su = String(sym || "").toUpperCase();
+    if (!su || CORE11_SET[su] || su === "SPY" || su === "QQQ" || su === "IWM" || su === "DIA") return "";
+    var hints = [];
+    if (scrRow) hints.push(scrRow.Sector, scrRow.Industry, scrRow.Sub_Industry, scrRow.Theme);
+    if (typeof TICKER_META !== "undefined" && TICKER_META && TICKER_META[su]) {
+      hints.push(TICKER_META[su].industry, TICKER_META[su].sub_industry);
+    }
+    var blob = hints.filter(Boolean).join(" ").toLowerCase();
+    if (!blob) return "XLK";
+    var keys = Object.keys(IND_TO_SECTOR_ETF);
+    for (var i = 0; i < keys.length; i++) {
+      if (blob.indexOf(keys[i]) !== -1) return IND_TO_SECTOR_ETF[keys[i]];
+    }
+    return "XLK";
+  };
+
+  // ---------- 3. Nav Switcher, Docked 1R Sizer, Chart Call Badge & T2 Inspector ----------
+  function updateNavCounter() {
+    var el = document.getElementById("nav-sym-pos");
+    if (!el || typeof getActiveNavSymbols !== "function") return;
+    var syms = getActiveNavSymbols();
+    if (!syms.length) { el.textContent = "--"; return; }
+    var idx = syms.indexOf(String(ACTIVE_SYMBOL || "").toUpperCase());
+    el.textContent = (idx >= 0 ? (idx + 1) : "-") + "/" + syms.length;
+  }
+
+  function stepNavSym(dir) {
+    if (typeof getActiveNavSymbols !== "function") return;
+    var syms = getActiveNavSymbols();
+    if (!syms.length) return;
+    var idx = syms.indexOf(String(ACTIVE_SYMBOL || "").toUpperCase());
+    var nxt = dir > 0 ? ((idx + 1) % syms.length) : (idx <= 0 ? syms.length - 1 : idx - 1);
+    renderCandlestick(syms[nxt], ACTIVE_TF);
+  }
+
+  function updateDocked1R() {
+    var txtEl = document.getElementById("v62-dock-1r-txt");
+    if (!txtEl) return;
+    var risk = Number((document.getElementById("ruler-risk") || {}).value || 0);
+    var entry = Number((document.getElementById("ruler-entry") || {}).value || 0);
+    var stop = Number((document.getElementById("ruler-stop") || {}).value || 0);
+    var eq = Number((((typeof PAPER_DATA !== "undefined" && PAPER_DATA && PAPER_DATA.account) || {}).live_equity) || 100000);
+    if (!(risk > 0 && entry > 0 && stop > 0 && Math.abs(entry - stop) > 0.001)) {
+      txtEl.textContent = "風險 $" + (risk || "--") + " ｜ 入場 $" + (entry || "--") + " · 止損 $" + (stop || "--");
+      return;
+    }
+    var dist = Math.abs(entry - stop);
+    var sh = Math.max(0, Math.floor(risk / dist));
+    var pv = sh * entry;
+    var eqPct = eq > 0 ? (pv / eq * 100) : 0;
+    var stPct = (dist / entry) * 100;
+    txtEl.innerHTML = '風險 <b class="text-white">$' + risk.toFixed(0) + '</b> → 建議 <b class="text-[#E5C158]">' + sh + ' 股</b> ($' + Math.round(pv).toLocaleString() + ' · 佔淨值 ' + eqPct.toFixed(1) + '% · 止損 <b class="text-rose-300">-' + stPct.toFixed(1) + '%</b>)';
+  }
+
+  function updateAiBudgetPill() {
+    var pill = document.getElementById("v62-ai-budget-pill");
+    if (!pill) return;
+    var tel = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.llm_telemetry) ? SUMMARY.llm_telemetry : null;
+    if (!tel) { pill.textContent = "⚡ AI T2：未啟用"; return; }
+    var cost = Number(tel.cost_usd || 0);
+    var cap = Number(tel.daily_cap_usd || 0.45);
+    var mCnt = Array.isArray(tel.models_used) ? tel.models_used.length : 0;
+    pill.innerHTML = '⚡ AI T2：<b class="text-[#E5C158]">$' + cost.toFixed(4) + '</b> / $' + cap.toFixed(2) + ' 上限 · ' + (tel.ok || 0) + '/' + (tel.calls || 0) + ' 次' + (mCnt ? (' (' + mCnt + ' 模型)') : '');
+  }
+
+  function catBadgeLabel(tag) {
+    var m = { EARNINGS:"📊 財報", FDA:"💊 FDA", CONTRACT:"🤝 大單", MNA:"🧩 併購", GUIDANCE:"📣 指引", DILUTION:"🚨 抽水", TECH:"📈 技術" };
+    return m[String(tag || "TECH").toUpperCase()] || "📈 技術";
+  }
+
+  window.v62BuildCardBadgesHtml = function(tk) {
+    var su = String(tk || "").toUpperCase();
+    var out = "";
+    var rc = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.report_calls && SUMMARY.report_calls.by_ticker) ? SUMMARY.report_calls.by_ticker[su] : null;
+    if (rc) {
+      var aVal = rc.alpha_5d_pct != null ? rc.alpha_5d_pct : rc.alpha_now_pct;
+      var aTxt = aVal != null ? (" " + (aVal >= 0 ? "+" : "") + aVal.toFixed(1) + "%α") : "";
+      var cls = rc.stance === "BULL" ? "bg-sky-950/80 border-sky-500/60 text-sky-200" : "bg-slate-900 border-slate-600 text-slate-300";
+      out += '<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold font-mono-hud ' + cls + '" title="來源: ' + escV62(rc.source) + ' (' + escV62(rc.tag) + ')">📌 ' + escV62(String(rc.date || "").slice(5)) + ' 點名' + aTxt + '</span>';
+    }
+    var t2 = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.t2_ai_reviews && SUMMARY.t2_ai_reviews.items) ? SUMMARY.t2_ai_reviews.items[su] : null;
+    if (t2) {
+      if (t2.catalyst_tag && t2.catalyst_tag !== "TECH") {
+        out += '<span class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#C9A24D]/50 text-[#E5C158] text-[10px] font-bold" title="' + escV62(t2.catalyst_zh || "") + '">' + catBadgeLabel(t2.catalyst_tag) + '</span>';
+      }
+      if (t2.dilution_risk === "HIGH") {
+        out += '<span class="px-1.5 py-0.5 rounded bg-rose-700/40 border border-rose-400 text-rose-100 text-[10px] font-extrabold" title="' + escV62(t2.dilution_note_zh || "SEC 近 60 日見 424B / S-1") + '">⚠️ SEC抽水高危</span>';
+      } else if (t2.dilution_risk === "WATCH") {
+        out += '<span class="px-1.5 py-0.5 rounded bg-amber-700/30 border border-amber-400/70 text-amber-100 text-[10px] font-bold" title="' + escV62(t2.dilution_note_zh || "SEC 近 90 日見 S-3 備案") + '">⚠ SEC S-3留意</span>';
+      }
+    }
+    return out;
+  };
+
+  window.v62BuildCardT2BlockHtml = function(tk) {
+    var su = String(tk || "").toUpperCase();
+    var t2 = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.t2_ai_reviews && SUMMARY.t2_ai_reviews.items) ? SUMMARY.t2_ai_reviews.items[su] : null;
+    if (!t2 || (!t2.council_tally && !t2.bear_case_zh && !t2.vision_grade && !(t2.sec_preview_bullets && t2.sec_preview_bullets.length))) return "";
+    var ct = t2.council_tally;
+    var votesTip = (t2.council_votes || []).map(function(v) { return v.seat + ":" + v.vote + "(" + (v.reason_zh || "") + ")"; }).join(" | ");
+    var h = '<div class="compact-hide p-2 rounded-[3px] bg-[#0b1310] border border-[#C9A24D]/45 text-[11px] space-y-1">';
+    h += '<div class="flex flex-wrap items-center gap-1.5 font-mono-hud">';
+    h += '<span class="text-[#E5C158] font-extrabold text-[10px]">🧠 T2審議</span>';
+    if (ct) {
+      var cCls = ct.bull >= 2 ? "bg-emerald-950/80 border-emerald-500/60 text-emerald-200" : (ct.pass >= 2 ? "bg-rose-950/80 border-rose-500/60 text-rose-200" : "bg-amber-950/80 border-amber-500/60 text-amber-200");
+      h += '<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ' + cCls + '" title="' + escV62(votesTip) + '">⚖️ ' + escV62(ct.verdict_zh) + '</span>';
+    }
+    if (t2.vision_grade) {
+      var crCol = t2.chase_risk === "HIGH" ? "text-rose-300" : (t2.chase_risk === "LOW" ? "text-emerald-300" : "text-amber-300");
+      h += '<span class="px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[10px] font-bold" title="' + escV62(t2.vision_comment_zh || "") + '">👁️ Base ' + escV62(t2.vision_grade) + ' · 追高:<span class="' + crCol + '">' + escV62(t2.chase_risk || "--") + '</span></span>';
+    }
+    h += '</div>';
+    if (t2.bear_case_zh) h += '<div class="text-rose-200/95 leading-snug"><b class="text-rose-400">🔴 紅隊：</b>' + escV62(t2.bear_case_zh) + (t2.invalidation_zh ? (' <span class="text-slate-400">｜失效條件：' + escV62(t2.invalidation_zh) + '</span>') : '') + '</div>';
+    if (t2.vision_comment_zh) h += '<div class="text-cyan-200/90 leading-snug"><b>👁️ 睇圖：</b>' + escV62(t2.vision_comment_zh) + '</div>';
+    if (Array.isArray(t2.sec_preview_bullets) && t2.sec_preview_bullets.length) {
+      h += '<div class="text-amber-200/90 leading-snug"><b>📄 SEC/財報預覽：</b>' + t2.sec_preview_bullets.map(escV62).join(" · ") + '</div>';
+    }
+    h += '</div>';
+    return h;
+  };
+
+  window.v62SyncChartInspector = function(symbol) {
+    updateNavCounter();
+    updateDocked1R();
+    updateAiBudgetPill();
+    var su = String(symbol || "").toUpperCase();
+    var callEl = document.getElementById("chart-call-badge");
+    if (callEl) {
+      var rc = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.report_calls && SUMMARY.report_calls.by_ticker) ? SUMMARY.report_calls.by_ticker[su] : null;
+      if (rc) {
+        var av = rc.alpha_5d_pct != null ? rc.alpha_5d_pct : rc.alpha_now_pct;
+        callEl.textContent = "📌 " + String(rc.date || "").slice(5) + " " + (rc.tag || "點名") + (av != null ? (" " + (av >= 0 ? "+" : "") + av.toFixed(1) + "%α") : "");
+        callEl.classList.remove("hidden");
+      } else {
+        callEl.classList.add("hidden");
+      }
+    }
+    var strip = document.getElementById("v62-chart-t2-strip");
+    if (strip) {
+      var html = window.v62BuildCardT2BlockHtml(su);
+      if (html) { strip.innerHTML = html; strip.classList.remove("hidden"); }
+      else { strip.innerHTML = ""; strip.classList.add("hidden"); }
+    }
+  };
+
+  // ---------- 4. Breadth 6-KPI Strip + Auto Alert Chips (25D Dist Days / Thrust / Divergence) ----------
+  function countDistDays25(bars) {
+    if (!Array.isArray(bars) || bars.length < 26) return null;
+    var cnt = 0;
+    for (var i = bars.length - 25; i < bars.length; i++) {
+      var b = bars[i], p = bars[i - 1];
+      if (!b || !p || !(p.close > 0)) continue;
+      var ret = (b.close - p.close) / p.close;
+      if (ret <= -0.002 && (b.volume || 0) > (p.volume || 0)) cnt++;
+    }
+    return cnt;
+  }
+
+  window.v62RenderBreadthKpisAndAlerts = function() {
+    var kpiEl = document.getElementById("v62-breadth-kpi-strip");
+    var alertEl = document.getElementById("v62-breadth-alerts");
+    var hist = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.breadth_history) ? SUMMARY.breadth_history : [];
+    if (!kpiEl || !hist.length) return;
+    var cur = hist[hist.length - 1], prev = hist.length >= 2 ? hist[hist.length - 2] : null;
+    function kpiCard(lbl, val, prevVal, suffix, goodFn) {
+      var d = (val != null && prevVal != null) ? (Number(val) - Number(prevVal)) : null;
+      var vStr = val != null ? (Number(val).toFixed(suffix === "" ? 0 : 1) + suffix) : "--";
+      var dStr = d != null ? ((d > 0 ? "↗ +" : (d < 0 ? "↘ " : "→ ")) + d.toFixed(suffix === "" ? 0 : 1)) : "—";
+      var dCol = d > 0 ? "text-emerald-300" : (d < 0 ? "text-rose-300" : "text-slate-400");
+      var vCol = goodFn && val != null ? (goodFn(Number(val)) ? "text-emerald-300" : "text-rose-300") : "text-white";
+      return '<div class="px-2 py-1.5 rounded-[2px] bg-[#0C1510] border border-[#243B2E]">'
+        + '<div class="text-[9px] text-slate-400">' + lbl + '</div>'
+        + '<div class="text-sm font-extrabold ' + vCol + '">' + vStr + '</div>'
+        + '<div class="text-[9px] ' + dCol + '">' + dStr + '</div></div>';
+    }
+    var u4 = Number(cur.up4 || 0), d4 = Number(cur.dn4 || 0);
+    var pU = prev ? Number(prev.up4 || 0) : null, pD = prev ? Number(prev.dn4 || 0) : null;
+    var nhnl = cur.nhnl != null ? Number(cur.nhnl) : null;
+    kpiEl.innerHTML =
+      kpiCard(">20MA 佔比", cur.p20, prev && prev.p20, "%", function(v) { return v >= 50; })
+      + kpiCard(">40MA (T2108)", cur.t2108, prev && prev.t2108, "%", function(v) { return v >= 45; })
+      + kpiCard(">50MA 中期", cur.ma50, prev && prev.ma50, "%", function(v) { return v >= 50; })
+      + kpiCard(">200MA 長期", cur.ma200, prev && prev.ma200, "%", function(v) { return v >= 50; })
+      + '<div class="px-2 py-1.5 rounded-[2px] bg-[#0C1510] border border-[#243B2E]"><div class="text-[9px] text-slate-400">單日 4% 升/跌</div><div class="text-sm font-extrabold"><span class="text-emerald-300">' + u4 + '↑</span> / <span class="text-rose-300">' + d4 + '↓</span></div><div class="text-[9px] text-slate-400">淨 ' + (u4 - d4 >= 0 ? "+" : "") + (u4 - d4) + (pU != null ? (' (昨 ' + pU + '/' + pD + ')') : '') + '</div></div>'
+      + kpiCard("52W 淨新高", nhnl, prev && prev.nhnl, "", function(v) { return v >= 0; });
+
+    if (!alertEl) return;
+    var chips = [];
+    var r5 = Number(cur.r5 || 0);
+    if (r5 >= 2.0) chips.push('<span class="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/60 text-emerald-200 font-bold">🟢 5D 廣度推力強勁 (' + r5.toFixed(2) + ' ≥ 2.0)</span>');
+    else if (r5 < 1.0) chips.push('<span class="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-500/60 text-rose-200 font-bold">🔴 5D 推力偏弱 (' + r5.toFixed(2) + ' &lt; 1.0)</span>');
+    else chips.push('<span class="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/50 text-amber-200 font-bold">🟡 5D 比率中性 (' + r5.toFixed(2) + ')</span>');
+
+    // Divergence check: SPY near 20D high while >50MA% lower than 10D ago
+    var spyBars = (typeof CANDLE_CACHE !== "undefined" && CANDLE_CACHE["SPY"]) ? CANDLE_CACHE["SPY"]["1D"] : null;
+    if (spyBars && spyBars.length >= 25 && hist.length >= 11) {
+      var hi20 = Math.max.apply(null, spyBars.slice(-20).map(function(b) { return b.close; }));
+      var spyLast = spyBars[spyBars.length - 1].close;
+      var m50Now = Number(cur.ma50 || 0), m50Old = Number(hist[hist.length - 11].ma50 || 0);
+      if (spyLast >= hi20 * 0.99 && m50Now < m50Old - 3) {
+        chips.push('<span class="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-400 text-rose-100 font-extrabold">⚠️ 頂背馳警號：SPY 近高位但 >50MA 降 ' + (m50Old - m50Now).toFixed(1) + '%</span>');
+      }
+    }
+
+    var spyDist = countDistDays25(spyBars);
+    var qqqBars = (typeof CANDLE_CACHE !== "undefined" && CANDLE_CACHE["QQQ"]) ? CANDLE_CACHE["QQQ"]["1D"] : null;
+    var qqqDist = countDistDays25(qqqBars);
+    if (spyDist != null || qqqDist != null) {
+      var highD = (spyDist >= 5 || qqqDist >= 5);
+      chips.push('<span class="px-2 py-0.5 rounded border font-bold ' + (highD ? 'bg-amber-950/80 border-amber-400 text-amber-200' : 'bg-[#132019] border-[#243B2E] text-slate-300') + '">🟠 25日派發日：SPY ' + (spyDist != null ? spyDist : '--') + ' / QQQ ' + (qqqDist != null ? qqqDist : '--') + '</span>');
+    } else if (!window._v62QqqFetching) {
+      window._v62QqqFetching = true;
+      fetch("./data/candles/QQQ.json", { cache: "no-store" }).then(function(r) { return r.ok ? r.json() : null; }).then(function(j) {
+        if (j && j["1D"]) { if (!CANDLE_CACHE["QQQ"]) CANDLE_CACHE["QQQ"] = {}; CANDLE_CACHE["QQQ"]["1D"] = j["1D"]; window.v62RenderBreadthKpisAndAlerts(); }
+      }).catch(function() {});
+    }
+    alertEl.innerHTML = chips.join("");
+  };
+
+  // ---------- 5. SectorPulse-Style 11-Sector Health Matrix ----------
+  window.v62RenderSectorMatrix = function(list) {
+    var box = document.getElementById("v62-sector-matrix");
+    var warnStrip = document.getElementById("v62-weak-sectors-strip");
+    if (!box || !Array.isArray(list)) return;
+    var core11 = list.filter(function(s) { return s.core11; });
+    if (!core11.length) core11 = list.slice(0, 11);
+
+    function rrgQuad(s) {
+      var rr = Number(s.rs_ratio != null ? s.rs_ratio : 100);
+      var rm = Number(s.rs_momentum != null ? s.rs_momentum : 100);
+      if (rr >= 100 && rm >= 100) return { lbl: "Leading", cls: "text-emerald-300 bg-emerald-950/70 border-emerald-500/50", zh: "領漲" };
+      if (rr < 100 && rm >= 100) return { lbl: "Improving", cls: "text-sky-300 bg-sky-950/70 border-sky-500/50", zh: "轉強" };
+      if (rr >= 100 && rm < 100) return { lbl: "Weakening", cls: "text-amber-300 bg-amber-950/70 border-amber-500/50", zh: "轉弱" };
+      return { lbl: "Lagging", cls: "text-rose-300 bg-rose-950/70 border-rose-500/50", zh: "落後" };
+    }
+
+    var sorted = core11.slice().sort(function(a, b) { return Number(b.rel20 || 0) - Number(a.rel20 || 0); });
+    var weakList = sorted.filter(function(s) {
+      var q = rrgQuad(s);
+      return q.lbl === "Lagging" || (q.lbl === "Weakening" && Number(s.rel20 || 0) < -1.0);
+    });
+    if (warnStrip) {
+      if (weakList.length) {
+        warnStrip.classList.remove("hidden");
+        warnStrip.innerHTML = '<span class="font-extrabold text-rose-300 mr-1">⚠️ 弱勢板塊避開警戒：</span>'
+          + weakList.map(function(s) {
+            var q = rrgQuad(s);
+            return '<button type="button" data-sym="' + s.ticker + '" class="view-candle-btn px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-500/50 text-[10px] font-mono-hud text-rose-200 hover:brightness-125">' + s.ticker + ' ' + s.name + ' (' + q.zh + ' ' + (Number(s.rel20 || 0) >= 0 ? '+' : '') + Number(s.rel20 || 0).toFixed(1) + '%)</button>';
+          }).join("");
+      } else {
+        warnStrip.classList.add("hidden");
+      }
+    }
+
+    var rows = sorted.map(function(s) {
+      var q = rrgQuad(s);
+      var r20 = Number(s.rel20 || 0);
+      var r60 = Number(s.rel60 || 0);
+      var c1 = Number(s.chg1d || 0);
+      var barW = Math.min(100, Math.round(Math.abs(r20) * 6));
+      var barCol = r20 >= 0 ? "bg-emerald-400" : "bg-rose-500";
+      return '<tr class="v62-sec-row border-b border-[#18291f] hover:bg-[#132219] cursor-pointer transition" data-sec-sym="' + s.ticker + '">'
+        + '<td class="py-1.5 px-2 font-mono-hud font-extrabold text-white whitespace-nowrap">' + s.ticker + ' <span class="font-sans font-semibold text-slate-300 text-[11px]">' + s.name + '</span></td>'
+        + '<td class="py-1.5 px-1.5 text-center"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ' + q.cls + '">' + q.zh + '</span></td>'
+        + '<td class="py-1.5 px-1.5 text-right font-mono-hud ' + (c1 >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + (c1 >= 0 ? '+' : '') + c1.toFixed(2) + '%</td>'
+        + '<td class="py-1.5 px-2 min-w-[110px]"><div class="flex items-center gap-1.5"><div class="flex-1 h-1.5 rounded bg-slate-900 overflow-hidden"><div class="h-full ' + barCol + '" style="width:' + barW + '%"></div></div><span class="font-mono-hud text-[10px] w-11 text-right ' + (r20 >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + (r20 >= 0 ? '+' : '') + r20.toFixed(1) + '%</span></div></td>'
+        + '<td class="py-1.5 px-1.5 text-right font-mono-hud text-[11px] ' + (r60 >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + (r60 >= 0 ? '+' : '') + r60.toFixed(1) + '%</td>'
+        + '<td class="py-1.5 px-1.5 text-right font-mono-hud text-slate-200">' + (s.rsi14 != null ? Number(s.rsi14).toFixed(0) : '--') + '</td>'
+        + '<td class="py-1.5 px-1.5 text-right font-mono-hud text-slate-300">' + (s.vol_ratio != null ? Number(s.vol_ratio).toFixed(2) + 'x' : '--') + '</td>'
+        + '<td class="py-1.5 px-1.5 text-center text-[10px] text-[#E5C158] font-bold">📈</td></tr>';
+    }).join("");
+
+    box.innerHTML = '<table class="w-full text-[11px]"><thead class="text-[10px] text-slate-400 border-b border-[#243B2E] font-mono-hud"><tr>'
+      + '<th class="text-left py-1 px-2">板塊</th><th>RRG 象限</th><th class="text-right px-1.5">1D</th><th class="text-left px-2">20D vs SPY</th><th class="text-right px-1.5">60D</th><th class="text-right px-1.5">RSI</th><th class="text-right px-1.5">量比</th><th>圖</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table>';
+
+    box.querySelectorAll(".v62-sec-row").forEach(function(tr) {
+      tr.addEventListener("click", function() {
+        var tk = tr.getAttribute("data-sec-sym");
+        if (!tk) return;
+        renderCandlestick(tk, ACTIVE_TF);
+        var pill = document.querySelector('#rrg-sym-pills button[data-rrgsym="' + tk + '"]');
+        if (pill) pill.click();
+      });
+    });
+  };
+
+  // ---------- 6. GATE-08 Gate 3 Colab Backtest Comparison Table ----------
+  window.v62RenderGate3BacktestHtml = function() {
+    var bt = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.gate3_backtest && Array.isArray(SUMMARY.gate3_backtest.results)) ? SUMMARY.gate3_backtest : null;
+    if (!bt) return "";
+    var rows = bt.results.map(function(r) {
+      var isA = r.key === "A";
+      var isB = r.key === "B";
+      var badge = isA ? ' <span class="text-emerald-300 font-extrabold">★推薦</span>' : (isB ? ' <span class="text-sky-300 font-bold">防守王</span>' : '');
+      var cs = (bt.current_state && bt.current_state[r.key]) ? bt.current_state[r.key] : null;
+      var stTxt = cs ? (cs.closed ? '<span class="text-rose-300">落閘</span>' : '<span class="text-emerald-300">開閘</span>') : '—';
+      return '<tr class="border-b border-[#1c2e24] ' + (isA ? 'bg-emerald-950/25' : '') + '">'
+        + '<td class="py-1 px-1.5 text-left font-bold text-slate-200 whitespace-nowrap">' + escV62(r.name_zh) + badge + '</td>'
+        + '<td class="py-1 px-1 text-right">' + r.signals_taken + '</td>'
+        + '<td class="py-1 px-1 text-right">' + r.days_locked_pct + '%</td>'
+        + '<td class="py-1 px-1 text-right">' + r.win_rate_pct + '%</td>'
+        + '<td class="py-1 px-1 text-right ' + (r.total_r >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + (r.total_r >= 0 ? '+' : '') + r.total_r + 'R</td>'
+        + '<td class="py-1 px-1 text-right text-amber-200">' + r.max_dd_r + 'R</td>'
+        + '<td class="py-1 px-1 text-right font-bold text-white">' + (r.r_per_dd_ratio != null ? r.r_per_dd_ratio : '—') + '</td>'
+        + '<td class="py-1 px-1 text-center">' + stTxt + '</td></tr>';
+    }).join("");
+    return '<div class="mt-2 pt-2 border-t border-[#243B2E] text-[10px] space-y-1">'
+      + '<div class="flex flex-wrap items-center justify-between gap-1"><b class="text-[#E5C158]">🧪 Colab 因果回測對比 (' + escV62(bt.period) + ')</b><span class="text-slate-400">待你揀邊個做正式第三核</span></div>'
+      + '<div class="overflow-x-auto"><table class="w-full font-mono-hud"><thead class="text-slate-400 border-b border-[#243B2E]"><tr>'
+      + '<th class="text-left py-1 px-1.5">方案</th><th class="text-right px-1">單數</th><th class="text-right px-1">鎖倉%</th><th class="text-right px-1">勝率</th><th class="text-right px-1">總R</th><th class="text-right px-1">最大回撤</th><th class="text-right px-1">R/DD</th><th>今日</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  };
+
+  // ---------- 7. Upgraded 📊 成績表 Modal (Drive Call Scorecard + Legacy Signal Ledger Tabs) ----------
+  var origScorecardFn = window.v60OpenScorecardModal;
+  var activeScFilter = "ALL";
+  function renderDriveCallsView(body) {
+    var rc = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.report_calls) ? SUMMARY.report_calls : null;
+    if (!rc || !rc.scorecard) {
+      body.innerHTML = '<p class="text-amber-200 py-4 text-center">尚未載入 Drive 戰報點名成績表（data/report_calls_ledger.json）。</p>';
+      return;
+    }
+    var sc = rc.scorecard;
+    var bull = sc.bull || {}, watch = sc.watch || {}, skip = sc.skip_avoid || {};
+    var kpi = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-hud">'
+      + '<div class="p-2.5 rounded bg-[#0b1310] border border-[#243B2E]"><div class="text-[10px] text-slate-400">累計點名總數</div><div class="text-lg font-black text-white">' + (sc.total_calls || 0) + '</div><div class="text-[10px] text-slate-400">多 ' + (bull.total || 0) + ' · 觀 ' + (watch.total || 0) + ' · 略 ' + (skip.total || 0) + '</div></div>'
+      + '<div class="p-2.5 rounded bg-[#0b1310] border border-emerald-600/50"><div class="text-[10px] text-emerald-300">睇好 5D 勝率</div><div class="text-lg font-black text-emerald-300">' + (bull.hit_5d_pct != null ? bull.hit_5d_pct + '%' : '累積中') + '</div><div class="text-[10px] text-slate-400">成熟樣本 n=' + (bull.n_5d || 0) + '</div></div>'
+      + '<div class="p-2.5 rounded bg-[#0b1310] border border-sky-500/50"><div class="text-[10px] text-sky-300">睇好平均 5D / α</div><div class="text-base font-black text-white">' + (bull.avg_ret_5d_pct != null ? ((bull.avg_ret_5d_pct >= 0 ? '+' : '') + bull.avg_ret_5d_pct + '%') : '--') + '</div><div class="text-[10px] text-sky-200">vs SPY: ' + (bull.avg_alpha_5d_pct != null ? ((bull.avg_alpha_5d_pct >= 0 ? '+' : '') + bull.avg_alpha_5d_pct + '%') : '--') + '</div></div>'
+      + '<div class="p-2.5 rounded bg-[#0b1310] border border-[#C9A24D]/50"><div class="text-[10px] text-[#E5C158]">即時浮動 (MTM)</div><div class="text-base font-black text-white">' + (bull.avg_ret_now_pct != null ? ((bull.avg_ret_now_pct >= 0 ? '+' : '') + bull.avg_ret_now_pct + '%') : '--') + '</div><div class="text-[10px] text-slate-400">n=' + (bull.n_mtm || 0) + ' · α ' + (bull.avg_alpha_now_pct != null ? ((bull.avg_alpha_now_pct >= 0 ? '+' : '') + bull.avg_alpha_now_pct + '%') : '--') + '</div></div>'
+      + '</div>';
+    var best = (sc.best_calls || []).map(function(x) { return '<button type="button" data-sc-tk="' + escV62(x.ticker) + '" class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 font-mono-hud text-[10px]">' + escV62(x.ticker) + ' ' + (x.ret_pct >= 0 ? '+' : '') + x.ret_pct + '%</button>'; }).join(" ");
+    var worst = (sc.worst_calls || []).map(function(x) { return '<button type="button" data-sc-tk="' + escV62(x.ticker) + '" class="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-500/50 text-rose-200 font-mono-hud text-[10px]">' + escV62(x.ticker) + ' ' + (x.ret_pct >= 0 ? '+' : '') + x.ret_pct + '%</button>'; }).join(" ");
+    var calls = (rc.recent_calls || rc.calls || []).filter(function(c) { return activeScFilter === "ALL" || c.stance === activeScFilter; });
+    var rows = calls.slice(0, 60).map(function(c) {
+      var r5 = c.ret_5d_pct != null ? ((c.ret_5d_pct >= 0 ? '+' : '') + c.ret_5d_pct + '%') : '追蹤中';
+      var rn = c.ret_now_pct != null ? ((c.ret_now_pct >= 0 ? '+' : '') + c.ret_now_pct + '%') : '--';
+      var an = c.alpha_now_pct != null ? ((c.alpha_now_pct >= 0 ? '+' : '') + c.alpha_now_pct + '%') : '--';
+      var stCls = c.stance === "BULL" ? "text-emerald-300" : (c.stance === "WATCH" ? "text-amber-200" : "text-rose-300");
+      return '<tr class="border-b border-[#16221d] hover:bg-[#132019] cursor-pointer" data-sc-tk="' + escV62(c.ticker) + '">'
+        + '<td class="p-1.5 text-amber-200 whitespace-nowrap">' + escV62(c.date) + '</td>'
+        + '<td class="p-1.5 font-extrabold text-white">' + escV62(c.ticker) + '</td>'
+        + '<td class="p-1.5 text-center ' + stCls + ' font-bold">' + escV62(c.stance) + '</td>'
+        + '<td class="p-1.5 font-sans text-slate-300">' + escV62(c.tag) + '</td>'
+        + '<td class="p-1.5 text-right ' + (Number(c.ret_5d_pct) >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + r5 + '</td>'
+        + '<td class="p-1.5 text-right ' + (Number(c.ret_now_pct) >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + rn + '</td>'
+        + '<td class="p-1.5 text-right text-sky-200">' + an + '</td></tr>';
+    }).join("");
+    body.innerHTML = kpi
+      + '<div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">'
+      + '<div class="flex flex-wrap items-center gap-1"><span class="text-slate-400">🏆 最佳：</span>' + (best || '--') + '</div>'
+      + '<div class="flex flex-wrap items-center gap-1"><span class="text-slate-400">💥 最差：</span>' + (worst || '--') + '</div></div>'
+      + '<div class="flex flex-wrap gap-1 text-[10px] font-bold font-mono-hud">'
+      + ['ALL','BULL','WATCH','SKIP','AVOID'].map(function(f) {
+          return '<button type="button" data-sc-flt="' + f + '" class="px-2 py-0.5 rounded border ' + (activeScFilter === f ? 'bg-[#C9A24D]/25 border-[#E5C158] text-[#E5C158]' : 'bg-[#0c1510] border-[#243B2E] text-slate-400') + '">' + (f === 'ALL' ? '全部' : f) + '</button>';
+        }).join("") + '</div>'
+      + '<div class="overflow-x-auto max-h-[290px] overflow-y-auto border border-[#1d2e26] rounded">'
+      + '<table class="w-full text-[11px] font-mono-hud"><thead class="sticky top-0 bg-[#0d1613] text-slate-300 border-b border-[#243B2E]"><tr>'
+      + '<th class="text-left p-1.5">日期</th><th class="text-left p-1.5">代號</th><th>方向</th><th class="text-left p-1.5">標籤</th><th class="text-right p-1.5">5D回報</th><th class="text-right p-1.5">至今</th><th class="text-right p-1.5">α vs SPY</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + '<p class="text-[10px] text-slate-500">🔒 僅公開前瞻點名代號、日期與方向，不包含任何個人持倉或報告原文。點擊任何一行即切去該股 K 線圖。</p>';
+
+    body.querySelectorAll("[data-sc-flt]").forEach(function(b) {
+      b.addEventListener("click", function() { activeScFilter = b.getAttribute("data-sc-flt"); renderDriveCallsView(body); });
+    });
+    body.querySelectorAll("[data-sc-tk]").forEach(function(el) {
+      el.addEventListener("click", function() {
+        var tk = el.getAttribute("data-sc-tk");
+        if (!tk) return;
+        document.getElementById("v60-scorecard-modal").classList.add("hidden");
+        renderCandlestick(tk, ACTIVE_TF);
+      });
+    });
+  }
+
+  window.v60OpenScorecardModal = function() {
+    window.__v62ScTab = "calls";
+    if (origScorecardFn) origScorecardFn();
+    var m = document.getElementById("v60-scorecard-modal");
+    var body = document.getElementById("v60-sc-body");
+    if (!m || !body) return;
+    var tabBar = document.getElementById("v62-sc-tabbar");
+    if (!tabBar) {
+      tabBar = document.createElement("div");
+      tabBar.id = "v62-sc-tabbar";
+      tabBar.className = "flex gap-1.5 px-4 py-2 border-b border-[#1d2e26] bg-[#070d0a] text-xs font-bold font-mono-hud";
+      tabBar.innerHTML =
+        '<button type="button" data-sctab="calls" class="px-2.5 py-1 rounded bg-[#C9A24D]/25 border border-[#E5C158] text-[#E5C158]">📌 Drive 戰報點名成績表</button>'
+        + '<button type="button" data-sctab="ledger" class="px-2.5 py-1 rounded bg-[#0c1510] border border-[#243B2E] text-slate-400">📡 行業/主題信號帳本</button>';
+      body.parentNode.insertBefore(tabBar, body);
+      tabBar.querySelectorAll("[data-sctab]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          var mode = b.getAttribute("data-sctab");
+          window.__v62ScTab = mode;
+          tabBar.querySelectorAll("[data-sctab]").forEach(function(x) {
+            var on = x === b;
+            x.className = on ? "px-2.5 py-1 rounded bg-[#C9A24D]/25 border border-[#E5C158] text-[#E5C158]" : "px-2.5 py-1 rounded bg-[#0c1510] border border-[#243B2E] text-slate-400";
+          });
+          if (mode === "calls") renderDriveCallsView(body);
+          else if (origScorecardFn) origScorecardFn();
+        });
+      });
+    } else {
+      tabBar.querySelectorAll("[data-sctab]").forEach(function(x) {
+        var on = x.getAttribute("data-sctab") === "calls";
+        x.className = on ? "px-2.5 py-1 rounded bg-[#C9A24D]/25 border border-[#E5C158] text-[#E5C158]" : "px-2.5 py-1 rounded bg-[#0c1510] border border-[#243B2E] text-slate-400";
+      });
+    }
+    renderDriveCallsView(body);
+  };
+
+  // ---------- 8. 📅 AI 週策備忘 & 📘 新手戰術圖解 Modals ----------
+  function ensureV62Modals() {
+    if (!document.getElementById("v62-weekly-modal")) {
+      var wm = document.createElement("div");
+      wm.id = "v62-weekly-modal";
+      wm.className = "hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3";
+      wm.innerHTML = '<div class="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-[4px] bg-[#070d0a] border-2 border-[#C9A24D] shadow-2xl">'
+        + '<div class="flex items-center justify-between px-4 py-3 border-b border-[#243B2E] sticky top-0 bg-[#070d0a]">'
+        + '<h3 class="text-sm sm:text-base font-extrabold text-[#E5C158]">📅 每週 AI 深度策略備忘 (T2)</h3>'
+        + '<button type="button" id="v62-weekly-close" class="px-2.5 py-1 rounded bg-[#1a0d12] border border-[#FF2A5F]/70 text-[#ffd1dc] text-xs font-bold">✕ 關閉</button></div>'
+        + '<div id="v62-weekly-body" class="p-4 text-sm text-slate-200 space-y-3"></div></div>';
+      document.body.appendChild(wm);
+      wm.addEventListener("click", function(ev) { if (ev.target === wm) wm.classList.add("hidden"); });
+      document.getElementById("v62-weekly-close").addEventListener("click", function() { wm.classList.add("hidden"); });
+    }
+    if (!document.getElementById("v62-guide-modal")) {
+      var gm = document.createElement("div");
+      gm.id = "v62-guide-modal";
+      gm.className = "hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3";
+      gm.innerHTML = '<div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[4px] bg-[#070d0a] border-2 border-emerald-500/70 shadow-2xl">'
+        + '<div class="flex items-center justify-between px-4 py-3 border-b border-[#243B2E] sticky top-0 bg-[#070d0a]">'
+        + '<h3 class="text-sm sm:text-base font-extrabold text-emerald-300">📘 新手戰術圖解（3 分鐘睇明核心買法同三核過濾）</h3>'
+        + '<button type="button" id="v62-guide-close" class="px-2.5 py-1 rounded bg-[#1a0d12] border border-[#FF2A5F]/70 text-[#ffd1dc] text-xs font-bold">✕ 關閉</button></div>'
+        + '<div class="p-4 space-y-5 text-sm text-slate-200">'
+        + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_vcp_breakout.jpg" alt="VCP 波動收縮突破圖解" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-[#E5C158]">① VCP 波動收縮突破（Volatility Contraction Pattern）</h4><p class="text-xs leading-relaxed text-slate-300">強勢股每次回調幅度越嚟越細（例如 -22% → -11% → -4%），同時成交量萎縮到好靜（代表冇人急住沽貨）。當股價帶大成交突破綠虛線 <b>PIVOT</b> 先係買入時機；紅虛線 <b>STOP</b> 放喺近 5 日低位，輸就細注即斬。</p></div></div>'
+        + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_pullback_reclaim.jpg" alt="Pullback Reclaim 回踩重上圖解" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-teal-300">② Pullback Reclaim（回踩 21EMA / AVWAP 重上）</h4><p class="text-xs leading-relaxed text-slate-300">唔好喺股價飛到離均線好遠先追！等佢細量回落去 Tiffany 藍 <b>21EMA</b> 同紫色 <b>AVWAP</b> 重合區（Reclaim Zone），出現縮窄轉強陽燭先入場，止損擺喺回踩低位下面，盈虧比遠勝追突破。</p></div></div>'
+        + '<div class="rounded-[4px] border border-[#243B2E] bg-[#0b1310] overflow-hidden"><img src="./assets/guide_tricore_filter.jpg" alt="GATE-08 三核過濾示意圖" class="w-full h-auto" loading="lazy"/><div class="p-3 space-y-1"><h4 class="font-extrabold text-cyan-300">③ GATE-08 三核防守閘門（點解有陣時要忍手）</h4><p class="text-xs leading-relaxed text-slate-300">就算個股圖形好靚，如果大市廣度差（Gate 1）或領頭股崩潰（Gate 2）或突破唔兌現（Gate 3 候選），閘門會自動攔截弱信號。新手最大贏錢關鍵往往係喺唔順風嘅日子<b>忍手少輸</b>。</p></div></div>'
+        + '</div></div>';
+      document.body.appendChild(gm);
+      gm.addEventListener("click", function(ev) { if (ev.target === gm) gm.classList.add("hidden"); });
+      document.getElementById("v62-guide-close").addEventListener("click", function() { gm.classList.add("hidden"); });
+    }
+  }
+
+  window.v62OpenWeeklyMemoModal = function() {
+    ensureV62Modals();
+    var body = document.getElementById("v62-weekly-body");
+    var memo = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.weekly_ai_memo) ? SUMMARY.weekly_ai_memo : null;
+    if (!memo || !memo.headline_zh) {
+      body.innerHTML = '<div class="p-4 text-center text-amber-200 bg-amber-950/30 rounded border border-[#C9A24D]/40">尚未生成本週 AI 深度策略備忘，請待下次 <code>daily_update.yml</code> T2 排程運行後自動寫入。</div>';
+    } else {
+      body.innerHTML = '<div class="flex flex-wrap justify-between gap-2 text-xs font-mono-hud text-slate-400"><span>基準日：<b class="text-white">' + escV62(memo.trade_date) + '</b></span><span>模型：<b class="text-[#E5C158]">' + escV62(memo.model || "qwen3.8-max") + '</b></span></div>'
+        + '<div class="p-3 rounded bg-[#0c1510] border border-[#C9A24D]/60 text-base font-extrabold text-[#E5C158]">' + escV62(memo.headline_zh) + '</div>'
+        + '<div class="space-y-2.5 text-xs sm:text-sm leading-relaxed">'
+        + '<div><b class="text-emerald-300">📊 市場結構與輪動：</b>' + escV62(memo.market_structure_zh) + '</div>'
+        + '<div><b class="text-sky-300">✅ 今週做啱乜：</b>' + escV62(memo.what_worked_zh) + '</div>'
+        + '<div><b class="text-rose-300">⚠️ 紅燈風險位：</b>' + escV62(memo.red_flags_zh) + '</div>'
+        + '<div><b class="text-amber-200">🎯 下週執行紀律：</b>' + escV62(memo.next_week_plan_zh) + '</div></div>';
+    }
+    document.getElementById("v62-weekly-modal").classList.remove("hidden");
+  };
+
+  window.v62OpenGuideModal = function() {
+    ensureV62Modals();
+    document.getElementById("v62-guide-modal").classList.remove("hidden");
+  };
+
+  // ---------- 9. Boot Bindings (Popovers, Rail, Mobile FS, Controls) ----------
+  function bindV62() {
+    var saved = "dynamic";
+    try { saved = localStorage.getItem("warroom_war_bg_v62") || "dynamic"; } catch (e) {}
+    applyWarBgMode(saved);
+    var bgBtn = document.getElementById("btn-war-bg-toggle");
+    if (bgBtn) bgBtn.addEventListener("click", window.v62CycleWarBgMode);
+
+    // Popovers (keep indicator popover open on multi-toggle clicks)
+    function closeAllPops(exceptId) {
+      document.querySelectorAll(".v62-pop-menu").forEach(function(p) {
+        if (p.id !== exceptId) p.classList.add("hidden");
+      });
+    }
+    document.querySelectorAll(".v62-pop-btn").forEach(function(btn) {
+      btn.addEventListener("click", function(ev) {
+        ev.stopPropagation();
+        var pid = btn.getAttribute("data-pop");
+        var panel = document.getElementById(pid);
+        if (!panel) return;
+        var willOpen = panel.classList.contains("hidden");
+        closeAllPops(willOpen ? pid : null);
+        panel.classList.toggle("hidden", !willOpen);
+      });
+    });
+    document.addEventListener("click", function(ev) {
+      if (ev.target && ev.target.closest && (ev.target.closest(".v62-pop-menu") || ev.target.closest(".v62-pop-btn"))) return;
+      closeAllPops(null);
+    });
+
+    // Left Rail
+    document.querySelectorAll("#v62-left-rail [data-rail-tab]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        switchMainTab(b.getAttribute("data-rail-tab"));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+    document.querySelectorAll("#v62-left-rail [data-rail-jump]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        if (ACTIVE_MAINTAB !== "equities") switchMainTab("equities");
+        var id = b.getAttribute("data-rail-jump");
+        setTimeout(function() {
+          var t = document.getElementById(id);
+          if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      });
+    });
+    var bindClick = function(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+    bindClick("rail-btn-scorecard", function() { if (window.v60OpenScorecardModal) window.v60OpenScorecardModal(); });
+    bindClick("rail-btn-weekly", window.v62OpenWeeklyMemoModal);
+    bindClick("rail-btn-guide", window.v62OpenGuideModal);
+    bindClick("more-v62-weekly", function() { var mp = document.getElementById("more-menu-panel"); if (mp) mp.classList.add("hidden"); window.v62OpenWeeklyMemoModal(); });
+    bindClick("more-v62-guide", function() { var mp = document.getElementById("more-menu-panel"); if (mp) mp.classList.add("hidden"); window.v62OpenGuideModal(); });
+
+    // Prev/Next Symbol, Manual Scale Badge, Docked 1R Jump, Mobile Fullscreen
+    bindClick("btn-nav-prev-sym", function() { stepNavSym(-1); });
+    bindClick("btn-nav-next-sym", function() { stepNavSym(1); });
+    bindClick("chart-manual-scale-badge", resetChartPriceAuto);
+    bindClick("v62-dock-jump-calc", function() {
+      var m4 = document.getElementById("mod-4");
+      if (m4) m4.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    ["ruler-risk", "ruler-entry", "ruler-stop"].forEach(function(id) {
+      var inp = document.getElementById(id);
+      if (inp) inp.addEventListener("input", updateDocked1R);
+    });
+
+    bindClick("btn-mobile-chart-fs", function() {
+      var sec = document.getElementById("shared-chart-section");
+      if (!sec) return;
+      sec.classList.remove("mobile-sheet-closed");
+      sec.classList.add("chart-fullscreen");
+      document.body.classList.add("fs-chart-active");
+      if (typeof setChartTouchLock === "function") setChartTouchLock(false);
+      setTimeout(function() { if (typeof resizeCharts === "function") resizeCharts(); }, 80);
+    });
+    bindClick("btn-exit-chart-fs", function() {
+      var sec = document.getElementById("shared-chart-section");
+      if (!sec) return;
+      sec.classList.remove("chart-fullscreen");
+      document.body.classList.remove("fs-chart-active");
+      if (typeof setChartTouchLock === "function") setChartTouchLock(true);
+      setTimeout(function() { if (typeof resizeCharts === "function") resizeCharts(); }, 80);
+    });
+
+    if (typeof ACTIVE_MAINTAB !== "undefined" && ACTIVE_MAINTAB && ACTIVE_MAINTAB !== currentSceneTab) crossfadeScene(ACTIVE_MAINTAB);
+    startWarFxCanvas();
+    updateAiBudgetPill();
+    setTimeout(function() {
+      if (typeof SUMMARY !== "undefined" && SUMMARY) {
+        updateAiBudgetPill();
+        if (window.v62RenderBreadthKpisAndAlerts) window.v62RenderBreadthKpisAndAlerts();
+        if (typeof renderBreadthChart === "function") renderBreadthChart();
+        updateNavCounter();
+        updateDocked1R();
+      }
+    }, 900);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindV62);
+  else bindV62();
+})();
+</script>
 </body>
 </html>
