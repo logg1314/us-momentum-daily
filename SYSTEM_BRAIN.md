@@ -1,11 +1,11 @@
 > [!IMPORTANT]
-> **[SYSTEM SYNC v2.4 / Paper Lab v3.5 / GATE-08 V2.6 / War Room V5.9 — 三核開倉審議與三層漏斗架構]**
-> 適用於所有 Gemini AI 對話與系統實戰：`Screener v2.4`（五軌選股、Clean ADR20、事件記憶、真 `W-FRI` Weinstein、Martin Luk `RECLAIM_ZONE`）、`GATE-08 V2.6_ENGINE`（`BREADTH·2` 方向性緩衝與遲滯 / `MOMENTUM·1` 756D `P5/P12` 遲滯＋5D 補跌黃燈 / `PORTFOLIO·3` 私密倉位＋客觀基準帳本後備 / `AUX_G4` 三態）、`Paper Lab v3.5`（三層單向決策漏斗、`0.15%` 破冰保護、B1 `15:40 ET` 雷達、B2 五軌冷熱配額、B3 Exit A/B/C、B4 主題上限 `0.80%` 與 `1.5x ADR` 裂口壓力計）及 `War Room V5.9`（Chart UI 2.0、原位懸浮大圖、行業白話化＋全欄位排序、盲測訓練艙、`08_Trader_Coach_Lab.ipynb`）。
+> **[SYSTEM SYNC v2.4.1 / Paper Lab v3.5 / GATE-08 V2.7_OPTION_A / War Room V6.3.1 — BREAKOUT·3、VCP 壓縮引擎與自選 Screener 架構]**
+> 適用於所有 Gemini AI 對話與系統實戰：`Screener v2.4.1`（五軌選股、Clean ADR20、事件記憶、真 `W-FRI` Weinstein、Martin Luk `RECLAIM_ZONE`、V6.3 `QM_Launchpad` 三大幾何修正＋`VCP_Score (0–100)`／`Tight_Pattern`／`M_Rank`／`Dist_SMA20` 及 `39` 欄全市場 `universe_screener`）、`GATE-08 V2.7_OPTION_A`（`BREADTH·2` / `MOMENTUM·1` / 升級 **`BREAKOUT·3`（20D 突破兌現率遲滯引擎）** / `AUX_G4` 三態）、`Paper Lab v3.5`（三層單向決策漏斗、`0.15%` 破冰保護、B1–B4）、**OpenRouter T2 多模型情報套件**（香港直連取代 `GEMINI_API_KEY`）及 **`War Room V6.3.1`**（Theme Atlas 41 主題、TradingView 風格自選 Screener `~3,638` 隻流動美股、可拖曳雙艙比例、不擋 K 線頂部 `#chart-hud-strip`、真全屏、持久化多軌 MP3 `BGM Deck`）。
 
-# TACTICAL WAR ROOM V5.9 & QM ECOSYSTEM · 系統總說明書 (`SYSTEM_BRAIN.md`)
+# TACTICAL WAR ROOM V6.3.1 & QM ECOSYSTEM · 系統總說明書 (`SYSTEM_BRAIN.md`)
 
-> **最後更新**：2026-12-20 HKT ｜ **單一真相來源（Single Source of Truth — 母本：`qm-screener-auto/SYSTEM_BRAIN.md`）**  
-> **適用範圍**：`us-momentum-daily` 戰情室終端（V5.9）、`qm-screener-auto` 五軌選股器（v2.4）＋ AI Paper Lab 結算引擎（v3.5）、`08_Trader_Coach_Lab.ipynb` 個人教練室、`futu-trading-journal` 紀律審計、美股短線動能 16 圖實戰報告（V2.2）、盤前／收市速報、週度預測覆盤暨 CFTC COT v2 報告。  
+> **最後更新**：2026-12-24 HKT ｜ **單一真相來源（Single Source of Truth — 母本：`qm-screener-auto/SYSTEM_BRAIN.md`）**  
+> **適用範圍**：`us-momentum-daily` 戰情室終端（V6.3.1）、`qm-screener-auto` 五軌選股器（v2.4.1）＋ AI Paper Lab 結算引擎（v3.5）、`08_Trader_Coach_Lab.ipynb` 個人教練室、`futu-trading-journal` 紀律審計、美股短線動能 16 圖實戰報告（V2.2）、盤前／收市速報、週度預測覆盤暨 CFTC COT v2 報告。  
 > **使用方式**：在 Antigravity IDE 或新 AI 對話中直接引用 `@SYSTEM_BRAIN.md`，即可完整載入全套量化公式、風控鐵律、雲端架構與個人化交付規範。由 `sync_docs_ssot.py` 自動同步至 `us-momentum-daily` 及 Google Drive。
 
 ---
@@ -16,10 +16,10 @@
 
 | 模組 | 平台 / 儲存庫 / 位置 | 核心檔案 / 識別碼 | 核心職責 |
 | :--- | :--- | :--- | :--- |
-| **1. 前端戰情終端 (V5.9)** | GitHub Pages (`logg1314/us-momentum-daily`) | `index.html`<br>`https://logg1314.github.io/us-momentum-daily/` | `08 TACTICAL UNIT` 終端：`GATE-08 V2.6` 三核審議（含 CRT 入侵殘影）、Chart UI 2.0（右側籌碼峰專屬走廊、右軸去重、2 列極簡頂欄、視覺紅綠盈虧框、一鍵 K 線體檢）、Desktop 原位懸浮大圖、行業動力白話版＋全欄位 Sort＋四象拉桿、RRG 除錯 (`VOO`)、20D 買沽戰線與 12W COT 換手回放、20 秒落單安檢門、B5 歷史盲測訓練艙 |
-| **2. 戰情室盤後同步引擎** | GitHub Actions (`logg1314/us-momentum-daily`) | `.github/workflows/daily_update.yml`<br>`update_report.py` | 接收選股器完成事件或排程同步；優先 100% 複用上游 `GATE-08 V2.6`、三層漏斗與行業動力 JSON，修正 RRG `_rolling_z_100` 波動率下限 (`0.0075`)，輸出 `data/summary.json` (`5.9`)、`gates_history_2y.json`、`futures.json`、`paper_trade.json`、`candles/*.json` |
+| **1. 前端戰情終端 (V6.3.1)** | GitHub Pages (`logg1314/us-momentum-daily`) | `index.html`<br>`https://logg1314.github.io/us-momentum-daily/` | `08 TACTICAL UNIT` 終端：Theme Atlas 41 主題、`GATE-08 V2.7_OPTION_A` (`BREAKOUT·3`)、Chart 2.5（LW Charts 5.0.8 原生多窗格＋按需 RS 副圖生命週期＋不擋圖 `#chart-hud-strip`＋真全屏）、雙艙可調比例（`30%–72%` 拖桿 + `大圖/平衡/寬表`）、90D 雙口徑寬度×4% 脈衝 SVG＋11 板塊健康矩陣、Tab 03 TradingView 風格自選 Screener（`~3,638` 股 / `RS Rating` / `距20天線%` / 無限條件 / 儲存配方 / `↑↓` `J/K` / 1R 計算機）、OpenRouter T2 AI 徽章＋報告點名成績表＋週報備忘、持久化 IndexedDB MP3 `BGM Deck`、HUD 戰損風視覺與轉場閃光、B5 盲測訓練艙 |
+| **2. 戰情室盤後同步引擎** | GitHub Actions (`logg1314/us-momentum-daily`) | `.github/workflows/daily_update.yml` (V6.3)<br>`update_report.py` | 接收選股器完成事件或雙後備排程（`06:47` / `08:52 HKT`＋**Backup Schedule Guard**）；優先複用上游 `GATE-08 V2.7_OPTION_A`、三層漏斗與 `universe_screener` JSON，執行 OpenRouter T2 套件與報告點名成績表；輸出 `data/summary.json` (`version: 6.3`)、`gates_history_2y.json`、`futures.json`、`screener.json`、`universe_screener.json`、`industry_sector_map.json`、`paper_trade.json`、`ticker_cards.json`、`signal_ledger.json`、`report_calls_ledger.json`、`gate3_backtest_summary.json`、`candles/*.json`、`assets/bgm/playlist.json` |
 | **3. 盤中即時代理與雷達** | Cloudflare Workers (`massive-proxy`) | `cloudflare_worker.js`<br>`https://massive-proxy.logg1314156.workers.dev` | 隱藏 `MASSIVE_API_KEY`，提供即時 `5m`/`15m`/`1H`/`1D` K 線、`Pace RVOL`、`dist_lod_pct` / `above_vwap`，以及 **`?mode=reclaim_radar` + Cron `scheduled()` 尾市 `15:40 ET` 雷達** |
-| **4. 五軌選股與紙盤結算** | GitHub 私有庫 (`logg1314/qm-screener-auto`) | `daily_qm_screener.yml` / `intraday_reclaim_radar.yml`<br>`qm_momentum_screener_v2.4.py` / `market_structure.py`<br>`paper_lab_engine.py` (`v3.5`) / `sync_docs_ssot.py` | 440D 快取、`gates_history.csv` (900D)、`GATE-08 V2.6`、五軌掃描、B1 `15:40 ET` `RECLAIM_ZONE` 推播、B2 五軌冷熱配額器、B3 出場法 A/B/C、B4 單一主題 `0.80%` 上限與 `1.5x Clean_ADR` 裂口壓力計、雙帳本分離結算 |
+| **4. 五軌選股與紙盤結算** | GitHub 私有庫 (`logg1314/qm-screener-auto`) | `daily_qm_screener.yml` / `intraday_reclaim_radar.yml`<br>`qm_momentum_screener_v2.4.py` (`v2.4.1`) / `market_structure.py` (`GATE-08 V2.7_OPTION_A` + `compute_universe_screener`)<br>`paper_lab_engine.py` (`v3.5`) / `backtest_gate3_alternatives.py` / `sync_docs_ssot.py` | 440D 快取、`gates_history.csv` (900D)、`GATE-08 V2.7_OPTION_A` (`BREAKOUT·3`)、五軌掃描＋V6.3 VCP 壓縮引擎與 39 欄 `COLUMNS_V63` 全市場導出、B1 `15:40 ET` `RECLAIM_ZONE` 推播、B2 五軌冷熱配額器、B3 出場法 A/B/C、B4 單一主題 `0.80%` 上限與 `1.5x Clean_ADR` 裂口壓力計、雙帳本分離結算 |
 | **5. 雲端總庫與 Colab 教練室** | Google Drive + Sheets + Gmail + Colab | `Trading_總庫/` (`1EQ_OBoq1KhHpjQpi68-_kpRZbGG9MTDG`)<br>`08_Trader_Coach_Lab.ipynb`<br>`QM_Paper_Command_Center` | `08_Trader_Coach_Lab.ipynb` 個人痛點診斷與 1,000 次蒙地卡羅模擬器、紙盤指令中心、16 圖實戰日報（V2.2）、盤前／盤後速報、COT v2 報告與 `futu-trading-journal` 紀律審計 |
 
 ### 2. 全域自動化排程時間軸（香港時間 HKT / 冬令對齊）
@@ -28,9 +28,9 @@
 flowchart LR
     A["週一至五 21:30 HKT<br/>盤前情報速報 PDF"] --> B["美股交易時段 09:30–16:00 ET<br/>15:40 ET B1 RECLAIM_ZONE 雷達<br/>(Actions / Worker -> Telegram)"]
     B --> C["週二至六 06:15 HKT<br/>16 圖動能實戰報告 V2.2<br/>+ 雙語播音稿 + Gmail 草稿"]
-    B --> D["週二至六 06:00 HKT<br/>qm-screener-auto<br/>v2.4 + GATE-08 V2.6 + Paper Lab v3.5"]
+    B --> D["週二至六 06:13 / 08:17 HKT<br/>qm-screener-auto<br/>v2.4.1 + GATE-08 V2.7 + Paper Lab v3.5"]
     B --> E["週二至六 06:30 HKT<br/>美股收市深度覆盤 PDF"]
-    D -- "repository_dispatch<br/>(screener_completed)<br/>或 06:55 HKT 後備排程" --> F["us-momentum-daily<br/>update_report.py V5.9<br/>更新 GitHub Pages"]
+    D -- "repository_dispatch<br/>(screener_completed)<br/>或 06:47 / 08:52 HKT 後備" --> F["us-momentum-daily<br/>update_report.py V6.3<br/>OpenRouter T2 + GitHub Pages V6.3.1"]
     D --> G["每日 / 週六<br/>QM_Daily_Report PDF<br/>& QM_Weekly_Journal PDF"]
     F --> H["週六 08:00 HKT<br/>週度覆盤 + COT v2<br/>& Colab 個人教練診斷"]
 ```
@@ -40,9 +40,9 @@ flowchart LR
 | **週一至五 21:30** | 定時任務 | 美股開市前情報速報 | `US_Market_PreMarket_YYYYMMDD.pdf` ＋ 雙語 `.txt` → Drive `02_盤前盤後速報_Pre_Post_Market` (`15wxAdFxXeiBFXqCTwGa8CecY1KxMkGtX`) |
 | **週二至六 04:38 (冬)** | `cron: '38 19,20 * * 1-5'` | B1 尾市 `RECLAIM_ZONE` 確認雷達 | `paper_lab_engine.py --phase reclaim_radar`（或 Worker `scheduled()`），掃描 `Martin_Luk_Pullback` 企穩確認推播 Telegram |
 | **週二至六 06:15** | 定時任務（方案 A 假期防呆） | 美股短線動能 16 圖實戰報告 (`V2.2`) | 11 頁 PDF（17 圖）＋ UTF-8 BOM 粵／英播音稿 → Drive `US_Stock_Momentum_Reports_Shared` (`1A1h0CjKy2S8O1_wc_kWwD0DYmwVdhEDW`) ＋ 2 封 Gmail 分眾草稿 |
-| **週二至六 06:00** | `cron: '0 22 * * 1-5'` (UTC) | `logg1314/qm-screener-auto` (`daily_qm_screener.yml`) | 1. `precheck`（假期／未收市鎖／去重閘門）<br>2. `qm_momentum_screener_v2.4.py` + `market_structure.py` (`GATE-08 V2.6_ENGINE`) → `latest/screener.json`, `ohlcv.json` ＋ **13 頁**原始分頁 Excel 上傳 `Trading_總庫/trading idea`<br>3. `paper_lab_engine.py --phase postrun` (`v3.5`) → 結算 `data/ledger/*` ＋ 三層漏斗 / B2–B4 輸出至 `AI_Context_LATEST.json` → `Paper_Trading_Lab` ＋ Command Sheet ＋ Telegram<br>4. Git Push 後發送 `screener_completed` 事件 |
+| **週二至六 06:13 / 08:17** | 主 `cron: '13 22 * * 1-5'`<br>後備 `cron: '17 0 * * 2-6'` | `logg1314/qm-screener-auto` (`daily_qm_screener.yml`) | 1. `precheck`（假期／未收市鎖／去重閘門）<br>2. `qm_momentum_screener_v2.4.py` (`v2.4.1`) + `market_structure.py` (`GATE-08 V2.7_OPTION_A` + 39 欄 `universe_screener`) → `latest/screener.json`, `universe_screener.json`, `ohlcv.json` ＋ **13 頁**原始分頁 Excel 上傳 `Trading_總庫/trading idea`<br>3. `paper_lab_engine.py --phase postrun` (`v3.5`) → 結算 `data/ledger/*` ＋ 三層漏斗 / B2–B4 輸出至 `AI_Context_LATEST.json` → `Paper_Trading_Lab` ＋ Command Sheet ＋ Telegram<br>4. Git Push 後發送 `screener_completed` 事件 |
 | **週二至六 06:30** | 定時任務 | 美股收市深度覆盤 | `US_Market_PostClose_YYYYMMDD.pdf` ＋ 雙語 `.txt` → Drive `15wxAdFxXeiBFXqCTwGa8CecY1KxMkGtX` |
-| **事件觸發 / 06:55 後備** | `repository_dispatch: [screener_completed]`<br>後備 `cron: '55 22 * * 1-5'` | `logg1314/us-momentum-daily` (`daily_update.yml`) | 執行 `update_report.py` 寫入 `data/summary.json` (`5.9`), `gates_history_2y.json`, `futures.json`, `screener.json`, `paper_trade.json`, `candles/*.json` → 自動部署 GitHub Pages V5.9 |
+| **事件觸發 / 06:47 / 08:52 後備** | `repository_dispatch: [screener_completed]`<br>後備 1 `cron: '47 22 * * 1-5'`<br>後備 2 `cron: '52 0 * * 2-6'` | `logg1314/us-momentum-daily` (`daily_update.yml` V6.3) | 附 **Backup Schedule Guard**（已同步最新收市日且無 `screener_stale` 自動秒跳）；執行 `update_report.py` 寫入 `data/summary.json` (`version: 6.3`), `gates_history_2y.json`, `futures.json`, `screener.json`, `universe_screener.json`, `report_calls_ledger.json`, `gate3_backtest_summary.json`, `paper_trade.json`, `candles/*.json` → 自動部署 GitHub Pages V6.3.1 |
 | **每日 / 每週六** | Paper Trading Copilot 審核排程 | AI Paper Lab 每日及週度戰報 | 獨立審圖落單寫入 `QM_Paper_Command_Center`，產出 `QM_Daily_Report_YYYYMMDD.pdf` 及 `QM_Weekly_Journal_YYYYMMDD.pdf` → Drive `Trading_總庫` (`1EQ_OBoq1KhHpjQpi68-_kpRZbGG9MTDG`) |
 | **每週六 08:00** | 每週六定時任務 | 週度預測覆盤暨 CFTC COT v2 | 5 頁高清覆盤暨 COT v2 PDF ＋ 3 年動態公式 `.xlsx` → Drive `1A1h0CjKy2S8O1_wc_kWwD0DYmwVdhEDW` |
 
@@ -59,12 +59,13 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **`MASSIVE_API_KEY`** | Massive Stocks Starter Plan（無限 REST、**5 年日線 = 1,820 日曆日 / ~1,300 根 K 線**、15m 延遲 Snapshot、Dividends API） | 本機 `massive_key.local` / `.env`、GitHub Secrets、Cloudflare Worker、Drive `massive_api_key.txt` (`1jJPM0GfoKCo4tKGRTcQ1q6a67C6_3i6k`) | 全美普通股 (`type=CS`) OHLCV、Grouped Daily 真實寬度、新聞與市值；**必須關閉 `/vX/reference/financials`**（屬 Advanced 權限）；Live EP Radar 建議 `09:45 ET` 後執行 |
 | **`FINNHUB_API_KEY`** | Finnhub 免費財報日曆（21D）＋ 平行 Nasdaq 後備（16D） | 本機 `finnhub_key.local` / `.env`、`qm-screener-auto` Secrets | 12 小時快取 `massive_earnings_cache.json`；抓取失敗必須誠實標示 `EarningsCal_Unverified` |
-| **`GEMINI_API_KEY`** | Google Gemini API (`gemini-2.5-flash`) | `us-momentum-daily` Secrets | 生成貼地香港廣東話大市一句總定調 (`ai_brief`)、個股異動新聞摘要及 32 字內業務簡介（緩存於 `data/ticker_meta.json`） |
-| **`SCREENER_REPO_TOKEN`** | GitHub Fine-grained PAT（僅授權 `qm-screener-auto` `Contents: Read-only`） | `us-momentum-daily` Secrets | 跨 Repo 讀取私有庫 `latest/screener.json`、`latest/ohlcv.json` 及 `data/ledger/*`（`trade_ledger.csv`、`daily_snapshots.csv`、`control_pass.csv`、`holdings_ohlcv_latest.json`、`ai_context_latest.json`） |
-| **`WAR_ROOM_DISPATCH_TOKEN`** | GitHub PAT（授權 `us-momentum-daily` `Contents: Write`） | `qm-screener-auto` Secrets（選配） | Screener + Paper Lab 推送完成後即時發送 `screener_completed` 觸發戰情室更新（未設定時自動退回 `06:55 HKT` 排程＋新鮮度守衛） |
-| **`GDRIVE_WEBHOOK_URL` / `TOKEN`** | Google Apps Script (`QM_Screener_Drive_Uploader`) | `qm-screener-auto` Secrets | 自動上傳 12 頁原始選股 Excel 至 `Trading_總庫 > trading idea` |
+| **`OPENROUTER_API_KEY`** | OpenRouter Paid T2（香港直連主力 LLM）；配 GitHub Variables `OPENROUTER_MODEL`、`OPENROUTER_FALLBACK_MODEL`、`OPENROUTER_DAILY_CAP_USD`（預設 **`0.45`**，達 68% = `$0.306` 自動降級 Flash） | `us-momentum-daily` Secrets & Variables | 預設文字鏈：`qwen/qwen3.8-flash` → `qwen/qwen3.7-flash` → `deepseek/deepseek-v4-flash`；T2 情報套件：催化標籤＋SEC EDGAR 攤薄掃描（`deepseek/deepseek-v4-flash`）、三模型紅隊淡友觀點（`deepseek/deepseek-v4-pro` / `qwen/qwen3.7-plus` / `z-ai/glm-5.4`）、多模態 K 線視覺評級 `A+–C`（`qwen/qwen3.7-plus`）、每週深度策略備忘（`qwen/qwen3.8-max-0902`） |
+| **`GEMINI_API_KEY`** | Google Gemini API（**選配後備**） | `us-momentum-daily` Secrets（選填） | 香港地區受地理限制；網站已預設由 `OPENROUTER_API_KEY` 全權接管生成廣東話大市定調 (`ai_brief`)、異動摘要及 32 字內業務簡介 |
+| **`SCREENER_REPO_TOKEN`** | GitHub Fine-grained PAT（僅授權 `qm-screener-auto` `Contents: Read-only`） | `us-momentum-daily` Secrets | 跨 Repo 讀取私有庫 `latest/screener.json`、`latest/universe_screener.json`、`latest/ohlcv.json` 及 `data/ledger/*`（`trade_ledger.csv`、`daily_snapshots.csv`、`control_pass.csv`、`holdings_ohlcv_latest.json`、`ai_context_latest.json`） |
+| **`WAR_ROOM_DISPATCH_TOKEN`** | GitHub PAT（授權 `us-momentum-daily` `Contents: Write`） | `qm-screener-auto` Secrets（選配） | Screener + Paper Lab 推送完成後即時發送 `screener_completed` 觸發戰情室更新（未設定時自動退回 `06:47 / 08:52 HKT` 排程＋Backup Schedule Guard） |
+| **`GDRIVE_WEBHOOK_URL` / `TOKEN`** | Google Apps Script (`QM_Screener_Drive_Uploader`) | `qm-screener-auto` Secrets | 自動上傳 **13 頁**原始選股 Excel 至 `Trading_總庫 > trading idea` |
 | **`PAPER_BRIDGE_URL` / `TOKEN`** | Google Apps Script (`QM_Paper_Lab_Bridge`, ID: `1v6yY1sYU3JEo8A5ifsSuW7nz32EsDBBK4ZdKYRLsquFZl6v2ftzPcXo5`) | `qm-screener-auto` & `us-momentum-daily` Secrets | 雙向同步 `QM_Paper_Command_Center` 試算表與上傳 `Paper_Trading_Lab` 雲端記憶包 |
-| **`DRIVE_BRIDGE_URL`** | Google Apps Script PDF 列表橋接 | `us-momentum-daily` Secrets | 供戰情室網站同步讀取 Google Drive 最新戰報 PDF 清單 |
+| **`DRIVE_BRIDGE_URL`** | Google Apps Script PDF 列表橋接 | `us-momentum-daily` Secrets | 供戰情室網站同步讀取 Google Drive 最新戰報 PDF 清單並供 `report_calls_ledger.json` 擷取報告點名股 |
 | **`TG_BOT_TOKEN` / `TG_CHAT_ID`** | Telegram Bot API | `qm-screener-auto` Secrets | 每日 `postrun` 結算完成或異常失敗時即時推送手機通知 |
 
 ### 2. Google Drive 資料夾與 Google Sheets 單一真相清單
@@ -134,7 +135,7 @@ flowchart LR
 
 ---
 
-## 四、QM Momentum Screener (`v2.4`) 五軌框架、事件記憶與風控護欄
+## 四、QM Momentum Screener (`v2.4.1`) 五軌框架、VCP 壓縮引擎與風控護欄
 
 ### 1. 基礎門檻、Clean ADR20 與事件記憶護欄 (`event_memory.py`)
 
@@ -149,17 +150,29 @@ flowchart LR
   * **`Tier S/A` 止損上限 `<= 6.0%`**（超 `6%` 強制降級 `Tier B`）；**全局硬上限 `<= 8.0%`**（非首日 EP 超過 `8%` 即標記延伸並隔離至 `Extended_Wait_Pullback` `Tier C`）。
   * 短線貼線尺：$\text{Ext\_EMA10\_ADR} \le 1.0$；中線延伸：$\text{Ext\_EMA20\_ATR} \le 1.5$（`QM_Launchpad` / `Martin_Luk` $\le 2.5$）；高空警戒尺：$\text{Ext\_SMA50\_ATR} \le 5.5$（`Delayed_EP` / `ML_EP_AVWAP_Retest` $\le 6.5$）；Day-1 EP 條件豁免同 `v2.3.1`。
 
-### 2. 五大選股主軌道（Master Tracks `v2.4`）
+### 2. 五大選股主軌道（Master Tracks `v2.4.1`）
 
 | 軌道代號 | 策略原型與捕捉定位 | 核心量化條件 |
 | :--- | :--- | :--- |
 | **`Weinstein_Early_S2`** | 真週線 `W-FRI` Stage 1 → 2A / 2B (`weekly_stage.py`) | 獨立 `W-FRI` 週線 Resample（Mon–Thu 兼顧盤中進度週量）：`Close > SMA30W` (`+0..20%`)、`30W 斜率 >= 0`、`Close >= 10W SMA * 0.99`、`Daily_SMA50_OK`、`Mansfield RS > 0`（或負轉正），過去 10 週內由平坦 8 週 Stage 1 底基 (`span <= 30%`, `>=6/8` 週貼 30W) 放量突破（`>=1.5x/2.0x` 4W 均量）；**2B 回踩以 2 日反轉高位作 `Tactical_Pivot`，Starter 風險 `0.5x`** |
-| **`QM_Launchpad`** | Qullamaggie 嚴格平頂貼線旗形 (`Phase A`) | Stage 2、無 `Failed_EP`、無 `High_Vol_Watch`、`RS3M >= 85`、`Ret_1M >= 20%` 或 `Ret_3M >= 30%`、`EMA10 > EMA20 > SMA50`、`Days_Since_Pole >= 3`、`Rng5 <= 0.78 ADR`、`Flag_Slope ∈ [-0.22, +0.08] ADR/d`、`Slope10 <= 0.10`、`Flat_Top_Span <= 0.65 ADR`、禁「拗向上階梯通道」(`New_10D_Highs_15D >= 5` 一律撥去 `Trend_Surf`)、`Stop <= 8%` 兼 `<= 1.35 ADR` |
+| **`QM_Launchpad`** | Qullamaggie 嚴格平頂貼線旗形／VCP 收縮 (`Phase A` + V6.3 `vcp_coil_launchpad`) | **經典路徑 (`qm_classic_ok`)**：Stage 2、無 `Failed_EP`、無 `High_Vol_Watch`、`RS3M >= 85`、`Ret_1M >= 20%` 或 `Ret_3M >= 30%`、`EMA10 > EMA20 > SMA50`、`Days_Since_Pole >= 3`、`Rng5 <= 0.78 ADR`、`Flag_Slope ∈ [-0.22, +0.08] ADR/d`、`Slope10 <= 0.10`（弧形底具 `Higher_Lows_5v5` 且收縮 `<= 0.80` 放寬至 `<= 0.24`）、`Flat_Top_Span <= 0.65 ADR`、禁「拗向上階梯通道」(`New_10D_Highs_15D >= 5` 一律撥去 `Trend_Surf`)、`Stop <= 8%` 兼 `<= 1.35 ADR`；**平行入口 (`vcp_coil_launchpad`)**：詳見下節 |
 | **`Martin_Luk_Pullback`** | 第 5 主軌：強勢龍頭回踩共振 (`martin_luk.py`) | 1) **`ML_Pullback_Reclaim` / `ML_Pullback_Zone_Watch`**：3–7 日回踩入 `>=2–3` 重支撐（9/21/50 EMA、Breakout Open-AVWAP、Prior Pivot），出現 V 型日內收復 (`DCR >= 0.50`, `Dist_LoD <= 3%`)<br>2) **`ML_Inside_Base_Breakout`**： rising 9/21 EMA 上極窄母子線（`<= 0.50 ADR`, 止損 `<= 5%`）<br>3) **`ML_EP_AVWAP_Retest`**：EP 後第 2–6 日回測兼收復 `EP Open-AVWAP`；止損 `<= min(5%, 0.55 ADR)`，主力採用 **`RECLAIM_ZONE`** 收盤企穩掛單 |
 | **`Stockbee_Quiet_EP`** | Young TI65 靜默蓄勢 / 冷門首日 EP | **Quiet Coil**：`TI65 >= 1.05`、`RS >= 70`、`Ret_5D ∈ [-4%, +3%]`、`Consec_Up < 3`、`>= 3/5` 靜音日、`Vol_5v20 <= 0.85`<br>**Neglect EP**：`Daily_Ret >= 8%`、`RelVol >= 2.5`、`DCR >= 0.60`、`Pre_EP_Ret_3M ∈ [-30%, +20%]` |
 | **`Delayed_EP` (DRE)** | 催化劑後 Day 2–15 錨定旗形 (`Phase B`) | 拒絕 `Failed_EP`；要求 EP 當日波幅 `<= 2.5 × Pre_EP_ADR`（過濾首日亂震）；其後守穩 `EP_Day_Low * 0.99`（守 `EP_Midpoint` 及 `EP_AVWAP` / `EP_Open_AVWAP` 加分）、回調 `<= 10%`；止損 `<= 1.25 ADR` 且 `<= 8%` |
 
-### 3. 七大強制風控護欄與評分體系
+### 3. V6.3 (`v2.4.1`) Tightening / VCP 壓縮引擎與三大幾何修復
+
+* **三大 `QM_Launchpad` 幾何 Bug 修復**：
+  1. **`Flat-Top` 止損膨脹修復（`BOX`/`KNSA`）**：僅當 `flat_top_high <= Close * (1 + 0.012 * ADR)`（現價上方 `1.2× ADR` 內）才錨定平頂突破位，杜絕遠端高台拉闊 `Stop_5D_Pct`。
+  2. **`Flat-Top` 尾段微穿崩潰修復（`AVPT` `99.0` Bug）**：最後 `3` 支 K 線若只輕微上破前高 `<= 3%`，不重設 `t_pole_pos` 至最尾，防止 `flag_slope_adr` 跌落 `99.0` 誤殺平頂旗形。
+  3. **高位緊密平台與弧形底（`ZS`）**：新增 `is_tight_shelf`（`Tight_3D <= 0.55 ADR` 且 `|Ext_EMA10_ADR| <= 0.85`）免強制觸碰 `EMA10`（延伸上限放寬至 `0.85 ADR`）；具 `Higher_Lows_5v5` 且 `min(VCP_Ratio, VCP_5v5) <= 0.80` 時 `Slope10_ADR` 上限由 `0.10` 放寬至 `0.24`。
+* **連續 `VCP_Score (0–100)`、`Tight_Pattern` 與平行入口 `vcp_coil_launchpad`**：
+  * **`VCP_Score (0–100)`**：波幅收縮（`0–40`：VCP/ATR 比值、5D 波幅 vs ADR、Tight 3D、Inside Day / NR7）＋ 縮量與靜音日（`0–35`：`Vol_5v20` / `Flag_Dryup`、`quiet_days_5d`）＋ 貼頂與均線多頭結構（`0–25`：`Close > EMA20 > SMA50`、距 20D 高點距離）。
+  * **`Tight_Pattern` 明確分類**：`High_Tight_Shelf`、`Flat_Top_Pivot`、`VCP_Coil`（僅在 `Close > EMA20 > SMA50` 條件下標記）。
+  * **`vcp_coil_launchpad` 平行入口**：`Stage 2`、無 `Failed_EP` / `High_Vol_Watch` / `MERGER_PIN_RISK`、`RS3M >= 82`、`EMA10 > EMA20 > SMA50`、`Dist_EMA10 >= -2.0%`、`Ext_EMA10_ADR <= 0.85`、`VCP_Score >= 74`、`Stop <= 8.0%` 且 `<= 1.40 ADR`。
+* **新欄位與 39 欄全市場底表**：新增 `Dist_SMA20`（距 20 天均線 `%`）及 `M_Rank`（含 `5DΔ` 動能排名加速）；並由 `market_structure.py:compute_universe_screener` 輸出 **39 欄 `COLUMNS_V63`** 至 `latest/universe_screener.json`（同步至戰情室 `data/universe_screener.json`，覆蓋約 `3,638` 隻流動美股供 Tab 03 TradingView 風格自選 Screener 即時過濾）。
+
+### 4. 七大強制風控護欄與評分體系
 
 1. **財報黑窗 (`Earnings Guard`)**：`Days_To_Earnings <= 5` 禁開新倉；`<= 7–10` 日或 `EarningsCal_Unverified` 標警。
 2. **併購鎖價過濾 (`MERGER_PIN_RISK`)**：`Base_Days >= 4`、`5D Span <= 1.15%` 且 `VCP_Ratio <= 0.18` 隔離。
@@ -171,23 +184,27 @@ flowchart LR
 
 ---
 
-## 五、AI Paper Trading Lab (`v3.5`) 雙帳本、三層漏斗與 Sprint B 模組
+## 五、AI Paper Trading Lab (`v3.5`) 雙帳本、`GATE-08 V2.7_OPTION_A` 三層漏斗與 Sprint B 模組
 
 ### 1. 雙帳本定位釐清（嚴禁混淆）
 
 | 帳本檔案 | 所屬腳本 | 定位與結算邏輯 |
 | :--- | :--- | :--- |
-| **`data/paper_ledger.csv`**<br>*(別名：`Signal_Benchmark_Ledger`)* | `qm_momentum_screener_v2.4.py` | **純量化訊號基準帳本**：支援 `BUY_STOP` 與 **`RECLAIM_ZONE`**，追蹤全市場 Tier S/A 訊號之 `-1R / +2R / 20D` 表現；亦為 **`PORTFOLIO·3` 客觀後備源（近 10 筆突破跟進率）** 及 **B2 五軌冷熱配額器（近 20 筆滾動期望值）** 之唯一權威數據源 |
+| **`data/paper_ledger.csv`**<br>*(別名：`Signal_Benchmark_Ledger`)* | `qm_momentum_screener_v2.4.py` | **純量化訊號基準帳本**：支援 `BUY_STOP` 與 **`RECLAIM_ZONE`**，追蹤全市場 Tier S/A 訊號之 `-1R / +2R / 20D` 表現；亦為 **`BREAKOUT·3`（`GATE-08 V2.7_OPTION_A` 主引擎：近 `3..18` 交易日成熟突破兌現率）** 及 **B2 五軌冷熱配額器（近 20 筆滾動期望值）** 之唯一權威數據源 |
 | **`data/ledger/trade_ledger.csv`**<br>*(Drive：`Paper_Ledger_LATEST.csv` / 別名：`Paper_Portfolio_Ledger`)* | `paper_lab_engine.py` (`v3.5`) | **AI 獨立審核實戰模擬倉（`$100,000`）**：新增 `exit_profile`（**B3**：`A` 2R 減半+10EMA / `B` D3–5 1.5R 1/3+10/20SMA / `C` Martin 9/21EMA+高潮派發）、**B4 單一主題熱度上限 `<= 0.80%` 及 `GAP STRESS (1.5x Clean_ADR)`**、連輸減半剎車與三類 Process Violation Codes，平行輸出 **`Shadow Exit A/B/C`** |
 | **`futu-trading-journal`** | `journal/ai_hook.py` (`RuleOnlyReviewer`) | **富途實盤 FIFO 紀律審計**：自動標記五類違規代碼，並直接連結 **`08_Trader_Coach_Lab.ipynb`（Colab 個人交易教練室）** 作週末痛點診斷 |
 
-* **三層單向風控決策漏斗（`decision_funnel_v59`）**：
-  * **Layer 1（`GATE-08 V2.6` 最高否決權）**：`BREADTH·2` 或 `MOMENTUM·1` 紅鎖 → `0 新單`；琥珀 `CONDITIONAL` / `RESOLVING` 或 `PORTFOLIO·3` 煞車 → 禁追 `BUY_STOP` / `QM_Launchpad`，僅回踩/EP `<= 0.25%`；`MOMENTUM·1` 5D 補跌黃燈 → 暫停 `QM_Launchpad` (`<= 0.50%`)。
+* **三層單向風控決策漏斗（`decision_funnel_v59` / `GATE-08 V2.7_OPTION_A`）**：
+  * **Layer 1（`GATE-08 V2.7_OPTION_A` 最高否決權）**：
+    * **`BREADTH·2`**：維持 252D 淨新高門檻（`<-4.0%` `RED_LOCK`；`-4.0% ~ -2.0%` 僅新低收斂 **AND** `UP4 > DN4` 亮 `CONDITIONAL`；重開 `-2.0% ~ -1.0%` 且 `>SMA20 < 35%` 亮 `RESOLVING`）。
+    * **`MOMENTUM·1`**：維持 756D `P_3Y <= 5` 鎖紅閘 / `>= 12` 解封 ＋ `Mom_Spread_5D <= -3.5%` 琥珀補跌 `AMBER_CATCHDOWN`。
+    * **`BREAKOUT·3`（`OPTION_A_V27` 升級取代舊版 `PORTFOLIO·3` 主閘）**：對 `data/paper_ledger.csv` 近 **`3..18` 交易日成熟**之已觸發 Tier S/A 訊號逐日因果檢驗（觸及 `Hard_Stop_Price` 或收市 `< -0.5R` 計為失敗）；樣本 **`>= 12`** 時，**連續 `2` 日失敗率 `>= 60.0%`** 鎖定 `RED_LOCK`（單日 `>= 60.0%` 亮 `AMBER_WARN`），須回落至 **`< 45.0%`** 始解封；樣本 `< 12` 亮暗灰 `STANDBY`（若已鎖定則維持鎖定直至達標解封）。舊版私密倉潛水計數僅保留於前端個人參考，不再作為全系統第三核主閘。
+    * **頂層裁決**：`G1` 或 `G2` `RED_LOCK`、或 `G1+G3` / `G2+G3` 雙鎖 → **`HARD_LOCK`**（`0 新單`）；`G1` `CONDITIONAL`/`RESOLVING` → **`CONDITIONAL`**；單獨 `G3` `RED_LOCK` → **`PORTFOLIO_BRAKE`**；`G2` `AMBER_CATCHDOWN` → **`RESTRICTED`**（以上三者均禁 `BUY_STOP` / `QM_Launchpad`，僅容許回踩 `RECLAIM_ZONE` / EP）；全綠 → **`OPEN`**。
   * **Layer 2（Regime Score + `5D Ratio` + Dual Breadth）**：基本風險檔 `0.0 / 0.25 / 0.50 / 0.75%`，遇背離或領頭股收縮降一檔。
   * **Layer 3（乘數與碎單硬下限 `Min_Risk_Floor = 0.15%`）**：套用連輸 `0.5x` 乘數後低於 `0.15%` 標記 `SKIP_DUST_SIZE`；唯獨 `0.25% × 0.5 = 0.125%` 時，**`Tier S` 保底鎖定 `0.15%` 破冰試水單**防死鎖。
 * **B1 尾市 `RECLAIM_ZONE` 確認雷達（`15:40 ET`）**：`paper_lab_engine.py --phase reclaim_radar`（`.github/workflows/intraday_reclaim_radar.yml`）及 Cloudflare Worker `scheduled()` 雙支援，確認觸區、`>VWAP`、`DCR >= 0.50`、`Dist_LoD <= 3.5%` 後自動推播 Telegram 戰術卡片。
 * **B2 五軌冷熱動態配額器（`track_allocator_v59`）**：期望值 `>= +0.25R` → `🔥 HOT TRACK`（優先分配名額）；樣本 `>= 10` 且 `<= -0.25R` → `❄️ COLD TRACK`（每日限最多 1 張 Tier S 試水）。
-* **Excel 完整分頁結構**：Screener `v2.4` 輸出 **13 個分頁**（新增 **`Martin_Luk_Pullback`** 分頁於 `Delayed_EP` 之後）；Paper Lab `v3.5` 補入 **5 個分頁**，合共 **18 個分頁**存為 `QM_Screener_LATEST.xlsx`。
+* **Excel 完整分頁結構**：Screener `v2.4.1` 輸出 **13 個分頁**（含 **`Martin_Luk_Pullback`** 分頁於 `Delayed_EP` 之後）；Paper Lab `v3.5` 補入 **5 個分頁**，合共 **18 個分頁**存為 `QM_Screener_LATEST.xlsx`。
 * **雲端同步備援規則**：若早上 `08:21 HKT` 前雲端記憶包尚未更新至最新美股收市日，AI 審核時須以 Google Finance 核實持倉／候選股收市價，並以 `Stockbee Market Monitor 2026` 補齊寬度數據。
 
 ### 2. 每日戰報 PDF (`QM_Daily_Report_YYYYMMDD.pdf`) 與 Pro K 線圖規範
@@ -197,18 +214,16 @@ flowchart LR
 
 ---
 
-## 六、Tactical War Room `V5.9` 網站前端設計與互動規範
+## 六、Tactical War Room `V6.3.1` 網站前端設計與互動規範
 
-* **語言與品牌主題**：香港繁體中文（粵語實戰白話提示）；暗橄欖黑金 HUD（`#070C09` / `#0C1510` / `#243B2E` / `#C9A24D` / `#FF2A5F`）；統一原創品牌 **`08 TACTICAL UNIT`**。
+* **語言與品牌主題**：香港繁體中文（粵語實戰白話提示）；暗橄欖黑金 HUD 戰損風（`#070C09` / `#0C1510` / `#243B2E` / `#C9A24D` / `#FF2A5F`）；統一原創品牌 **`08 TACTICAL UNIT`**。
 * **版權與合規紅線**：**嚴禁出現任何動漫作品、組織或角色商標名稱**；禁用原生 `alert()`；零個人持倉寫入公開 JSON；手機輸入框強制 `16px`、適配 `320px–360px`；Pine Script v5 零縮排。
-* **V5.9 升級重點（`GATE-08 V2.6` + Chart UI 2.0 + 教學動畫 + B5）**：
-  * **`GATE-08 V2.6` 三核開倉審議台**：新增 `BREADTH·2` 方向性分軌緩衝＋遲滯、`MOMENTUM·1` 756D `P5/P12` 遲滯＋5D 補跌黃燈、`PORTFOLIO·3` 消滅 `0/0` 假藍燈（不足 4 隻私密倉時自動接駁 Signal Benchmark Ledger，`<4` 樣本顯示暗灰 `STANDBY`）、`AUX_G4` 三態化、底部統一 `[BREADTH·2]/[MOMENTUM·1]/[PORTFOLIO·3]`，並加入 **CRT 紅青殘影入侵抖動層（播畢即停，零耗電不擋數字）**。
-  * **Chart UI 2.0（`#shared-chart-section`）**：右側籌碼峰專屬緩衝走廊（最新 K 線自動靠左，零重疊）、右軸標籤去重與關掉均線/成交量牌仔、6 層頂欄濃縮為 2 列＋3 粒一鍵套裝（`乾淨裸K / 籌碼支阻 / 動能全開`）、**視覺紅綠盈虧框 (`-1R / +2R / +3R`)**、**`⚡ EP` 錨點與 `📅 財報` 旗仔**、**`🩺 一鍵體檢`（5 燈白話評估）** 及 **`⇥ 歸位`**。
-  * **Desktop P.1 / P.2 原位懸浮大圖**：捲動離開頂部圖表後點擊任何 Ticker 原位彈出 HUD 大圖艙，`Esc` / `✕` 收起 1px 唔走位。
-  * **「③ 行業動力」新手白話化＋全欄位排序＋四象拉桿**：頂部一句話資金總結、白話標籤（`主力熱炒 / 資金偷步 / 高位退潮 / 避險防守`）、主表與子行業表全欄位點擊排序 (`▲/▼`)、子行業直出代表股看圖掣、4 週軌跡時間拉桿。
-  * **RRG 除錯與教學級軌跡動畫**：修正 `_rolling_z_100` 波動率下限 (`sd_eff = max(sd, 0.0075)`) 杜絕 `VOO` 雜訊亂跳；加入 `RSP` / `IWM` 對照；新增 **Tab 01 20D 買沽戰線拉桿**、**Tab 02 12W 期貨大戶換手回放**、**Tab 04 三層漏斗水流閥門與曝險指針動畫**。
-  * **實戰訓練與安檢工具**：**`🚦 20 秒落單安檢門 + 富途掛單小抄`** 及 **B5 `🎯 盲測訓練艙`**（隱藏代號與日期、載入真實歷史 `GATE-08` 狀態、逐支 K 線開獎推進 20 日）。
-  * **Tab 03 / Tab 04**：新增 **B2 `🔥 HOT / ❄️ COLD` 軌道徽章**、**B3 `Exit A/B/C` 標籤**、**B4 單一主題 `0.80%` 熱度條** 與 **`GAP STRESS (1.5x ADR)`**。
+* **V6.0–V6.3.1 升級重點（`GATE-08 V2.7_OPTION_A` + OpenRouter T2 + 自選 Screener + Chart 2.5 精修）**：
+  * **`GATE-08 V2.7_OPTION_A` 三核開倉審議台**：`BREADTH·2`（方向性緩衝＋遲滯）、`MOMENTUM·1`（756D `P5/P12`＋5D 補跌黃燈）、升級 **`BREAKOUT·3`**（20D 突破兌現率遲滯引擎＋`gate3_backtest_summary.json` 回測對照面板）、`AUX_G4` 三態，含 CRT 紅青殘影入侵抖動層（播畢即停）。
+  * **V6.0 Theme Atlas 與實戰工具**：41 個三層主題、`data/ticker_cards.json` 迷你燭卡、5 點 `quad_trail` 順時針四象圖動畫與白話生命週期時鐘、系統成績表（`signal_ledger.json`）、錯誤鏡（`localStorage`）、60 秒任務簡報、時光機回放、紅隊 Prompt 複製及 B5 歷史盲測訓練艙。
+  * **V6.2 實戰可視化與 OpenRouter T2 情報**：以 **90D 雙口徑寬度×4% 脈衝 SVG** 與 **11 板塊健康矩陣** 取代舊虛線與 20D 拔河回放；HUD 戰損風視覺（`assets/bg_*.jpg`＋換頁轉場閃光＋3 張實戰圖解卡）；OpenRouter T2 徽章：三模型紅隊淡友觀點、催化劑標籤＋SEC EDGAR 攤薄警號、Vision `A+–C` 圖表評級、Drive **報告點名成績表 (`report_calls_ledger.json`)** 與每週 AI 策略備忘。
+  * **V6.3 TradingView 風格自選 Screener 與 BGM Deck**：Tab 03 支援全市場 `~3,638` 隻流動美股即時過濾（`RS Rating`、`距20天線%`、`VCP_Score`、`Tight_Pattern`、`M_Rank`、無限動態條件規則、儲存自訂配方、`Table ⇄ Card`、`↑/↓` `J/K` 鍵盤切股、1R `LOD / 5D低 / 1×ATR` 風險計算機）；左下角持久化多軌 IndexedDB MP3 `BGM Deck`（含語音自動壓低音量，`assets/bgm/playlist.json`）。
+  * **V6.3.1 圖表與雙艙 UI 精修**：LW Charts `5.0.8` 原生多窗格＋`syncRsPaneLifecycle()` 動態銷毀空白 RS 副圖（零殘影細縫）、`ResizeObserver` 動態 `--hdr-h`、雙艙 3 欄可拖曳比例（`30%–72%`，`#v63-split-resizer`）兼 `大圖(40) / 平衡(55) / 寬表(66)` 一鍵切換、換分頁與切股自動歸頂、統一真全屏 `setChartFullscreen(on)` 單一 `✕ 退出全屏` 按鈕、頂部獨立不擋 K 線之 `#chart-hud-strip`（含 OHLC、可摺疊 `MA值 ▴/▾`、VPVR 與財報提示）。
   * **Cloudflare Worker (`cloudflare_worker.js`)**：支援 `?mode=reclaim_radar` 及 `scheduled()` `15:40 ET` 尾市雷達推播。
 
 ---
@@ -240,18 +255,19 @@ flowchart LR
   2. **`bentrade9527@gmail.com`**：英文摘要 ＋ PDF ＋ 英文播音稿 `.txt`
   * **強制置頂連結**：每封電郵正文最上方必須附互動戰情室直達連結 `https://logg1314.github.io/us-momentum-daily/`。
 * **Drive 報告歸檔與對話交付**：日常研究報告資料夾只上傳 PDF、`.txt` 播音稿及 `.xlsx`（不將日常報告草稿 `.md` 混入共用報告夾，且永不覆寫歷史戰報）；對話回覆保持精簡廣東話實戰風格（頂部附檔案標籤與連結 ＋ 3 點核心市況 ＋ 焦點標的實戰表；大改動交付完整檔案，小改動給精簡補丁，不貼長篇刷屏代碼）。
+* **戰報點名自動覆盤連動**：每日與 16 圖動能報告點名股由戰情室 `data/report_calls_ledger.json`（「報告點名成績表」）自動索引追蹤 `T+5 / T+10 / T+20 vs SPY` 勝率與超額回報，供客觀檢討。
 
 ---
 
 ## 八、Antigravity / GitHub 聯動開發與部署工作流
 
 1. **跨模組聯動檢查（單一母本 SSOT）**：
-   * 選股與結算端：`logg1314/qm-screener-auto`（`qm_momentum_screener_v2.4.py`、`market_structure.py`、`paper_lab_engine.py v3.5`、`sync_docs_ssot.py`、`daily_qm_screener.yml`、`intraday_reclaim_radar.yml`）
-   * 戰情室數據端：`logg1314/us-momentum-daily`（`update_report.py`、`daily_update.yml`）
+   * 選股與結算端：`logg1314/qm-screener-auto`（`qm_momentum_screener_v2.4.py`、`market_structure.py`、`event_memory.py`、`weekly_stage.py`、`martin_luk.py`、`paper_lab_engine.py v3.5`、`backtest_gate3_alternatives.py`、`sync_docs_ssot.py`、`daily_qm_screener.yml`、`intraday_reclaim_radar.yml`）
+   * 戰情室數據端：`logg1314/us-momentum-daily`（`update_report.py`、`daily_update.yml`、`data/universe_screener.json`、`data/industry_sector_map.json`、`data/report_calls_ledger.json`、`data/gate3_backtest_summary.json`、`data/ticker_cards.json`、`data/signal_ledger.json`、`assets/bgm/playlist.json`）
    * 戰情室前端：`logg1314/us-momentum-daily/index.html`（修改 JS 後須通過 Node `vm.Script` 語法校驗且 0 `alert()` / 0 版權字眼）
    * 即時代理與雷達：`cloudflare_worker.js`
    * 個人教練研究室：`notebooks/08_Trader_Coach_Lab.ipynb`（Drive `Trading_總庫/`）
-2. **文件單一真相自動同步**：只修改母本 `qm-screener-auto/SYSTEM_BRAIN.md`，完成後執行 `python3 sync_docs_ssot.py --sync-drive` 自動同步 `us-momentum-daily` 與 Google Drive（保留原 File ID），並歸檔舊版過渡文件至 `00_QM_AI_Markdown_Archive`。
+2. **文件單一真相自動同步**：只修改母本 `qm-screener-auto/SYSTEM_BRAIN.md`，完成後執行 `python3 sync_docs_ssot.py --sync-drive` 自動同步 `us-momentum-daily` 與 Google Drive（保留原 File ID；三份子說明書由正則單一替換 SSOT V6.3.1 提示橫額，零重複堆疊）。
 3. **雙對話線協作**：系統開發線負責引擎、Actions、前端 UI 與 `SYSTEM_BRAIN.md` 維護；實盤覆盤與每週診斷善用 `08_Trader_Coach_Lab.ipynb` 避免情緒化改參數。
 4. **V6.0 戰情升級與系統改動鐵律（審計員準則）**：
    * **Part ③ 重製 & Theme Atlas**：41 個三層主題（種子股 ∪ `summary_kw` ∪ 63 日相關性 ≥ `0.30` 去雜訊）＋ `data/ticker_cards.json` 懶載入迷你陰陽燭卡 ＋ 5 點 `quad_trail` 順時針四象圖動畫與旁白 ＋ 白話指標（`真強定撞彩` / `近期油門`）＋ **生命週期時鐘**（萌芽/加速/擠迫/衰退）。
