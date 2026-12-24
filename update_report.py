@@ -29,13 +29,22 @@ API_KEY = os.environ.get("MASSIVE_API_KEY", "").strip()
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 OPENROUTER_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "").strip()
+OPENROUTER_FALLBACK_MODEL = os.environ.get("OPENROUTER_FALLBACK_MODEL", "").strip()
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_FALLBACK_MODELS = (
-    "nvidia/nemotron-3.5-lightning:free",
-    "z-ai/glm-5.3:free",
-    "openrouter/free",
+    "qwen/qwen3.8-flash",
+    "z-ai/glm-5.3-flash",
+    "qwen/qwen3.7-flash",
 )
-_LLM_STATS = {"provider": "none", "calls": 0, "ok": 0, "last_model": ""}
+_LLM_STATS = {
+    "provider": "none",
+    "calls": 0,
+    "ok": 0,
+    "last_model": "",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cost_usd": 0.0,
+}
 _LLM_CIRCUIT_OPEN = False
 _LLM_LAST_CALL_TS = 0.0
 _LLM_BUDGET_SECS = 150.0
@@ -45,6 +54,13 @@ _LLM_FAIL_STREAK = 0
 
 def has_llm_key():
     return bool(OPENROUTER_KEY or GEMINI_KEY)
+
+
+def is_paid_openrouter_active():
+    if not OPENROUTER_KEY:
+        return False
+    target = OPENROUTER_MODEL or OPENROUTER_FALLBACK_MODELS[0]
+    return (":free" not in target.lower()) and (target.lower() != "openrouter/free")
 DRIVE_BRIDGE_URL = os.environ.get("DRIVE_BRIDGE_URL", "").strip()
 PAPER_BRIDGE_URL = os.environ.get("PAPER_BRIDGE_URL", "").strip()
 PAPER_SHEET_ID = os.environ.get("PAPER_SHEET_ID", "1jJ7GDm2wqs80Qs1BApVnGryVpa_TvsGV7f8x3Oq3-bs").strip()
@@ -309,7 +325,7 @@ def _extract_openrouter_text(resp):
 
 
 def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, system_prompt=None):
-    """Unified LLM helper: OpenRouter (primary, HK no-VPN free tier) with wall-clock deadline & Gemini fallback."""
+    """Unified LLM helper: HK-safe OpenRouter (paid primary or free override) with wall-clock deadline & Gemini fallback."""
     global _LLM_CIRCUIT_OPEN, _LLM_LAST_CALL_TS, _LLM_ELAPSED_SECS, _LLM_FAIL_STREAK
     if _LLM_CIRCUIT_OPEN or not has_llm_key():
         return ""
@@ -320,10 +336,17 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
 
     if OPENROUTER_KEY:
         _LLM_STATS["provider"] = "openrouter"
-        # Cap at 2 attempts per call because OpenRouter counts failed attempts toward the 50/day free cap.
-        raw_candidates = ([OPENROUTER_MODEL, "openrouter/free"] if OPENROUTER_MODEL else list(OPENROUTER_FALLBACK_MODELS[:2]))
+        primary_m = OPENROUTER_MODEL or OPENROUTER_FALLBACK_MODELS[0]
+        primary_low = primary_m.lower()
+        primary_is_free = (":free" in primary_low) or (primary_low == "openrouter/free")
+        if OPENROUTER_FALLBACK_MODEL:
+            secondary_m = OPENROUTER_FALLBACK_MODEL
+        elif primary_is_free:
+            secondary_m = "openrouter/free" if primary_low != "openrouter/free" else OPENROUTER_FALLBACK_MODELS[1]
+        else:
+            secondary_m = OPENROUTER_FALLBACK_MODELS[0] if primary_m == OPENROUTER_FALLBACK_MODELS[1] else OPENROUTER_FALLBACK_MODELS[1]
         models = []
-        for m in raw_candidates:
+        for m in (primary_m, secondary_m):
             ms = str(m or "").strip()
             if ms and ms not in models:
                 models.append(ms)
@@ -344,24 +367,35 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
             "X-Title": "Tactical War Room",
         }
         fatal_markers = ("free-models-per-day", "per-day", "daily", "insufficient", "credits", "quota", "invalid api key", "unauthorized")
+        est_rates = {
+            "qwen/qwen3.8-flash": (0.15, 0.47),
+            "z-ai/glm-5.3-flash": (0.075, 0.25),
+            "qwen/qwen3.7-flash": (0.03, 0.13),
+        }
 
         for idx, model_id in enumerate(models):
             if idx > 0 and _LLM_ELAPSED_SECS >= _LLM_BUDGET_SECS:
                 break
+            is_free_model = (":free" in model_id.lower()) or (model_id.lower() == "openrouter/free")
+            min_gap = 1.5 if is_free_model else 0.4
             if _LLM_LAST_CALL_TS > 0:
-                wait_s = 1.5 - (time.time() - _LLM_LAST_CALL_TS)
+                wait_s = min_gap - (time.time() - _LLM_LAST_CALL_TS)
                 if wait_s > 0:
                     time.sleep(wait_s)
             _LLM_STATS["calls"] += 1
             _LLM_LAST_CALL_TS = time.time()
-            # Cap reasoning effort to low + bound max_tokens so free reasoning models return fast without hanging on keep-alives.
             payload = {
                 "model": model_id,
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max(1200, int(max_tokens or 3200)),
-                "reasoning": {"effort": "low"},
             }
+            if is_free_model:
+                payload["reasoning"] = {"effort": "low"}
+            else:
+                payload["reasoning"] = {"enabled": False}
+                if expect_json:
+                    payload["response_format"] = {"type": "json_object"}
             t0 = time.monotonic()
             try:
                 res = http_json(OPENROUTER_URL, payload=payload, headers=headers, retries=1, timeout=35, wall_timeout=35)
@@ -378,13 +412,17 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                 ):
                     _LLM_CIRCUIT_OPEN = True
                     return ""
-                if e.code == 400 and "reasoning" in low_err and (_LLM_ELAPSED_SECS + (time.monotonic() - t0)) < _LLM_BUDGET_SECS:
-                    payload_no_reas = {k: v for k, v in payload.items() if k != "reasoning"}
+                if e.code == 400 and any(k in low_err for k in ("reasoning", "response_format", "unsupported")) and (_LLM_ELAPSED_SECS + (time.monotonic() - t0)) < _LLM_BUDGET_SECS:
+                    payload_retry = {k: v for k, v in payload.items() if k != "response_format"}
+                    if "reasoning" in low_err:
+                        payload_retry.pop("reasoning", None)
+                    elif not is_free_model:
+                        payload_retry["reasoning"] = {"effort": "low"}
                     t1 = time.monotonic()
                     try:
-                        res = http_json(OPENROUTER_URL, payload=payload_no_reas, headers=headers, retries=1, timeout=30, wall_timeout=30)
+                        res = http_json(OPENROUTER_URL, payload=payload_retry, headers=headers, retries=1, timeout=30, wall_timeout=30)
                     except Exception as e2:
-                        print(f"WARN [OpenRouter {model_id} retry no-reasoning]: {e2}")
+                        print(f"WARN [OpenRouter {model_id} HTTP 400 retry]: {e2}")
                         if idx + 1 < len(models):
                             time.sleep(2.0)
                         continue
@@ -392,12 +430,12 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                         _LLM_ELAPSED_SECS += time.monotonic() - t1
                 else:
                     if idx + 1 < len(models):
-                        time.sleep(2.5)
+                        time.sleep(2.0 if is_free_model else 1.0)
                     continue
             except Exception as e:
                 print(f"WARN [OpenRouter {model_id}]: {e}")
                 if idx + 1 < len(models):
-                    time.sleep(2.0)
+                    time.sleep(2.0 if is_free_model else 1.0)
                 continue
             finally:
                 _LLM_ELAPSED_SECS += time.monotonic() - t0
@@ -411,7 +449,7 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                     _LLM_CIRCUIT_OPEN = True
                     return ""
                 if idx + 1 < len(models):
-                    time.sleep(2.5)
+                    time.sleep(2.0 if is_free_model else 1.0)
                 continue
 
             txt = _extract_openrouter_text(res)
@@ -423,19 +461,33 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                 has_reasoning = bool(msg0.get("reasoning") or msg0.get("reasoning_details"))
                 print(f"WARN [OpenRouter {model_id}]: empty response content (model={res_model}, finish_reason={fin_reason}, has_reasoning={has_reasoning})")
                 if idx + 1 < len(models):
-                    time.sleep(2.0)
+                    time.sleep(2.0 if is_free_model else 1.0)
                 continue
 
             if expect_json and parse_llm_json(txt) is None:
                 print(f"WARN [OpenRouter {model_id}]: unparseable JSON response")
                 if idx + 1 < len(models):
-                    time.sleep(2.0)
+                    time.sleep(2.0 if is_free_model else 1.0)
                     continue
                 break
 
+            usage = res.get("usage") if isinstance(res, dict) and isinstance(res.get("usage"), dict) else {}
+            p_tok = int(usage.get("prompt_tokens") or 0)
+            c_tok = int(usage.get("completion_tokens") or 0)
+            _LLM_STATS["prompt_tokens"] += p_tok
+            _LLM_STATS["completion_tokens"] += c_tok
+            raw_cost = usage.get("cost")
+            used_model = str((res or {}).get("model") or model_id)
+            if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool):
+                _LLM_STATS["cost_usd"] += float(raw_cost)
+            elif not is_free_model and (p_tok > 0 or c_tok > 0):
+                rate = est_rates.get(model_id.lower()) or est_rates.get(used_model.lower())
+                if rate:
+                    _LLM_STATS["cost_usd"] += (p_tok * rate[0] + c_tok * rate[1]) / 1e6
+
             _LLM_FAIL_STREAK = 0
             _LLM_STATS["ok"] += 1
-            _LLM_STATS["last_model"] = str((res or {}).get("model") or model_id)
+            _LLM_STATS["last_model"] = used_model
             return txt
 
         _LLM_FAIL_STREAK += 1
@@ -4018,11 +4070,12 @@ def _extract_domain(url_str):
 
 
 def _batch_generate_cantonese_intros(items):
-    """Generate concise Hong Kong Cantonese business intros in batches of 15 via unified LLM helper."""
+    """Generate concise Hong Kong Cantonese business intros (25/batch on paid OpenRouter, 15/batch on free)."""
     if not has_llm_key() or not items:
         return {}
     results = {}
-    batch_size = 15
+    batch_size = 25 if is_paid_openrouter_active() else 15
+    batch_max_tok = 6000 if batch_size >= 25 else 4500
     filler_re = re.compile(r"^(?:這是一家|該公司是一家|該公司為|該公司主要|該公司|這間公司係|這間公司|本公司)[，,：:\s]*")
     for start_idx in range(0, len(items), batch_size):
         chunk = items[start_idx: start_idx + batch_size]
@@ -4060,7 +4113,7 @@ def _batch_generate_cantonese_intros(items):
             + json.dumps(compact_rows, ensure_ascii=False)
         )
         try:
-            raw_txt = call_llm_text(prompt, expect_json=True, temperature=0.25, max_tokens=4500)
+            raw_txt = call_llm_text(prompt, expect_json=True, temperature=0.25, max_tokens=batch_max_tok)
             parsed = parse_llm_json(raw_txt)
             if not isinstance(parsed, dict):
                 print(f"WARN [Cantonese intros batch {start_idx}]: invalid JSON dict")
@@ -4363,7 +4416,8 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
     if not API_KEY:
         return meta
 
-    # Pass 2: Refresh missing Massive details & queue stub intros (up to 45 LLM upgrades/run)
+    # Pass 2: Refresh missing Massive details & queue stub intros (100/run on paid OpenRouter, 45/run on free)
+    intro_cap = 100 if is_paid_openrouter_active() else 45
     gemini_queue = []
     sic_fallback = {}
     desc_en_map = {}
@@ -4373,10 +4427,10 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
     for tk in ordered_tickers:
         entry = meta[tk]
         is_stub = _is_stub_zh(entry.get("desc_zh"), entry.get("name"), entry.get("desc_src"))
-        wants_gemini = is_stub and (len(gemini_queue) < 45)
+        wants_gemini = is_stub and (len(gemini_queue) < intro_cap)
         has_cached_desc = bool(entry.get("desc_en"))
         needs_ref = (entry.get("mcap_usd") is None) or (not entry.get("domain")) or (wants_gemini and not has_cached_desc)
-        if needs_ref and ref_cnt < 45:
+        if needs_ref and ref_cnt < intro_cap:
             try:
                 url = f"{BASE_URL}/v3/reference/tickers/{urllib.parse.quote(tk)}?apiKey={API_KEY}"
                 res = http_json(url).get("results") or {}
@@ -4437,9 +4491,9 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
             if pe_dates:
                 entry["past_earnings"] = _merge_iso_dates(entry.get("past_earnings"), pe_dates)
 
-    # Pass 3: Batch generate Cantonese intros (15 tickers/call, up to 3 calls = 45 tickers)
+    # Pass 3: Batch generate Cantonese intros (4x25=100 on paid OpenRouter, 3x15=45 on free)
     if gemini_queue and has_llm_key():
-        generated = _batch_generate_cantonese_intros(gemini_queue[:45])
+        generated = _batch_generate_cantonese_intros(gemini_queue[:intro_cap])
         for sym, zh in generated.items():
             if sym in meta and zh and not _is_stub_zh(zh, meta[sym].get("name"), "ai"):
                 meta[sym]["desc_zh"] = zh
@@ -5019,6 +5073,13 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
+    llm_extra = ""
+    if _LLM_STATS["calls"] > 0:
+        llm_extra = (
+            f", model={_LLM_STATS['last_model'] or 'none'}, "
+            f"tok={_LLM_STATS['prompt_tokens']}+{_LLM_STATS['completion_tokens']}, "
+            f"cost=${_LLM_STATS['cost_usd']:.4f}"
+        )
     print(
         f"SUCCESS: V6.1 built! health={health_status}, breadth={breadth_source}, "
         f"gates2y={gh_2y_cnt}, ind_qt={ind_qt_cnt}/{len(industry_momentum_out.get('industries') or [])}, "
@@ -5026,7 +5087,7 @@ def main():
         f"rs_bench={rs_benchmarks_out.get('source', 'none')}(n1m={rs_benchmarks_out.get('n_1m', 0)},n3m={rs_benchmarks_out.get('n_3m', 0)},n6m={rs_benchmarks_out.get('n_6m', 0)}), "
         f"ledger_days={len(signal_ledger_out.get('days') or {})}, "
         f"summary={os.path.getsize(SUMMARY_FILE)/1024:.1f}KB, paper={'OK' if paper_data else 'NONE'}, "
-        f"llm={_LLM_STATS['provider']}({_LLM_STATS['ok']}/{_LLM_STATS['calls']})."
+        f"llm={_LLM_STATS['provider']}({_LLM_STATS['ok']}/{_LLM_STATS['calls']}{llm_extra})."
     )
 
 
