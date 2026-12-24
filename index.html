@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TACTICAL WAR ROOM V6.2 · 08 TACTICAL UNIT 動能戰情終端</title>
+  <title>TACTICAL WAR ROOM V6.3 · 08 TACTICAL UNIT 動能戰情終端</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23070C09' stroke='%23E5C158' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23E5C158' font-family='monospace' font-weight='900' font-size='16'%3E08%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
@@ -1116,6 +1116,67 @@
       .v60-story-prog-fill { transition: none; }
       .v60-ticker-card:hover { transform: none; }
     }
+    /* V6.3 TradingView-Style Custom Screener Table, BGM Deck EQ, 1R Quick-Stop Pills */
+    #v63-bgm-eq.eq-playing .eq-bar { animation: v63EqPulse 0.9s ease-in-out infinite; }
+    #v63-bgm-eq .eq-bar:nth-child(2) { animation-delay: 0.18s; }
+    #v63-bgm-eq .eq-bar:nth-child(3) { animation-delay: 0.36s; }
+    #v63-bgm-eq .eq-bar:nth-child(4) { animation-delay: 0.54s; }
+    @keyframes v63EqPulse { 0%,100%{height:4px;opacity:0.45;} 50%{height:13px;opacity:1;} }
+    .v63-uni-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 11px; }
+    .v63-uni-table thead th {
+      position: sticky; top: 0; z-index: 4;
+      background: #0b1410; color: #cbd5e1;
+      border-bottom: 1px solid #2a4637;
+      padding: 6px 6px; white-space: nowrap; cursor: pointer;
+      user-select: none; font-weight: 800; text-align: right;
+    }
+    .v63-uni-table thead th:first-child,
+    .v63-uni-table thead th:nth-child(2) { text-align: left; }
+    .v63-uni-table thead th:hover { color: #E5C158; background: #102018; }
+    .v63-uni-table thead th.sort-active { color: #E5C158; border-bottom-color: #E5C158; }
+    .v63-uni-table tbody td {
+      padding: 5px 6px; border-bottom: 1px solid #16241d;
+      white-space: nowrap; text-align: right; vertical-align: middle;
+    }
+    .v63-uni-table tbody td:first-child,
+    .v63-uni-table tbody td:nth-child(2) { text-align: left; }
+    .v63-uni-table tbody tr { transition: background-color 0.12s ease; }
+    .v63-uni-table tbody tr:hover { background: rgba(201,162,77,0.10); }
+    .v63-uni-table tbody tr.target-locked {
+      background: rgba(201,162,77,0.18) !important;
+      box-shadow: inset 3px 0 0 #E5C158;
+    }
+    .v63-uni-table thead th.v63-sticky-col,
+    .v63-uni-table tbody td.v63-sticky-col {
+      position: sticky; left: 0; z-index: 3; background: #08110c;
+    }
+    .v63-uni-table thead th.v63-sticky-col { z-index: 5; background: #0b1410; }
+    .v63-uni-table tbody tr:hover td.v63-sticky-col { background: #131c14; }
+    .v63-uni-table tbody tr.target-locked td.v63-sticky-col { background: #1d2013; }
+    .v63-stop-pill.stop-active {
+      border-color: #E5C158 !important; color: #E5C158 !important;
+      background: rgba(201,162,77,0.22) !important;
+    }
+    .v63-chip-active {
+      background: rgba(201,162,77,0.28) !important;
+      border-color: #E5C158 !important;
+      color: #fde68a !important;
+    }
+    .v63-flag-pill {
+      display: inline-block; padding: 0 4px; margin-right: 2px;
+      border-radius: 2px; font-size: 9px; font-weight: 800;
+      line-height: 14px; border: 1px solid #243B2E; background: #0c1712; color: #cbd5e1;
+    }
+    .v63-filter-box {
+      background: #08100c; border: 1px solid #1e3328;
+      border-radius: 3px; padding: 6px 8px;
+    }
+    .v63-num-inp {
+      width: 58px; padding: 2px 4px; font-size: 11px;
+      background: #050a08; border: 1px solid #243B2E; border-radius: 2px;
+      color: #f1f5f9; outline: none;
+    }
+    .v63-num-inp:focus { border-color: #E5C158; }
   </style>
 </head>
 <body class="simple-mode antialiased selection:bg-amber-500/30 pb-20 sm:pb-4">
@@ -1163,11 +1224,69 @@
       <button type="button" data-rail-jump="mod-4" class="v62-rail-btn" title="雙軌風控計算機"><span>🧮</span><span class="v62-rail-lbl">風控</span></button>
     </div>
     <div class="flex flex-col items-center gap-1.5">
+      <button type="button" id="rail-btn-bgm" class="v62-rail-btn relative" title="🎵 背景音樂 BGM Deck (支援多首 MP3 上載)"><span>🎵</span><span class="v62-rail-lbl">音樂</span><span id="rail-bgm-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span></button>
       <button type="button" id="rail-btn-scorecard" class="v62-rail-btn" title="📊 戰報點名成績表 & 信號帳本"><span>📊</span><span class="v62-rail-lbl">成績</span></button>
       <button type="button" id="rail-btn-weekly" class="v62-rail-btn" title="📅 每週 AI 深度策略備忘"><span>📅</span><span class="v62-rail-lbl">週策</span></button>
       <button type="button" id="rail-btn-guide" class="v62-rail-btn" title="📘 新手戰術圖解"><span>📘</span><span class="v62-rail-lbl">教學</span></button>
     </div>
   </nav>
+
+  <!-- V6.3 Persistent Multi-Track MP3 Background Music Deck (IndexedDB Private Playlist) -->
+  <aside id="v63-bgm-deck" class="hidden fixed bottom-16 sm:bottom-4 left-3 xl:left-[64px] z-[95] w-[332px] max-w-[92vw] rounded-[4px] bg-[#070C09]/96 backdrop-blur-md border border-[#C9A24D]/75 shadow-[0_12px_40px_rgba(0,0,0,0.85)] font-mono-hud text-xs">
+    <div class="flex items-center justify-between px-3 py-2 border-b border-[#243B2E] bg-[#0b1310]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="v63-bgm-eq" class="inline-flex items-end gap-[2px] h-3.5 shrink-0" aria-hidden="true">
+          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+        </span>
+        <span class="text-[#E5C158] font-extrabold tracking-wider truncate">BGM DECK · 戰場音軌</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="v63-bgm-synth-btn" class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] text-slate-300 hover:text-[#E5C158]" title="切換 Web Audio 環境低頻合成音 (無 MP3 亦可播放)">環境音</button>
+        <button type="button" id="v63-bgm-close" class="text-slate-400 hover:text-white px-1 font-bold" title="收合音樂艙 (不中斷播放)">✕</button>
+      </div>
+    </div>
+    <div class="p-3 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div id="v63-bgm-now-title" class="text-slate-100 font-bold truncate">尚未載入音軌 · 可上載 MP3</div>
+          <div id="v63-bgm-now-meta" class="text-[10px] text-slate-400 truncate">儲存在瀏覽器本機 IndexedDB · 跨分頁連續播放</div>
+        </div>
+        <span id="v63-bgm-duck-pill" class="hidden px-1.5 py-0.5 rounded-[2px] bg-amber-950/80 border border-amber-500/60 text-[10px] text-amber-200 shrink-0">避讓中</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="v63-bgm-seek" type="range" min="0" max="100" value="0" step="0.5" class="flex-1 h-1.5 accent-[#E5C158] cursor-pointer bg-[#132019]" />
+        <span id="v63-bgm-time" class="text-[10px] text-slate-300 min-w-[66px] text-right">0:00 / 0:00</span>
+      </div>
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1">
+          <button type="button" id="v63-bgm-prev" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 hover:border-[#C9A24D]" title="上一首">⏮</button>
+          <button type="button" id="v63-bgm-play" class="px-3 py-1 rounded-[2px] bg-[#C9A24D]/25 border border-[#C9A24D] text-[#E5C158] font-extrabold hover:bg-[#C9A24D]/35" title="播放 / 暫停">▶ 播放</button>
+          <button type="button" id="v63-bgm-next" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 hover:border-[#C9A24D]" title="下一首">⏭</button>
+        </div>
+        <button type="button" id="v63-bgm-loop" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] text-emerald-300 font-bold" title="切換循環模式：列表循環 / 單曲循環 / 隨機">🔁 列表</button>
+        <div class="flex items-center gap-1 w-[82px]">
+          <span class="text-[10px] text-slate-400">🔊</span>
+          <input id="v63-bgm-vol" type="range" min="0" max="1" value="0.35" step="0.02" class="w-full h-1.5 accent-emerald-400 cursor-pointer" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#1c2e24]">
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/50 text-emerald-200 text-[11px] font-bold cursor-pointer">
+          <span>➕ 上載 MP3 (可多選)</span>
+          <input id="v63-bgm-upload" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple class="hidden" />
+        </label>
+        <label class="inline-flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer" title="按大市 Regime (進攻/偵察/防守) 自動切換對應標籤音軌">
+          <input id="v63-bgm-mood-auto" type="checkbox" class="accent-amber-400" />
+          <span>按 Regime 轉歌</span>
+        </label>
+      </div>
+      <div id="v63-bgm-list" class="max-h-[168px] overflow-y-auto space-y-1 pr-0.5"></div>
+      <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-[#16241d]">
+        <span id="v63-bgm-count">0 首 · 私密本機儲存 (不上傳伺服器)</span>
+        <button type="button" id="v63-bgm-clear-all" class="text-rose-400/80 hover:text-rose-300 hidden">清空列表</button>
+      </div>
+    </div>
+    <audio id="v63-bgm-audio" preload="auto" class="hidden"></audio>
+  </aside>
   <!-- Multi-Layer Blast Gate Entrance (Barbed-Wire Mesh + Armor Panels + 08 TRADING 小隊 Patch) -->
   <div id="blast-gate-overlay" aria-hidden="true" title="點擊任意位置跳過開場動畫">
     <div class="bg-wire-panel bg-wire-left"><div class="bg-wire-barbs"></div></div>
@@ -1242,7 +1361,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-slate-100 leading-tight font-mono-hud flex items-center gap-1.5">
               <span>WAR ROOM</span>
-              <span class="hud-gold-text font-bold text-xs">V6.2</span>
+              <span class="hud-gold-text font-bold text-xs">V6.3</span>
               <span class="hidden md:inline text-xs text-slate-400 font-normal">// 08 TACTICAL UNIT</span>
             </h1>
             <p id="header-meta" class="text-[11px] text-slate-400 font-mono-hud truncate">同步數據中...</p>
@@ -1306,6 +1425,7 @@
               <button type="button" id="more-v60-mirror" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-rose-200">🪞 錯誤鏡</button>
               <button type="button" id="more-v62-weekly" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-amber-200">📅 AI 週策備忘</button>
               <button type="button" id="more-v62-guide" class="px-2.5 py-1.5 hud-btn text-xs font-bold text-emerald-200">📘 新手戰術圖解</button>
+              <button type="button" id="more-v63-bgm" class="col-span-2 px-2.5 py-1.5 hud-btn text-xs font-bold text-amber-200">🎵 背景音樂 BGM Deck (多首 MP3)</button>
               <div id="v62-ai-budget-pill" class="col-span-2 px-2 py-1 rounded-[2px] bg-[#070C09] border border-[#243B2E] text-[10px] font-mono-hud text-slate-300 text-center">⚡ AI T2：讀取中...</div>
               <button type="button" id="btn-replay-gate" class="col-span-2 px-2.5 py-1.5 hud-btn text-xs font-bold font-mono-hud text-[#E5C158]">重播開場閘門</button>
             </div>
@@ -1685,9 +1805,14 @@
             </div>
             <div class="mt-1 px-0.5 text-[10px] text-slate-400 font-mono-hud">日線 3 格原生分格 (主圖 / 成交量+PP / 雙 RS 線) · EMA9 白、EMA21 Tiffany藍、EMA50 黃、30週線 藍、SMA200 紅 · E 為業績日</div>
             <div id="v62-dock-1r-bar" class="mt-1.5 px-2.5 py-1.5 rounded-[3px] bg-[#070C09] border border-[#243B2E] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-hud">
-              <span class="text-[#E5C158] font-extrabold">1R 快算</span>
-              <span id="v62-dock-1r-txt" class="text-slate-200 flex-1 min-w-[180px]">風險 $-- → 建議 -- 股 (--% 淨值)</span>
-              <button type="button" id="v62-dock-jump-calc" class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[10px] text-emerald-300 hover:text-white">詳算 ↘</button>
+              <span class="text-[#E5C158] font-extrabold shrink-0">1R 快算</span>
+              <span id="v62-dock-1r-txt" class="text-slate-200 flex-1 min-w-[160px]">風險 $-- → 建議 -- 股 (--% 淨值)</span>
+              <div class="flex items-center gap-1 shrink-0" title="一鍵按目前圖表日線設定止損並重算股數">
+                <button type="button" id="v63-stop-lod" class="v63-stop-pill px-1.5 py-0.5 rounded-[2px] bg-[#132019] hover:bg-rose-950/70 border border-[#243B2E] hover:border-rose-500/60 text-[10px] text-rose-200 font-bold" title="用當日最低價 (LOD) 作止損">LOD</button>
+                <button type="button" id="v63-stop-5d" class="v63-stop-pill px-1.5 py-0.5 rounded-[2px] bg-[#132019] hover:bg-amber-950/70 border border-[#243B2E] hover:border-amber-500/60 text-[10px] text-amber-200 font-bold" title="用近 5 日最低價作止損">5D低</button>
+                <button type="button" id="v63-stop-atr" class="v63-stop-pill px-1.5 py-0.5 rounded-[2px] bg-[#132019] hover:bg-sky-950/70 border border-[#243B2E] hover:border-sky-500/60 text-[10px] text-sky-200 font-bold" title="用入場價減 1x ATR(14) 作止損">1xATR</button>
+                <button type="button" id="v62-dock-jump-calc" class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[10px] text-emerald-300 hover:text-white">詳算 ↘</button>
+              </div>
             </div>
             <div id="v62-chart-t2-strip" class="hidden mt-1.5 p-2.5 rounded-[3px] bg-[#0b1310] border border-[#C9A24D]/45 text-[11px] space-y-1"></div>
           </div>
@@ -2403,7 +2528,7 @@
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-base sm:text-lg font-extrabold text-slate-100">選股結果（4 種買點） <span class="pro-only text-xs font-normal text-slate-400">· QM Screener v2.3.1</span></h2>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-100">選股戰情室 <span class="pro-only text-xs font-normal text-slate-400">· QM v2.4 &amp; 全市場自選 Screener V6.3</span></h2>
               <span id="scr-date-badge" class="px-2 py-0.5 rounded bg-amber-500/20 border border-[#C9A24D]/60 text-amber-300 text-xs font-extrabold">--</span>
             </div>
             <div id="scr-verdict-box" class="mt-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#2a3f36] bg-[#0b1411] inline-flex flex-wrap items-center gap-2">
@@ -2420,31 +2545,243 @@
           </div>
         </div>
 
-        <!-- Theme 聚類條 (一按即篩) -->
-        <div id="scr-theme-pills" class="flex flex-wrap gap-1.5"></div>
-
-        <!-- 戰術分頁 + Tier/形態過濾 (v2.3.1 四軌) -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap bg-[#080e0c] p-1 rounded-[3px] border border-[#22322b] text-xs font-bold">
-            <button type="button" data-scrtab="ALL" class="scrtab-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">全部候選</button>
-            <button type="button" data-scrtab="WEINSTEIN" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Weinstein Early S2</button>
-            <button type="button" data-scrtab="LAUNCHPAD" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">QM Launchpad</button>
-            <button type="button" data-scrtab="MARTIN" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Martin Luk Pullback</button>
-            <button type="button" data-scrtab="QUIET_EP" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Stockbee Quiet EP</button>
-            <button type="button" data-scrtab="DELAYED_EP" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Delayed EP</button>
+        <!-- V6.3 Mode Switcher: Curated QM vs TradingView-Style Custom Screener -->
+        <div class="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-[4px] bg-[#070C09] border border-[#243B2E]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-scrmode-curated" class="px-3 py-1.5 rounded-[3px] bg-amber-500/20 border border-[#C9A24D] text-[#E5C158] text-xs font-extrabold font-mono-hud transition">🎯 五軌宗師精選 (QM v2.4)</button>
+            <button type="button" id="btn-scrmode-custom" class="px-3 py-1.5 rounded-[3px] bg-[#0e1813] border border-[#243B2E] text-slate-300 hover:text-[#E5C158] text-xs font-extrabold font-mono-hud transition flex items-center gap-1.5">
+              <span>🎛️ 自選 Screener (TradingView 自由篩 · 全美股)</span>
+              <span id="v63-uni-count-pill" class="px-1.5 py-0.2 rounded bg-[#16271f] border border-emerald-500/40 text-emerald-300 text-[10px]">--</span>
+            </button>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs font-bold font-mono-hud">
-            <label class="flex items-center gap-1 text-[#E5C158] cursor-pointer"><input id="scr-tier-sa" type="checkbox" class="accent-amber-400" />Tier S/A</label>
-            <label class="flex items-center gap-1 text-emerald-300 cursor-pointer" title="早期轉強: Early Stage 2 或 RS_1M > RS_3M"><input id="scr-f-early" type="checkbox" class="accent-emerald-400" />早期轉強</label>
-            <label class="flex items-center gap-1 text-sky-300 cursor-pointer" title="Inside Day 內包日"><input id="scr-inside-nr7" type="checkbox" class="accent-sky-400" />Inside Day</label>
-            <label class="flex items-center gap-1 text-purple-300 cursor-pointer" title="VCP 縮量窄幅 (VCP<=0.75 或 量縮<=0.75 或 NR7)"><input id="scr-f-vcp" type="checkbox" class="accent-purple-400" />VCP縮量窄幅</label>
-            <label class="flex items-center gap-1 text-[#ffd1dc] cursor-pointer" title="恐慌抗跌分 (RS_1M>=80 + 距Pivot<=8% + 強主題)"><input id="scr-f-panic" type="checkbox" class="accent-rose-400" />恐慌抗跌分</label>
-            <label class="flex items-center gap-1 text-slate-400 cursor-pointer"><input id="scr-hide-ext" type="checkbox" checked class="accent-rose-400" />隱藏 Extended</label>
-            <input id="scr-search" type="text" placeholder="搜尋代號/描述" class="hud-input w-36 sm:w-44 min-w-0 rounded-[3px] px-2.5 py-1 text-xs" />
-          </div>
+          <button type="button" id="btn-curated-view-toggle" class="px-2.5 py-1 rounded-[3px] bg-[#132019] hover:bg-[#182920] border border-[#243B2E] text-xs font-bold font-mono-hud text-slate-200" title="在卡片模式與高密度表格之間切換">🃏 卡片 ⇄ 📋 密集表</button>
         </div>
 
-        <div id="screener-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <!-- MODE A: CURATED 5-TRACK QM SCREENER -->
+        <div id="v63-curated-screener-wrap" class="space-y-4">
+          <!-- Theme 聚類條 (一按即篩) -->
+          <div id="scr-theme-pills" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- 戰術分頁 + Tier/形態過濾 (v2.3.1 四軌) -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap bg-[#080e0c] p-1 rounded-[3px] border border-[#22322b] text-xs font-bold">
+              <button type="button" data-scrtab="ALL" class="scrtab-btn px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">全部候選</button>
+              <button type="button" data-scrtab="WEINSTEIN" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Weinstein Early S2</button>
+              <button type="button" data-scrtab="LAUNCHPAD" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">QM Launchpad</button>
+              <button type="button" data-scrtab="MARTIN" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Martin Luk Pullback</button>
+              <button type="button" data-scrtab="QUIET_EP" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Stockbee Quiet EP</button>
+              <button type="button" data-scrtab="DELAYED_EP" class="scrtab-btn px-2.5 py-1 rounded-lg text-slate-400">Delayed EP</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold font-mono-hud">
+              <label class="flex items-center gap-1 text-[#E5C158] cursor-pointer"><input id="scr-tier-sa" type="checkbox" class="accent-amber-400" />Tier S/A</label>
+              <label class="flex items-center gap-1 text-emerald-300 cursor-pointer" title="早期轉強: Early Stage 2 或 RS_1M > RS_3M"><input id="scr-f-early" type="checkbox" class="accent-emerald-400" />早期轉強</label>
+              <label class="flex items-center gap-1 text-sky-300 cursor-pointer" title="Inside Day 內包日"><input id="scr-inside-nr7" type="checkbox" class="accent-sky-400" />Inside Day</label>
+              <label class="flex items-center gap-1 text-purple-300 cursor-pointer" title="VCP 縮量窄幅 (VCP<=0.75 或 量縮<=0.75 或 NR7)"><input id="scr-f-vcp" type="checkbox" class="accent-purple-400" />VCP縮量窄幅</label>
+              <label class="flex items-center gap-1 text-[#ffd1dc] cursor-pointer" title="恐慌抗跌分 (RS_1M>=80 + 距Pivot<=8% + 強主題)"><input id="scr-f-panic" type="checkbox" class="accent-rose-400" />恐慌抗跌分</label>
+              <label class="flex items-center gap-1 text-slate-400 cursor-pointer"><input id="scr-hide-ext" type="checkbox" checked class="accent-rose-400" />隱藏 Extended</label>
+              <input id="scr-search" type="text" placeholder="搜尋代號/描述" class="hud-input w-36 sm:w-44 min-w-0 rounded-[3px] px-2.5 py-1 text-xs" />
+            </div>
+          </div>
+
+          <div id="screener-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+          <div id="screener-curated-table-wrap" class="hidden overflow-x-auto max-h-[68vh] rounded-[3px] border border-[#243B2E] bg-[#070C09]"></div>
+        </div>
+
+        <!-- MODE B: V6.3 TRADINGVIEW-STYLE FULL-MARKET CUSTOM SCREENER -->
+        <div id="v63-custom-screener-wrap" class="hidden space-y-3.5 font-mono-hud">
+          <!-- Presets & Saved Recipes Bar -->
+          <div class="p-2.5 rounded-[4px] bg-[#08100c] border border-[#243B2E] space-y-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mr-1">一鍵戰術預設</span>
+              <button type="button" data-v63-preset="ALL" class="v63-preset-btn v63-chip-active px-2 py-1 rounded-[2px] border border-[#243B2E] bg-[#101c16] text-[11px] font-bold text-slate-200 hover:border-[#C9A24D]">🌐 全市場流動股</button>
+              <button type="button" data-v63-preset="VCP" class="v63-preset-btn px-2 py-1 rounded-[2px] border border-[#243B2E] bg-[#101c16] text-[11px] font-bold text-purple-200 hover:border-purple-400">💎 VCP 縮量緊縮</button>
+              <button type="button" data-v63-preset="SHELF3D" class="v63-preset-btn px-2 py-1 rounded-[2px] border border-[#243B2E] bg-[#101c16] text-[11px] font-bold text-amber-200 hover:border-amber-400">📐 高位 3D 窄旗</button>
+              <button type="button" data-v63-preset="MA20_PULL" class="v63-preset-btn px-2 py-1 rounded-[2px] border border-[#243B2E] bg-[#101c16] text-[11px] font-bold text-emerald-200 hover:border-emerald-400">🎯 貼近 20天線回踩</button>
+              <button type="button" data-v63-preset="PIVOT_NEAR" class="v63-preset-btn px-2 py-1 rounded-[2px] border border-[#243B2E] bg-[#101c16] text-[11px] font-bold text-sky-200 hover:border-sky-400">🚀 臨近 Pivot 待爆</button>
+              <button type="button" data-v63-preset="PP_BRK" class="v63-preset-btn px-2 py-1 rounded-[2px] border border-[#243B2E] bg-[#101c16] text-[11px] font-bold text-rose-200 hover:border-rose-400">⚡ 口袋支點 / 放量</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#182921] text-[11px]">
+              <span class="text-[10px] font-extrabold text-[#E5C158]">我的配方</span>
+              <select id="v63-recipe-select" class="hud-input px-2 py-1 rounded-[2px] text-[11px] min-w-[140px]">
+                <option value="">-- 選擇已儲存配方 --</option>
+              </select>
+              <input id="v63-recipe-name" type="text" placeholder="輸入配方名..." class="hud-input px-2 py-1 rounded-[2px] text-[11px] w-32 sm:w-40" />
+              <button type="button" id="v63-recipe-save" class="px-2 py-1 rounded-[2px] bg-[#C9A24D]/25 hover:bg-[#C9A24D]/35 border border-[#C9A24D] text-[#E5C158] font-bold">💾 儲存配方</button>
+              <button type="button" id="v63-recipe-del" class="px-2 py-1 rounded-[2px] bg-[#1a0d12] hover:bg-[#2a121a] border border-rose-500/40 text-rose-300 font-bold" title="刪除選中配方">🗑️</button>
+              <button type="button" id="v63-filter-reset" class="ml-auto px-2.5 py-1 rounded-[2px] bg-[#132019] hover:bg-[#1a2c22] border border-[#243B2E] text-slate-200 font-bold">↺ 重置</button>
+            </div>
+          </div>
+
+          <!-- High-Freedom Direct Min/Max Filter Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-[#E5C158] font-bold">RS Rating (0–99)</span><span class="text-[9px] text-slate-400">綜合強弱</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-rs-min" type="number" step="1" min="0" max="99" placeholder="Min" class="v63-num-inp flex-1" />
+                <span class="text-slate-500">~</span>
+                <input id="v63-f-rs-max" type="number" step="1" min="0" max="99" placeholder="Max" class="v63-num-inp flex-1" />
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" data-rs-min="70" class="v63-rs-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-slate-300 hover:text-[#E5C158]">70+</button>
+                <button type="button" data-rs-min="80" class="v63-rs-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-slate-300 hover:text-[#E5C158]">80+</button>
+                <button type="button" data-rs-min="85" class="v63-rs-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-slate-300 hover:text-[#E5C158]">85+</button>
+                <button type="button" data-rs-min="90" class="v63-rs-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-slate-300 hover:text-[#E5C158]">90+</button>
+                <button type="button" data-rs-min="95" class="v63-rs-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-slate-300 hover:text-[#E5C158]">95+</button>
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-emerald-300 font-bold">距 20天線 (20SMA) %</span><span class="text-[9px] text-slate-400">貼線回踩</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-ds20-min" type="number" step="0.5" placeholder="Min%" class="v63-num-inp flex-1" />
+                <span class="text-slate-500">~</span>
+                <input id="v63-f-ds20-max" type="number" step="0.5" placeholder="Max%" class="v63-num-inp flex-1" />
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" data-ds20-min="-2" data-ds20-max="2" class="v63-ds20-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-emerald-200 hover:border-emerald-400">±2%</button>
+                <button type="button" data-ds20-min="-1" data-ds20-max="4" class="v63-ds20-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-emerald-200 hover:border-emerald-400">-1~+4%</button>
+                <button type="button" data-ds20-min="0" data-ds20-max="" class="v63-ds20-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-emerald-200 hover:border-emerald-400">&gt;0%</button>
+                <button type="button" data-ds20-min="-5" data-ds20-max="0" class="v63-ds20-chip px-1.5 py-0.5 rounded-[2px] bg-[#0e1914] border border-[#243B2E] text-[9px] text-emerald-200 hover:border-emerald-400">-5~0%</button>
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-teal-300 font-bold">距 21EMA %</span><span class="text-[9px] text-slate-400">Tiffany藍均線</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-de21-min" type="number" step="0.5" placeholder="Min%" class="v63-num-inp flex-1" />
+                <span class="text-slate-500">~</span>
+                <input id="v63-f-de21-max" type="number" step="0.5" placeholder="Max%" class="v63-num-inp flex-1" />
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <span class="text-slate-300 font-bold text-[10px] shrink-0">距 10EMA %</span>
+                <div class="flex items-center gap-1 flex-1 min-w-0 max-w-[160px]">
+                  <input id="v63-f-de10-min" type="number" step="0.5" placeholder="Min%" class="v63-num-inp flex-1" />
+                  <input id="v63-f-de10-max" type="number" step="0.5" placeholder="Max%" class="v63-num-inp flex-1" />
+                </div>
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-amber-300 font-bold">距 50SMA %</span><span class="text-[9px] text-slate-400">中期趨勢</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-ds50-min" type="number" step="0.5" placeholder="Min%" class="v63-num-inp flex-1" />
+                <span class="text-slate-500">~</span>
+                <input id="v63-f-ds50-max" type="number" step="0.5" placeholder="Max%" class="v63-num-inp flex-1" />
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <span class="text-purple-300 font-bold text-[10px] shrink-0">VCP分 / 3D窄%</span>
+                <div class="flex items-center gap-1 flex-1 min-w-0 max-w-[160px]">
+                  <input id="v63-f-vcp-min" type="number" step="1" min="0" max="100" placeholder="VCP≥" class="v63-num-inp flex-1" />
+                  <input id="v63-f-t3d-max" type="number" step="0.5" placeholder="3D≤%" class="v63-num-inp flex-1" />
+                </div>
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-sky-300 font-bold">量縮 Vol5/20 · RVOL</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-v5v20-max" type="number" step="0.05" placeholder="5/20≤" class="v63-num-inp flex-1" title="Vol5/20 最大值 (越細越縮量)" />
+                <input id="v63-f-rvol-min" type="number" step="0.1" placeholder="RVOL≥" class="v63-num-inp flex-1" />
+                <input id="v63-f-rvol-max" type="number" step="0.1" placeholder="RVOL≤" class="v63-num-inp flex-1" />
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-rose-200 font-bold">距 Pivot % · ADR %</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-dpiv-min" type="number" step="0.5" placeholder="Piv≥" class="v63-num-inp flex-1" />
+                <input id="v63-f-dpiv-max" type="number" step="0.5" placeholder="Piv≤" class="v63-num-inp flex-1" />
+                <input id="v63-f-adr-min" type="number" step="0.5" placeholder="ADR≥" class="v63-num-inp flex-1" />
+                <input id="v63-f-adr-max" type="number" step="0.5" placeholder="ADR≤" class="v63-num-inp flex-1" />
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center justify-between"><span class="text-slate-200 font-bold">股價 ($) · 20D額 ($M)</span></div>
+              <div class="flex items-center gap-1">
+                <input id="v63-f-px-min" type="number" step="1" placeholder="Px≥" class="v63-num-inp flex-1" />
+                <input id="v63-f-px-max" type="number" step="1" placeholder="Px≤" class="v63-num-inp flex-1" />
+                <input id="v63-f-dvm-min" type="number" step="5" placeholder="額M≥" class="v63-num-inp flex-1" />
+              </div>
+            </div>
+
+            <div class="v63-filter-box space-y-1">
+              <div class="flex items-center gap-1">
+                <select id="v63-f-sec" class="hud-input px-1.5 py-0.5 rounded-[2px] text-[10px] flex-1 min-w-0">
+                  <option value="">全部板塊</option>
+                </select>
+                <select id="v63-f-ind" class="hud-input px-1.5 py-0.5 rounded-[2px] text-[10px] flex-1 min-w-0">
+                  <option value="">全部行業</option>
+                </select>
+              </div>
+              <input id="v63-f-q" type="text" placeholder="搜尋代號 / 公司 / 行業..." class="hud-input w-full px-2 py-0.5 rounded-[2px] text-[11px]" />
+            </div>
+          </div>
+
+          <!-- Structure Flags + Dynamic Rule Builder -->
+          <div class="p-2.5 rounded-[4px] bg-[#08100c] border border-[#1e3328] space-y-2 text-[11px]">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <label class="inline-flex items-center gap-1 text-emerald-300 cursor-pointer"><input id="v63-chk-stk" type="checkbox" class="accent-emerald-400" />均線多頭 STK</label>
+              <label class="inline-flex items-center gap-1 text-amber-200 cursor-pointer"><input id="v63-chk-s2" type="checkbox" class="accent-amber-400" />Stage 2</label>
+              <label class="inline-flex items-center gap-1 text-sky-300 cursor-pointer"><input id="v63-chk-in" type="checkbox" class="accent-sky-400" />Inside Day</label>
+              <label class="inline-flex items-center gap-1 text-purple-300 cursor-pointer"><input id="v63-chk-nr7" type="checkbox" class="accent-purple-400" />NR7</label>
+              <label class="inline-flex items-center gap-1 text-teal-300 cursor-pointer"><input id="v63-chk-pp" type="checkbox" class="accent-teal-400" />Pocket Pivot</label>
+              <label class="inline-flex items-center gap-1 text-lime-300 cursor-pointer"><input id="v63-chk-hl" type="checkbox" class="accent-lime-400" />底墊高 HL</label>
+              <label class="inline-flex items-center gap-1 text-[#ffd1dc] cursor-pointer"><input id="v63-chk-noext" type="checkbox" class="accent-rose-400" />防追高 Ext10≤1.5ATR</label>
+              <label class="inline-flex items-center gap-1 text-slate-300 cursor-pointer"><input id="v63-chk-noearn" type="checkbox" class="accent-slate-400" />避開 7D 財報</label>
+              <button type="button" id="v63-add-rule-btn" class="ml-auto px-2 py-0.5 rounded-[2px] bg-sky-950/70 hover:bg-sky-900/70 border border-sky-500/50 text-sky-200 font-bold">➕ 新增任意條件</button>
+            </div>
+            <div id="v63-dyn-rules-box" class="space-y-1.5 empty:hidden pt-1 border-t border-[#182921]"></div>
+          </div>
+
+          <!-- Table Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div id="v63-uni-summary" class="text-slate-300 font-bold">等待載入全市場數據...</div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="v63-copy-tv" class="px-2 py-1 rounded-[2px] bg-[#132019] hover:bg-[#1a2c22] border border-[#243B2E] text-sky-300 font-bold">Copy TV List</button>
+              <button type="button" id="v63-export-tv" class="px-2 py-1 rounded-[2px] bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold">匯出 TV .txt</button>
+              <select id="v63-page-size" class="hud-input px-1.5 py-1 rounded-[2px] text-[11px]">
+                <option value="50" selected>50 / 頁</option>
+                <option value="100">100 / 頁</option>
+                <option value="200">200 / 頁</option>
+              </select>
+              <button type="button" id="v63-page-prev" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 hover:border-[#C9A24D]">‹</button>
+              <span id="v63-page-info" class="text-slate-300 min-w-[54px] text-center">1 / 1</span>
+              <button type="button" id="v63-page-next" class="px-2 py-1 rounded-[2px] bg-[#132019] border border-[#243B2E] text-slate-200 hover:border-[#C9A24D]">›</button>
+            </div>
+          </div>
+
+          <!-- High-Density Sortable Table -->
+          <div class="overflow-x-auto max-h-[68vh] rounded-[3px] border border-[#243B2E] bg-[#070C09]">
+            <table id="v63-uni-table" class="v63-uni-table">
+              <thead>
+                <tr>
+                  <th class="v63-sticky-col" data-v63-sort="tk">代號</th>
+                  <th data-v63-sort="ind">行業</th>
+                  <th data-v63-sort="px">現價</th>
+                  <th data-v63-sort="r1">1D%</th>
+                  <th data-v63-sort="rs" class="sort-active">RS ▼</th>
+                  <th data-v63-sort="rs1m">RS 1M/3M</th>
+                  <th data-v63-sort="mrank">M-Rank(5DΔ)</th>
+                  <th data-v63-sort="d_s20">距20MA%</th>
+                  <th data-v63-sort="d_e21">距21E%</th>
+                  <th data-v63-sort="ext10_atr">Ext10_ATR</th>
+                  <th data-v63-sort="vcp">VCP分</th>
+                  <th data-v63-sort="t3d">3D窄%</th>
+                  <th data-v63-sort="v5v20">量5/20</th>
+                  <th data-v63-sort="rvol">RVOL</th>
+                  <th data-v63-sort="d_piv">距Pivot%</th>
+                  <th data-v63-sort="adr">ADR%</th>
+                  <th data-v63-sort="flags">形態/訊號</th>
+                </tr>
+              </thead>
+              <tbody id="v63-uni-tbody">
+                <tr><td colspan="17" class="text-center text-slate-400 py-6">切換至此模式以載入全市場數據...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[10px] text-slate-500">提示：點擊任何列即同步右側 K 線圖與 1R 快算止損；支援鍵盤 <span class="text-slate-300">↑/↓</span> 或 <span class="text-slate-300">J/K</span> 極速翻圖。</p>
+        </div>
       </section>
     </div>
 
@@ -2677,7 +3014,7 @@
     </section>
 
     <footer class="text-center text-xs text-slate-500 py-4">
-      TACTICAL WAR ROOM V6.2 · 08 TACTICAL UNIT · 僅供個人覆盤參考
+      TACTICAL WAR ROOM V6.3 · 08 TACTICAL UNIT · 僅供個人覆盤參考
     </footer>
   </main>
 
@@ -3601,6 +3938,7 @@ function updatePositionRuler() {
     sharesEl.textContent = "0 股"; posEl.textContent = "$0";
     stopAdrEl.textContent = "STOP --% (--x ADR)";
     warnEl.classList.add("hidden");
+    if (window.v62UpdateDocked1R) window.v62UpdateDocked1R();
     return;
   }
   var acctEq = Number((document.getElementById("calc-equity") && document.getElementById("calc-equity").value) || (PAPER_DATA && PAPER_DATA.account && PAPER_DATA.account.live_equity) || 100000);
@@ -3618,6 +3956,7 @@ function updatePositionRuler() {
   stopAdrEl.className = overAdr
     ? "px-1.5 py-0.5 rounded-[2px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] font-extrabold"
     : "px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-emerald-300 font-bold";
+  if (window.v62UpdateDocked1R) window.v62UpdateDocked1R();
 }
 
 function updateChartRelAndEarningsBadges(symbol, bars, scrRow, ptTrade) {
@@ -9355,6 +9694,7 @@ function renderScreenerTab() {
 
   applyCardStagger("screener-cards-grid");
   hydrateScreenerMiniCandles(items);
+  if (window.v63RenderCuratedTable) window.v63RenderCuratedTable(items);
   bindCandleButtons();
   bindSendCalcButtons();
   document.querySelectorAll(".copy-aisum-btn").forEach(function(b) {
@@ -10296,6 +10636,9 @@ function applyCockpitLayout() {
 
 function getActiveNavSymbols() {
   if (ACTIVE_MAINTAB === "screener") {
+    if (window.V63_SCR_MODE === "CUSTOM" && window.v63GetFilteredSymbols) {
+      return window.v63GetFilteredSymbols();
+    }
     return getFilteredScreenerList().map(function(r) { return (r.Ticker || "").toUpperCase(); }).filter(Boolean);
   }
   if (ACTIVE_MAINTAB === "paper") {
@@ -11165,13 +11508,16 @@ function bindEventsOnce() {
       }
       return;
     }
-    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    var isNavNext = (ev.key === "ArrowDown") || (!ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "j" || ev.key === "J"));
+    var isNavPrev = (ev.key === "ArrowUp") || (!ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "k" || ev.key === "K"));
+    if (isNavNext || isNavPrev) {
       var syms = getActiveNavSymbols();
       if (!syms.length) return;
       ev.preventDefault();
       var idx = syms.indexOf(ACTIVE_SYMBOL);
-      var nextIdx = ev.key === "ArrowDown" ? ((idx + 1) % syms.length) : ((idx <= 0 ? syms.length - 1 : idx - 1));
+      var nextIdx = isNavNext ? ((idx + 1) % syms.length) : ((idx <= 0 ? syms.length - 1 : idx - 1));
       renderCandlestick(syms[nextIdx], ACTIVE_TF);
+      if (window.v63OnChartSymbolChanged) window.v63OnChartSymbolChanged(syms[nextIdx]);
     }
   });
   document.getElementById("btn-draw-hline").addEventListener("click", function() { setDrawMode("HLINE"); });
@@ -15405,6 +15751,7 @@ bootApp();
     var stPct = (dist / entry) * 100;
     txtEl.innerHTML = '風險 <b class="text-white">$' + risk.toFixed(0) + '</b> → 建議 <b class="text-[#E5C158]">' + sh + ' 股</b> ($' + Math.round(pv).toLocaleString() + ' · 佔淨值 ' + eqPct.toFixed(1) + '% · 止損 <b class="text-rose-300">-' + stPct.toFixed(1) + '%</b>)';
   }
+  window.v62UpdateDocked1R = updateDocked1R;
 
   function updateAiBudgetPill() {
     var pill = document.getElementById("v62-ai-budget-pill");
@@ -15921,6 +16268,1292 @@ bootApp();
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindV62);
   else bindV62();
+})();
+</script>
+<script>
+// ==================== V6.3: PERSISTENT BGM DECK + TRADINGVIEW-STYLE CUSTOM SCREENER + 1R QUICK STOPS ====================
+(function() {
+  "use strict";
+
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function fmtNum(v, nd, fallback) {
+    if (v === null || v === undefined || v === "" || !isFinite(Number(v))) return fallback !== undefined ? fallback : "--";
+    return Number(v).toFixed(nd === undefined ? 1 : nd);
+  }
+  function fmtSigned(v, nd, suffix) {
+    if (v === null || v === undefined || v === "" || !isFinite(Number(v))) return "--";
+    var n = Number(v);
+    return (n >= 0 ? "+" : "") + n.toFixed(nd === undefined ? 1 : nd) + (suffix || "");
+  }
+  function toastSafe(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+  function copySafe(txt, okMsg) {
+    if (typeof copyTextSafe === "function") { copyTextSafe(txt, okMsg); return; }
+    if (navigator.clipboard && txt) navigator.clipboard.writeText(txt).then(function() { toastSafe(okMsg); }).catch(function() {});
+  }
+  function parseOptNum(id) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    var s = String(el.value || "").trim();
+    if (s === "") return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+  function setVal(id, val) {
+    var el = document.getElementById(id);
+    if (el) el.value = (val === null || val === undefined) ? "" : String(val);
+  }
+
+  // ==================== PART A: PERSISTENT MULTI-TRACK MP3 BGM DECK ====================
+  var BGM_DB_NAME = "warroom_bgm_v63";
+  var BGM_STORE = "tracks";
+  var BGM_LS_VOL = "wr_bgm_vol_v63";
+  var BGM_LS_LOOP = "wr_bgm_loop_v63";
+  var BGM_LS_PLAY = "wr_bgm_playing_v63";
+  var BGM_LS_MOOD = "wr_bgm_mood_auto_v63";
+  var BGM_LS_IDX = "wr_bgm_idx_v63";
+
+  var bgmDb = null;
+  var bgmTracks = []; // {id, title, url, isLocal, mood, size, blob, objUrl}
+  var bgmCurIdx = -1;
+  var bgmPlaying = false;
+  var bgmSynthOn = false;
+  var bgmLoopMode = "LIST"; // LIST | ONE | SHUFFLE
+  var bgmUserVol = 0.35;
+  var bgmClearArmed = false;
+  var bgmClearTimer = null;
+  var bgmAudio = null;
+  var synthCtx = null, synthGain = null, synthOsc1 = null, synthOsc2 = null, synthLfo = null;
+  var lastRegimeMood = "";
+
+  try {
+    var sv = Number(localStorage.getItem(BGM_LS_VOL));
+    if (isFinite(sv) && sv >= 0 && sv <= 1) bgmUserVol = sv;
+    var sl = localStorage.getItem(BGM_LS_LOOP);
+    if (sl === "LIST" || sl === "ONE" || sl === "SHUFFLE") bgmLoopMode = sl;
+    var si = Number(localStorage.getItem(BGM_LS_IDX));
+    if (isFinite(si) && si >= 0) bgmCurIdx = Math.floor(si);
+  } catch(e) {}
+
+  function bgmFmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) return "0:00";
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function bgmOpenDb() {
+    return new Promise(function(resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      if (bgmDb) { resolve(bgmDb); return; }
+      try {
+        var req = indexedDB.open(BGM_DB_NAME, 1);
+        req.onupgradeneeded = function(ev) {
+          var db = ev.target.result;
+          if (!db.objectStoreNames.contains(BGM_STORE)) {
+            db.createObjectStore(BGM_STORE, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = function(ev) { bgmDb = ev.target.result; resolve(bgmDb); };
+        req.onerror = function() { resolve(null); };
+      } catch(e) { resolve(null); }
+    });
+  }
+
+  function bgmLoadStoredTracks() {
+    return bgmOpenDb().then(function(db) {
+      if (!db) return [];
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(BGM_STORE, "readonly");
+          var req = tx.objectStore(BGM_STORE).getAll();
+          req.onsuccess = function() {
+            var arr = Array.isArray(req.result) ? req.result : [];
+            arr.sort(function(a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+            resolve(arr);
+          };
+          req.onerror = function() { resolve([]); };
+        } catch(e) { resolve([]); }
+      });
+    });
+  }
+
+  function bgmPutTrack(rec) {
+    return bgmOpenDb().then(function(db) {
+      if (!db) return false;
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(BGM_STORE, "readwrite");
+          tx.objectStore(BGM_STORE).put(rec);
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+        } catch(e) { resolve(false); }
+      });
+    });
+  }
+
+  function bgmDelTrackDb(id) {
+    return bgmOpenDb().then(function(db) {
+      if (!db) return false;
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(BGM_STORE, "readwrite");
+          tx.objectStore(BGM_STORE).delete(id);
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+        } catch(e) { resolve(false); }
+      });
+    });
+  }
+
+  function bgmClearDb() {
+    return bgmOpenDb().then(function(db) {
+      if (!db) return false;
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(BGM_STORE, "readwrite");
+          tx.objectStore(BGM_STORE).clear();
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+        } catch(e) { resolve(false); }
+      });
+    });
+  }
+
+  function bgmStartSynth() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { toastSafe("此瀏覽器不支援 Web Audio 環境音"); return false; }
+      if (!synthCtx) {
+        synthCtx = new AC();
+        var filter = synthCtx.createBiquadFilter();
+        filter.type = "lowpass"; filter.frequency.value = 340;
+        synthGain = synthCtx.createGain();
+        synthGain.gain.value = Math.max(0.0001, bgmUserVol * 0.14);
+        synthOsc1 = synthCtx.createOscillator(); synthOsc1.type = "triangle"; synthOsc1.frequency.value = 55;
+        synthOsc2 = synthCtx.createOscillator(); synthOsc2.type = "sine"; synthOsc2.frequency.value = 82.41;
+        synthLfo = synthCtx.createOscillator(); synthLfo.type = "sine"; synthLfo.frequency.value = 0.08;
+        var lfoGain = synthCtx.createGain(); lfoGain.gain.value = 95;
+        synthLfo.connect(lfoGain); lfoGain.connect(filter.frequency);
+        synthOsc1.connect(filter); synthOsc2.connect(filter);
+        filter.connect(synthGain); synthGain.connect(synthCtx.destination);
+        synthOsc1.start(); synthOsc2.start(); synthLfo.start();
+      }
+      if (synthCtx.state === "suspended") synthCtx.resume();
+      bgmSynthOn = true;
+      bgmSyncUi();
+      return true;
+    } catch(e) {
+      return false;
+    }
+  }
+
+  function bgmStopSynth() {
+    bgmSynthOn = false;
+    if (synthCtx && synthCtx.state === "running") {
+      try { synthCtx.suspend(); } catch(e) {}
+    }
+    bgmSyncUi();
+  }
+
+  function bgmIsDucking() {
+    return (typeof AUDIO_PLAYING !== "undefined" && AUDIO_PLAYING);
+  }
+
+  function bgmApplyEffectiveVolume() {
+    var duck = bgmIsDucking();
+    var mult = duck ? 0.18 : 1.0;
+    if (bgmAudio) {
+      bgmAudio.volume = Math.max(0, Math.min(1, bgmUserVol * mult));
+    }
+    if (synthGain && synthCtx) {
+      try {
+        synthGain.gain.setTargetAtTime(Math.max(0.0001, bgmUserVol * 0.14 * mult), synthCtx.currentTime, 0.08);
+      } catch(e) {}
+    }
+    var duckPill = document.getElementById("v63-bgm-duck-pill");
+    if (duckPill) duckPill.classList.toggle("hidden", !(duck && (bgmPlaying || bgmSynthOn)));
+  }
+
+  function bgmSyncUi() {
+    var active = bgmPlaying || bgmSynthOn;
+    var playBtn = document.getElementById("v63-bgm-play");
+    if (playBtn) playBtn.textContent = bgmPlaying ? "⏸ 暫停" : "▶ 播放";
+    var synthBtn = document.getElementById("v63-bgm-synth-btn");
+    if (synthBtn) {
+      synthBtn.textContent = bgmSynthOn ? "環境音:開" : "環境音";
+      synthBtn.className = bgmSynthOn
+        ? "px-1.5 py-0.5 rounded-[2px] bg-emerald-950/90 border border-emerald-400 text-[10px] text-emerald-200 font-bold"
+        : "px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] text-slate-300 hover:text-[#E5C158]";
+    }
+    var eq = document.getElementById("v63-bgm-eq");
+    if (eq) eq.classList.toggle("eq-playing", active);
+    var dot = document.getElementById("rail-bgm-dot");
+    if (dot) dot.classList.toggle("hidden", !active);
+    var loopBtn = document.getElementById("v63-bgm-loop");
+    if (loopBtn) {
+      loopBtn.textContent = bgmLoopMode === "ONE" ? "🔂 單曲" : (bgmLoopMode === "SHUFFLE" ? "🔀 隨機" : "🔁 列表");
+    }
+    var volInp = document.getElementById("v63-bgm-vol");
+    if (volInp) volInp.value = String(bgmUserVol);
+
+    var titleEl = document.getElementById("v63-bgm-now-title");
+    var metaEl = document.getElementById("v63-bgm-now-meta");
+    if (bgmSynthOn && !bgmPlaying) {
+      if (titleEl) titleEl.textContent = "戰場環境低頻合成音 (Synth Drone)";
+      if (metaEl) metaEl.textContent = "Web Audio 即時生成 · 零流量消耗 · 自動避讓簡報";
+    } else if (bgmCurIdx >= 0 && bgmTracks[bgmCurIdx]) {
+      var tr = bgmTracks[bgmCurIdx];
+      if (titleEl) titleEl.textContent = tr.title;
+      if (metaEl) metaEl.textContent = (tr.isLocal ? "本機私密 IndexedDB" : "共用播放清單") + " · 情緒：" + moodLbl(tr.mood) + (tr.size ? (" · " + (tr.size / 1048576).toFixed(1) + "MB") : "");
+    } else {
+      if (titleEl) titleEl.textContent = "尚未載入音軌 · 可上載 MP3";
+      if (metaEl) metaEl.textContent = "儲存在瀏覽器本機 IndexedDB · 跨分頁連續播放";
+    }
+  }
+
+  function moodLbl(m) {
+    if (m === "ON") return "進攻";
+    if (m === "NEUTRAL") return "偵察";
+    if (m === "OFF") return "防守";
+    return "全天候";
+  }
+
+  function bgmRenderList() {
+    var box = document.getElementById("v63-bgm-list");
+    var cntEl = document.getElementById("v63-bgm-count");
+    var clrBtn = document.getElementById("v63-bgm-clear-all");
+    var localCnt = bgmTracks.filter(function(t) { return t.isLocal; }).length;
+    if (cntEl) cntEl.textContent = bgmTracks.length + " 首音軌（私密本機 " + localCnt + " 首）";
+    if (clrBtn) clrBtn.classList.toggle("hidden", localCnt === 0);
+    if (!box) return;
+    if (!bgmTracks.length) {
+      box.innerHTML = '<div class="text-[10px] text-slate-500 text-center py-2.5 border border-dashed border-[#243B2E] rounded-[2px]">未有 MP3 — 按上方「上載 MP3」或右上「環境音」開始播放</div>';
+      return;
+    }
+    box.innerHTML = bgmTracks.map(function(t, i) {
+      var cur = (i === bgmCurIdx);
+      return '<div class="flex items-center gap-1 px-1.5 py-1 rounded-[2px] border ' + (cur ? "bg-[#C9A24D]/18 border-[#C9A24D]/70" : "bg-[#0b1310] border-[#1d2e25]") + '">'
+        + '<button type="button" data-bgm-pick="' + i + '" class="flex-1 min-w-0 text-left truncate text-[10px] font-bold ' + (cur ? "text-[#E5C158]" : "text-slate-200 hover:text-white") + '">' + (cur && bgmPlaying ? "▶ " : "") + escHtml(t.title) + '</button>'
+        + (t.isLocal
+          ? '<select data-bgm-mood="' + escHtml(t.id) + '" class="bg-[#070C09] border border-[#243B2E] rounded-[2px] text-[9px] text-slate-300 px-1 py-0.5">'
+            + '<option value="ALL"' + (t.mood === "ALL" || !t.mood ? " selected" : "") + '>全天</option>'
+            + '<option value="ON"' + (t.mood === "ON" ? " selected" : "") + '>進攻</option>'
+            + '<option value="NEUTRAL"' + (t.mood === "NEUTRAL" ? " selected" : "") + '>偵察</option>'
+            + '<option value="OFF"' + (t.mood === "OFF" ? " selected" : "") + '>防守</option></select>'
+            + '<button type="button" data-bgm-del="' + escHtml(t.id) + '" class="text-rose-400 hover:text-rose-200 px-1 text-[10px]" title="移除">✕</button>'
+          : '<span class="text-[9px] text-emerald-300/80 px-1">共用</span>')
+        + '</div>';
+    }).join("");
+
+    box.querySelectorAll("[data-bgm-pick]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var idx = Number(btn.getAttribute("data-bgm-pick"));
+        bgmPlayAt(idx);
+      });
+    });
+    box.querySelectorAll("[data-bgm-mood]").forEach(function(sel) {
+      sel.addEventListener("change", function() {
+        var id = sel.getAttribute("data-bgm-mood");
+        var tr = bgmTracks.find(function(x) { return x.id === id; });
+        if (!tr) return;
+        tr.mood = sel.value || "ALL";
+        bgmPutTrack({ id: tr.id, title: tr.title, mood: tr.mood, size: tr.size, mime: tr.mime, createdAt: tr.createdAt, blob: tr.blob });
+        bgmSyncUi();
+      });
+    });
+    box.querySelectorAll("[data-bgm-del]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var id = btn.getAttribute("data-bgm-del");
+        var idx = bgmTracks.findIndex(function(x) { return x.id === id; });
+        if (idx < 0) return;
+        var removed = bgmTracks.splice(idx, 1)[0];
+        if (removed.objUrl) { try { URL.revokeObjectURL(removed.objUrl); } catch(e) {} }
+        bgmDelTrackDb(id);
+        if (idx === bgmCurIdx) {
+          if (bgmAudio) { bgmAudio.pause(); bgmAudio.removeAttribute("src"); }
+          bgmPlaying = false;
+          bgmCurIdx = bgmTracks.length ? Math.min(idx, bgmTracks.length - 1) : -1;
+        } else if (idx < bgmCurIdx) {
+          bgmCurIdx--;
+        }
+        bgmRenderList();
+        bgmSyncUi();
+      });
+    });
+  }
+
+  function bgmEnsureSrc(idx) {
+    var tr = bgmTracks[idx];
+    if (!tr || !bgmAudio) return false;
+    if (tr.isLocal) {
+      if (!tr.objUrl && tr.blob) tr.objUrl = URL.createObjectURL(tr.blob);
+      if (tr.objUrl && bgmAudio.getAttribute("data-cur-id") !== tr.id) {
+        bgmAudio.src = tr.objUrl;
+        bgmAudio.setAttribute("data-cur-id", tr.id);
+      }
+    } else if (tr.url && bgmAudio.getAttribute("data-cur-id") !== tr.id) {
+      bgmAudio.src = tr.url;
+      bgmAudio.setAttribute("data-cur-id", tr.id);
+    }
+    return !!bgmAudio.src;
+  }
+
+  function bgmPlayAt(idx) {
+    if (!bgmTracks.length) {
+      if (!bgmSynthOn) bgmStartSynth();
+      else toastSafe("請先上載 MP3 音檔");
+      return;
+    }
+    if (idx < 0 || idx >= bgmTracks.length) idx = 0;
+    bgmCurIdx = idx;
+    try { localStorage.setItem(BGM_LS_IDX, String(bgmCurIdx)); } catch(e) {}
+    if (bgmSynthOn) bgmStopSynth();
+    if (!bgmEnsureSrc(bgmCurIdx)) return;
+    bgmApplyEffectiveVolume();
+    var p = bgmAudio.play();
+    if (p && p.then) {
+      p.then(function() {
+        bgmPlaying = true;
+        try { localStorage.setItem(BGM_LS_PLAY, "1"); } catch(e) {}
+        bgmRenderList(); bgmSyncUi();
+      }).catch(function() {
+        bgmPlaying = false;
+        bgmSyncUi();
+      });
+    } else {
+      bgmPlaying = true;
+      bgmRenderList(); bgmSyncUi();
+    }
+  }
+
+  function bgmStepTrack(dir) {
+    if (!bgmTracks.length) return;
+    if (bgmLoopMode === "SHUFFLE" && bgmTracks.length > 1) {
+      var pick = bgmCurIdx;
+      while (pick === bgmCurIdx) pick = Math.floor(Math.random() * bgmTracks.length);
+      bgmPlayAt(pick);
+      return;
+    }
+    var nxt = (bgmCurIdx + dir + bgmTracks.length) % bgmTracks.length;
+    bgmPlayAt(nxt);
+  }
+
+  function bgmCurrentRegimeMood() {
+    var br = (typeof CURRENT_REPORT !== "undefined" && CURRENT_REPORT && CURRENT_REPORT.breadth) ? CURRENT_REPORT.breadth : null;
+    if (!br) return "";
+    var sc = Number(br.score || 50);
+    if (sc >= 60) return "ON";
+    if (sc < 40) return "OFF";
+    return "NEUTRAL";
+  }
+
+  function bgmCheckRegimeAutoSwitch() {
+    var chk = document.getElementById("v63-bgm-mood-auto");
+    if (!chk || !chk.checked || !bgmPlaying || !bgmTracks.length) return;
+    var mood = bgmCurrentRegimeMood();
+    if (!mood || mood === lastRegimeMood) return;
+    lastRegimeMood = mood;
+    var matchIdx = bgmTracks.findIndex(function(t) { return t.mood === mood; });
+    if (matchIdx >= 0 && matchIdx !== bgmCurIdx) {
+      bgmPlayAt(matchIdx);
+      toastSafe("🎵 已按大市 Regime (" + moodLbl(mood) + ") 自動切換：" + bgmTracks[matchIdx].title);
+    }
+  }
+
+  function initBgmDeck() {
+    bgmAudio = document.getElementById("v63-bgm-audio");
+    var deck = document.getElementById("v63-bgm-deck");
+    var toggleDeck = function() {
+      if (!deck) return;
+      deck.classList.toggle("hidden");
+      var mp = document.getElementById("more-menu-panel");
+      if (mp) mp.classList.add("hidden");
+    };
+    var railBtn = document.getElementById("rail-btn-bgm");
+    if (railBtn) railBtn.addEventListener("click", toggleDeck);
+    var moreBtn = document.getElementById("more-v63-bgm");
+    if (moreBtn) moreBtn.addEventListener("click", toggleDeck);
+    var closeBtn = document.getElementById("v63-bgm-close");
+    if (closeBtn && deck) closeBtn.addEventListener("click", function() { deck.classList.add("hidden"); });
+
+    var moodChk = document.getElementById("v63-bgm-mood-auto");
+    if (moodChk) {
+      try { moodChk.checked = localStorage.getItem(BGM_LS_MOOD) === "1"; } catch(e) {}
+      moodChk.addEventListener("change", function() {
+        try { localStorage.setItem(BGM_LS_MOOD, moodChk.checked ? "1" : "0"); } catch(e) {}
+        bgmCheckRegimeAutoSwitch();
+      });
+    }
+
+    var playBtn = document.getElementById("v63-bgm-play");
+    if (playBtn) playBtn.addEventListener("click", function() {
+      if (!bgmTracks.length) {
+        if (bgmSynthOn) bgmStopSynth();
+        else bgmStartSynth();
+        return;
+      }
+      if (bgmPlaying && bgmAudio) {
+        bgmAudio.pause();
+        bgmPlaying = false;
+        try { localStorage.setItem(BGM_LS_PLAY, "0"); } catch(e) {}
+        bgmRenderList(); bgmSyncUi();
+      } else {
+        bgmPlayAt(bgmCurIdx >= 0 && bgmCurIdx < bgmTracks.length ? bgmCurIdx : 0);
+      }
+    });
+    var prevBtn = document.getElementById("v63-bgm-prev");
+    if (prevBtn) prevBtn.addEventListener("click", function() { bgmStepTrack(-1); });
+    var nextBtn = document.getElementById("v63-bgm-next");
+    if (nextBtn) nextBtn.addEventListener("click", function() { bgmStepTrack(1); });
+
+    var loopBtn = document.getElementById("v63-bgm-loop");
+    if (loopBtn) loopBtn.addEventListener("click", function() {
+      bgmLoopMode = bgmLoopMode === "LIST" ? "ONE" : (bgmLoopMode === "ONE" ? "SHUFFLE" : "LIST");
+      try { localStorage.setItem(BGM_LS_LOOP, bgmLoopMode); } catch(e) {}
+      bgmSyncUi();
+    });
+
+    var volInp = document.getElementById("v63-bgm-vol");
+    if (volInp) {
+      volInp.value = String(bgmUserVol);
+      volInp.addEventListener("input", function() {
+        bgmUserVol = Math.max(0, Math.min(1, Number(volInp.value) || 0));
+        try { localStorage.setItem(BGM_LS_VOL, String(bgmUserVol)); } catch(e) {}
+        bgmApplyEffectiveVolume();
+      });
+    }
+
+    var synthBtn = document.getElementById("v63-bgm-synth-btn");
+    if (synthBtn) synthBtn.addEventListener("click", function() {
+      if (bgmSynthOn) { bgmStopSynth(); return; }
+      if (bgmPlaying && bgmAudio) { bgmAudio.pause(); bgmPlaying = false; }
+      bgmStartSynth();
+    });
+
+    var seekInp = document.getElementById("v63-bgm-seek");
+    if (seekInp) seekInp.addEventListener("input", function() {
+      if (bgmAudio && isFinite(bgmAudio.duration) && bgmAudio.duration > 0) {
+        bgmAudio.currentTime = (Number(seekInp.value) / 100) * bgmAudio.duration;
+      }
+    });
+
+    if (bgmAudio) {
+      bgmAudio.addEventListener("timeupdate", function() {
+        var dur = bgmAudio.duration || 0, cur = bgmAudio.currentTime || 0;
+        var tEl = document.getElementById("v63-bgm-time");
+        if (tEl) tEl.textContent = bgmFmtTime(cur) + " / " + bgmFmtTime(dur);
+        if (seekInp && dur > 0) seekInp.value = String((cur / dur) * 100);
+      });
+      bgmAudio.addEventListener("ended", function() {
+        if (bgmLoopMode === "ONE") { bgmAudio.currentTime = 0; bgmAudio.play().catch(function() {}); }
+        else bgmStepTrack(1);
+      });
+    }
+
+    var uploadInp = document.getElementById("v63-bgm-upload");
+    if (uploadInp) uploadInp.addEventListener("change", function(ev) {
+      var files = Array.prototype.slice.call(ev.target.files || []);
+      if (!files.length) return;
+      var chain = Promise.resolve();
+      var added = 0;
+      files.forEach(function(file) {
+        chain = chain.then(function() {
+          var id = "loc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+          var title = String(file.name || "track").replace(/\.[^.]+$/, "");
+          var rec = { id: id, title: title, mood: "ALL", size: file.size || 0, mime: file.type || "audio/mpeg", createdAt: Date.now(), blob: file };
+          return bgmPutTrack(rec).then(function() {
+            bgmTracks.push({ id: id, title: title, mood: "ALL", size: rec.size, mime: rec.mime, createdAt: rec.createdAt, blob: file, isLocal: true, objUrl: "" });
+            added++;
+          });
+        });
+      });
+      chain.then(function() {
+        uploadInp.value = "";
+        bgmRenderList();
+        if (bgmCurIdx < 0) bgmCurIdx = 0;
+        bgmSyncUi();
+        toastSafe("🎵 已儲存 " + added + " 首 MP3 到瀏覽器本機播放清單");
+      });
+    });
+
+    var clrBtn = document.getElementById("v63-bgm-clear-all");
+    if (clrBtn) clrBtn.addEventListener("click", function() {
+      if (!bgmClearArmed) {
+        bgmClearArmed = true;
+        clrBtn.textContent = "再按確認清空";
+        if (bgmClearTimer) clearTimeout(bgmClearTimer);
+        bgmClearTimer = setTimeout(function() { bgmClearArmed = false; clrBtn.textContent = "清空列表"; }, 3000);
+        return;
+      }
+      bgmClearArmed = false;
+      clrBtn.textContent = "清空列表";
+      if (bgmAudio) { bgmAudio.pause(); bgmAudio.removeAttribute("src"); }
+      bgmPlaying = false;
+      try { localStorage.setItem(BGM_LS_PLAY, "0"); } catch(e) {}
+      bgmTracks.forEach(function(t) { if (t.objUrl) { try { URL.revokeObjectURL(t.objUrl); } catch(e) {} } });
+      bgmTracks = bgmTracks.filter(function(t) { return !t.isLocal; });
+      bgmCurIdx = bgmTracks.length ? 0 : -1;
+      bgmClearDb().then(function() { bgmRenderList(); bgmSyncUi(); toastSafe("已清空本機 MP3 列表"); });
+    });
+
+    // Load shared playlist.json (200 OK empty slot) + IndexedDB private tracks
+    var pShared = fetch("./assets/bgm/playlist.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .catch(function() { return null; });
+    Promise.all([pShared, bgmLoadStoredTracks()]).then(function(res) {
+      var shared = res[0], locals = res[1] || [];
+      bgmTracks = [];
+      if (shared && Array.isArray(shared.tracks)) {
+        shared.tracks.forEach(function(t, idx) {
+          if (t && t.url) bgmTracks.push({ id: "sh_" + idx, title: t.title || ("Shared " + (idx + 1)), url: t.url, mood: t.mood || "ALL", isLocal: false });
+        });
+      }
+      locals.forEach(function(r) {
+        bgmTracks.push({ id: r.id, title: r.title, mood: r.mood || "ALL", size: r.size || 0, mime: r.mime || "audio/mpeg", createdAt: r.createdAt || 0, blob: r.blob, isLocal: true, objUrl: "" });
+      });
+      if (bgmCurIdx >= bgmTracks.length) bgmCurIdx = bgmTracks.length ? 0 : -1;
+      bgmRenderList();
+      bgmSyncUi();
+      // Autoplay unlock once on first user gesture if user left BGM playing
+      var wantPlay = false;
+      try { wantPlay = localStorage.getItem(BGM_LS_PLAY) === "1"; } catch(e) {}
+      if (wantPlay && bgmTracks.length > 0) {
+        var resumeOnce = function() {
+          if (!bgmPlaying && !bgmSynthOn && bgmTracks.length > 0) {
+            bgmPlayAt(bgmCurIdx >= 0 ? bgmCurIdx : 0);
+          }
+        };
+        document.addEventListener("click", resumeOnce, { once: true });
+        document.addEventListener("keydown", resumeOnce, { once: true });
+      }
+    });
+
+    // 250ms auto-ducking & regime mood watcher
+    setInterval(function() {
+      bgmApplyEffectiveVolume();
+      bgmCheckRegimeAutoSwitch();
+    }, 250);
+  }
+
+  // ==================== PART B: TRADINGVIEW-STYLE FULL-MARKET CUSTOM SCREENER ====================
+  window.V63_SCR_MODE = "CURATED"; // CURATED | CUSTOM
+  window.V63_CURATED_VIEW = "CARD"; // CARD | TABLE
+  window.V63_UNI_ROW_MAP = {};
+
+  var UNI_DATA = null;
+  var UNI_ROWS = [];
+  var UNI_FILTERED = [];
+  var UNI_LOADING = false;
+  var UNI_SORT_KEY = "rs";
+  var UNI_SORT_DIR = -1; // -1 desc, 1 asc
+  var UNI_PAGE = 1;
+  var UNI_PAGE_SIZE = 50;
+  var DYN_RULES = []; // [{id, field, op, v1, v2}]
+  var DYN_SEQ = 1;
+  var LS_RECIPES_KEY = "wr_tv_recipes_v63";
+
+  var NUMERIC_FIELDS = [
+    ["rs", "RS Rating (0-99)"], ["rs1m", "RS 1M"], ["rs3m", "RS 3M"], ["rs6m", "RS 6M"],
+    ["mrank", "M-Rank"], ["mrank_d5", "M-Rank 5DΔ"],
+    ["d_s20", "距 20SMA %"], ["d_e21", "距 21EMA %"], ["d_e10", "距 10EMA %"], ["d_s50", "距 50SMA %"], ["d_s200", "距 200SMA %"],
+    ["ext10_atr", "Ext10 ATR"], ["ext10_adr", "Ext10 ADR"], ["ext20_atr", "Ext20 ATR"],
+    ["vcp", "VCP 分 (0-100)"], ["t3d", "3D 窄幅 %"], ["atr_r", "ATR5/ATR20"], ["v5v20", "Vol5/Vol20"], ["rvol", "RVOL"],
+    ["dcr", "DCR %"], ["d_piv", "距 Pivot %"], ["d_52h", "距 52W 高 %"], ["adr", "ADR %"],
+    ["px", "現價 $"], ["dv_m", "20D 額 $M"],
+    ["r1", "1D 漲跌 %"], ["r5", "5D %"], ["r21", "1M %"], ["r63", "3M %"], ["r126", "6M %"],
+    ["earn_d", "距財報日數"],
+  ];
+
+  var DIRECT_INPUT_IDS = [
+    "v63-f-rs-min", "v63-f-rs-max", "v63-f-ds20-min", "v63-f-ds20-max",
+    "v63-f-de21-min", "v63-f-de21-max", "v63-f-de10-min", "v63-f-de10-max",
+    "v63-f-ds50-min", "v63-f-ds50-max", "v63-f-vcp-min", "v63-f-t3d-max",
+    "v63-f-v5v20-max", "v63-f-rvol-min", "v63-f-rvol-max",
+    "v63-f-dpiv-min", "v63-f-dpiv-max", "v63-f-adr-min", "v63-f-adr-max",
+    "v63-f-px-min", "v63-f-px-max", "v63-f-dvm-min",
+    "v63-f-sec", "v63-f-ind", "v63-f-q",
+  ];
+  var DIRECT_CHK_IDS = [
+    "v63-chk-stk", "v63-chk-s2", "v63-chk-in", "v63-chk-nr7",
+    "v63-chk-pp", "v63-chk-hl", "v63-chk-noext", "v63-chk-noearn",
+  ];
+
+  function buildObjRows(payload) {
+    var cols = (payload && Array.isArray(payload.cols)) ? payload.cols : [];
+    var rows = (payload && Array.isArray(payload.rows)) ? payload.rows : [];
+    var map = {};
+    window.V63_UNI_ROW_MAP = map;
+    return rows.map(function(arr) {
+      var o = {};
+      for (var i = 0; i < cols.length; i++) o[cols[i]] = arr[i];
+      o.tk = String(o.tk || "").toUpperCase();
+      o._flagSet = {};
+      String(o.flags || "").split(",").forEach(function(f) { if (f) o._flagSet[f] = true; });
+      map[o.tk] = o;
+      return o;
+    });
+  }
+
+  function populateSectorIndustrySelects() {
+    var secSel = document.getElementById("v63-f-sec");
+    var indSel = document.getElementById("v63-f-ind");
+    if (!secSel || !indSel) return;
+    var curSec = secSel.value || "";
+    var curInd = indSel.value || "";
+    var secSet = {}, indSet = {};
+    UNI_ROWS.forEach(function(r) {
+      if (r.sec) secSet[r.sec] = true;
+      if (r.ind && (!curSec || r.sec === curSec)) indSet[r.ind] = true;
+    });
+    if (secSel.options.length <= 1) {
+      Object.keys(secSet).sort().forEach(function(s) {
+        var opt = document.createElement("option"); opt.value = s; opt.textContent = s; secSel.appendChild(opt);
+      });
+    }
+    indSel.innerHTML = '<option value="">全部行業</option>';
+    Object.keys(indSet).sort().forEach(function(s) {
+      var opt = document.createElement("option"); opt.value = s; opt.textContent = s;
+      if (s === curInd) opt.selected = true;
+      indSel.appendChild(opt);
+    });
+  }
+
+  function loadUniverseData(force) {
+    if (UNI_LOADING) return;
+    if (UNI_DATA && !force) { applyUniFilters(); return; }
+    UNI_LOADING = true;
+    var tbody = document.getElementById("v63-uni-tbody");
+    if (tbody && !UNI_DATA) {
+      tbody.innerHTML = '<tr><td colspan="17" class="text-center text-amber-200 py-6">正在載入全市場 universe_screener.json ...</td></tr>';
+    }
+    fetch("./data/universe_screener.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(j) {
+        UNI_DATA = j;
+        UNI_ROWS = buildObjRows(j);
+        var pill = document.getElementById("v63-uni-count-pill");
+        if (pill) pill.textContent = UNI_ROWS.length + " 股";
+        populateSectorIndustrySelects();
+        applyUniFilters();
+      })
+      .catch(function(err) {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="17" class="text-center text-rose-300 py-6">載入 universe_screener.json 失敗：' + escHtml(err.message || err) + '</td></tr>';
+      })
+      .finally(function() { UNI_LOADING = false; });
+  }
+
+  function renderDynRulesUi() {
+    var box = document.getElementById("v63-dyn-rules-box");
+    if (!box) return;
+    box.innerHTML = DYN_RULES.map(function(rule) {
+      var opts = NUMERIC_FIELDS.map(function(f) {
+        return '<option value="' + f[0] + '"' + (rule.field === f[0] ? " selected" : "") + '>' + escHtml(f[1]) + '</option>';
+      }).join("");
+      return '<div class="flex flex-wrap items-center gap-1.5" data-rule-id="' + rule.id + '">'
+        + '<span class="text-[10px] text-sky-300 font-bold">條件</span>'
+        + '<select data-r-prop="field" class="hud-input px-1.5 py-0.5 rounded-[2px] text-[11px]">' + opts + '</select>'
+        + '<select data-r-prop="op" class="hud-input px-1.5 py-0.5 rounded-[2px] text-[11px]">'
+        + '<option value=">="' + (rule.op === ">=" ? " selected" : "") + '>≥</option>'
+        + '<option value="<="' + (rule.op === "<=" ? " selected" : "") + '>≤</option>'
+        + '<option value="between"' + (rule.op === "between" ? " selected" : "") + '>介乎</option></select>'
+        + '<input data-r-prop="v1" type="number" step="any" value="' + escHtml(rule.v1) + '" placeholder="數值" class="v63-num-inp !w-[72px]" />'
+        + (rule.op === "between" ? '<span class="text-slate-500">~</span><input data-r-prop="v2" type="number" step="any" value="' + escHtml(rule.v2) + '" placeholder="上限" class="v63-num-inp !w-[72px]" />' : '')
+        + '<button type="button" data-r-del="' + rule.id + '" class="px-1.5 py-0.5 rounded-[2px] bg-rose-950/70 border border-rose-500/40 text-rose-300 text-[10px]" title="移除此條件">✕</button>'
+        + '</div>';
+    }).join("");
+
+    box.querySelectorAll("[data-rule-id]").forEach(function(rowEl) {
+      var rid = Number(rowEl.getAttribute("data-rule-id"));
+      var rule = DYN_RULES.find(function(x) { return x.id === rid; });
+      if (!rule) return;
+      rowEl.querySelectorAll("[data-r-prop]").forEach(function(ctrl) {
+        var evType = ctrl.tagName === "SELECT" ? "change" : "input";
+        ctrl.addEventListener(evType, function() {
+          var prop = ctrl.getAttribute("data-r-prop");
+          rule[prop] = ctrl.value;
+          if (prop === "op") renderDynRulesUi();
+          UNI_PAGE = 1;
+          applyUniFilters();
+        });
+      });
+      var delBtn = rowEl.querySelector("[data-r-del]");
+      if (delBtn) delBtn.addEventListener("click", function() {
+        DYN_RULES = DYN_RULES.filter(function(x) { return x.id !== rid; });
+        renderDynRulesUi();
+        UNI_PAGE = 1;
+        applyUniFilters();
+      });
+    });
+  }
+
+  function applyUniFilters() {
+    if (!UNI_ROWS.length) { renderUniTable(); return; }
+    var rsMin = parseOptNum("v63-f-rs-min"), rsMax = parseOptNum("v63-f-rs-max");
+    var ds20Min = parseOptNum("v63-f-ds20-min"), ds20Max = parseOptNum("v63-f-ds20-max");
+    var de21Min = parseOptNum("v63-f-de21-min"), de21Max = parseOptNum("v63-f-de21-max");
+    var de10Min = parseOptNum("v63-f-de10-min"), de10Max = parseOptNum("v63-f-de10-max");
+    var ds50Min = parseOptNum("v63-f-ds50-min"), ds50Max = parseOptNum("v63-f-ds50-max");
+    var vcpMin = parseOptNum("v63-f-vcp-min"), t3dMax = parseOptNum("v63-f-t3d-max");
+    var v520Max = parseOptNum("v63-f-v5v20-max");
+    var rvolMin = parseOptNum("v63-f-rvol-min"), rvolMax = parseOptNum("v63-f-rvol-max");
+    var dpivMin = parseOptNum("v63-f-dpiv-min"), dpivMax = parseOptNum("v63-f-dpiv-max");
+    var adrMin = parseOptNum("v63-f-adr-min"), adrMax = parseOptNum("v63-f-adr-max");
+    var pxMin = parseOptNum("v63-f-px-min"), pxMax = parseOptNum("v63-f-px-max");
+    var dvmMin = parseOptNum("v63-f-dvm-min");
+    var sec = (document.getElementById("v63-f-sec") || {}).value || "";
+    var ind = (document.getElementById("v63-f-ind") || {}).value || "";
+    var q = String((document.getElementById("v63-f-q") || {}).value || "").trim().toUpperCase();
+
+    var chkStk = !!(document.getElementById("v63-chk-stk") || {}).checked;
+    var chkS2 = !!(document.getElementById("v63-chk-s2") || {}).checked;
+    var chkIn = !!(document.getElementById("v63-chk-in") || {}).checked;
+    var chkNr7 = !!(document.getElementById("v63-chk-nr7") || {}).checked;
+    var chkPp = !!(document.getElementById("v63-chk-pp") || {}).checked;
+    var chkHl = !!(document.getElementById("v63-chk-hl") || {}).checked;
+    var chkNoExt = !!(document.getElementById("v63-chk-noext") || {}).checked;
+    var chkNoEarn = !!(document.getElementById("v63-chk-noearn") || {}).checked;
+
+    function checkRange(v, mn, mx) {
+      if (mn === null && mx === null) return true;
+      if (v === null || v === undefined || !isFinite(Number(v))) return false;
+      var n = Number(v);
+      if (mn !== null && n < mn) return false;
+      if (mx !== null && n > mx) return false;
+      return true;
+    }
+
+    UNI_FILTERED = UNI_ROWS.filter(function(r) {
+      if (!checkRange(r.rs, rsMin, rsMax)) return false;
+      if (!checkRange(r.d_s20, ds20Min, ds20Max)) return false;
+      if (!checkRange(r.d_e21, de21Min, de21Max)) return false;
+      if (!checkRange(r.d_e10, de10Min, de10Max)) return false;
+      if (!checkRange(r.d_s50, ds50Min, ds50Max)) return false;
+      if (!checkRange(r.vcp, vcpMin, null)) return false;
+      if (!checkRange(r.t3d, null, t3dMax)) return false;
+      if (!checkRange(r.v5v20, null, v520Max)) return false;
+      if (!checkRange(r.rvol, rvolMin, rvolMax)) return false;
+      if (!checkRange(r.d_piv, dpivMin, dpivMax)) return false;
+      if (!checkRange(r.adr, adrMin, adrMax)) return false;
+      if (!checkRange(r.px, pxMin, pxMax)) return false;
+      if (!checkRange(r.dv_m, dvmMin, null)) return false;
+      if (sec && r.sec !== sec) return false;
+      if (ind && r.ind !== ind) return false;
+      if (q) {
+        var hay = (r.tk + " " + (r.name || "") + " " + (r.ind || "") + " " + (r.sec || "")).toUpperCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      var fs = r._flagSet;
+      if (chkStk && !fs.STK) return false;
+      if (chkS2 && !fs.S2) return false;
+      if (chkIn && !fs.IN) return false;
+      if (chkNr7 && !fs.NR7) return false;
+      if (chkPp && !fs.PP) return false;
+      if (chkHl && !fs.HL) return false;
+      if (chkNoExt && (r.ext10_atr === null || r.ext10_atr === undefined || Number(r.ext10_atr) > 1.5)) return false;
+      if (chkNoEarn && r.earn_d !== null && r.earn_d !== undefined && Number(r.earn_d) >= 0 && Number(r.earn_d) <= 7) return false;
+      for (var i = 0; i < DYN_RULES.length; i++) {
+        var dr = DYN_RULES[i];
+        var s1 = String(dr.v1 || "").trim(), s2 = String(dr.v2 || "").trim();
+        if (s1 === "" && (dr.op !== "between" || s2 === "")) continue;
+        var rv = r[dr.field];
+        if (rv === null || rv === undefined || !isFinite(Number(rv))) return false;
+        var rn = Number(rv);
+        if (dr.op === ">=" && s1 !== "" && rn < Number(s1)) return false;
+        if (dr.op === "<=" && s1 !== "" && rn > Number(s1)) return false;
+        if (dr.op === "between") {
+          if (s1 !== "" && rn < Number(s1)) return false;
+          if (s2 !== "" && rn > Number(s2)) return false;
+        }
+      }
+      return true;
+    });
+
+    UNI_FILTERED.sort(function(a, b) {
+      var av = a[UNI_SORT_KEY], bv = b[UNI_SORT_KEY];
+      var aNil = (av === null || av === undefined || av === ""), bNil = (bv === null || bv === undefined || bv === "");
+      if (aNil && bNil) return 0;
+      if (aNil) return 1;
+      if (bNil) return -1;
+      if (UNI_SORT_KEY === "tk" || UNI_SORT_KEY === "ind" || UNI_SORT_KEY === "flags") {
+        return String(av).localeCompare(String(bv)) * UNI_SORT_DIR;
+      }
+      return (Number(av) - Number(bv)) * UNI_SORT_DIR;
+    });
+
+    renderUniTable();
+  }
+
+  function flagBadgesHtml(flagsStr) {
+    if (!flagsStr) return '<span class="text-slate-600">--</span>';
+    var colorMap = {
+      VCP: "border-purple-400/60 text-purple-200 bg-purple-950/60",
+      SHLF: "border-amber-400/60 text-amber-200 bg-amber-950/60",
+      BRK: "border-rose-400/70 text-rose-200 bg-rose-950/60",
+      PP: "border-teal-400/60 text-teal-200 bg-teal-950/60",
+      IN: "border-sky-400/60 text-sky-200 bg-sky-950/60",
+      NR7: "border-indigo-400/60 text-indigo-200 bg-indigo-950/60",
+      STK: "border-emerald-500/50 text-emerald-200 bg-emerald-950/50",
+      S2: "border-emerald-600/40 text-emerald-300 bg-emerald-950/35",
+      HL: "border-lime-500/40 text-lime-200 bg-lime-950/35",
+    };
+    return String(flagsStr).split(",").filter(Boolean).slice(0, 5).map(function(f) {
+      return '<span class="v63-flag-pill ' + (colorMap[f] || "") + '">' + escHtml(f) + '</span>';
+    }).join("");
+  }
+
+  function extAtrBadge(v) {
+    if (v === null || v === undefined || !isFinite(Number(v))) return "--";
+    var n = Number(v);
+    var dot = n <= 1.5 ? "🟢" : (n <= 2.5 ? "🟡" : "🔴");
+    var cls = n <= 1.5 ? "text-emerald-300" : (n <= 2.5 ? "text-amber-300" : "text-rose-300");
+    return '<span class="' + cls + ' font-bold">' + dot + " " + n.toFixed(2) + '</span>';
+  }
+
+  function renderUniTable() {
+    var tbody = document.getElementById("v63-uni-tbody");
+    var sumEl = document.getElementById("v63-uni-summary");
+    var pageInfo = document.getElementById("v63-page-info");
+    if (!tbody) return;
+    var totalPages = Math.max(1, Math.ceil(UNI_FILTERED.length / UNI_PAGE_SIZE));
+    if (UNI_PAGE > totalPages) UNI_PAGE = totalPages;
+    if (UNI_PAGE < 1) UNI_PAGE = 1;
+    var start = (UNI_PAGE - 1) * UNI_PAGE_SIZE;
+    var slice = UNI_FILTERED.slice(start, start + UNI_PAGE_SIZE);
+
+    if (sumEl && UNI_DATA) {
+      var srcMap = { massive_grouped_252d: "Massive 252D 全市場", screener_ssot: "QM SSOT 全市場", local_candles_fallback: "本機 K 線後備" };
+      sumEl.innerHTML = '符合 <b class="text-[#E5C158]">' + UNI_FILTERED.length + '</b> / ' + UNI_ROWS.length
+        + ' 股 <span class="text-slate-500">· 基準日 ' + escHtml(UNI_DATA.trade_date || "--")
+        + ' · ' + escHtml(srcMap[UNI_DATA.source] || UNI_DATA.source || "") + '</span>';
+    }
+    if (pageInfo) pageInfo.textContent = UNI_PAGE + " / " + totalPages;
+
+    var curSym = (typeof ACTIVE_SYMBOL !== "undefined" && ACTIVE_SYMBOL) ? String(ACTIVE_SYMBOL).toUpperCase() : "";
+    if (!slice.length) {
+      tbody.innerHTML = '<tr><td colspan="17" class="text-center text-slate-400 py-8">無符合條件股票 — 可放寬 RS / 距 20天線 % 或按「↺ 重置」</td></tr>';
+      return;
+    }
+    tbody.innerHTML = slice.map(function(r) {
+      var locked = r.tk === curSym;
+      var d20Cls = r.d_s20 === null ? "text-slate-500" : (Math.abs(r.d_s20) <= 2.5 ? "text-emerald-300 font-bold" : (r.d_s20 > 12 ? "text-rose-300" : "text-slate-200"));
+      var mrD5 = r.mrank_d5;
+      var mrD5Html = (mrD5 === null || mrD5 === undefined) ? "" : (' <span class="text-[9px] ' + (mrD5 >= 0 ? "text-emerald-400" : "text-rose-400") + '">(' + fmtSigned(mrD5, 1) + ')</span>');
+      var rsCls = (r.rs || 0) >= 90 ? "text-[#E5C158] font-extrabold" : ((r.rs || 0) >= 80 ? "text-emerald-300 font-bold" : "text-slate-300");
+      var vcpCls = (r.vcp || 0) >= 75 ? "text-purple-200 font-extrabold" : ((r.vcp || 0) >= 60 ? "text-purple-300/90" : "text-slate-400");
+      return '<tr class="v63-uni-row target-card cursor-pointer' + (locked ? " target-locked" : "") + '" data-sym="' + escHtml(r.tk) + '" data-card-sym="' + escHtml(r.tk) + '">'
+        + '<td class="v63-sticky-col"><div class="font-extrabold text-white">' + escHtml(r.tk) + '</div><div class="text-[9px] text-slate-400 max-w-[96px] truncate">' + escHtml(r.name || "") + '</div></td>'
+        + '<td class="text-slate-300 max-w-[110px] truncate" title="' + escHtml((r.sec || "") + " / " + (r.ind || "")) + '">' + escHtml(r.ind || r.sec || "--") + '</td>'
+        + '<td class="text-slate-100 font-bold">$' + fmtNum(r.px, 2) + '</td>'
+        + '<td class="' + ((r.r1 || 0) >= 0 ? "text-emerald-400" : "text-rose-400") + ' font-bold">' + fmtSigned(r.r1, 2, "%") + '</td>'
+        + '<td class="' + rsCls + '">' + (r.rs != null ? r.rs : "--") + '</td>'
+        + '<td class="text-slate-300">' + (r.rs1m != null ? r.rs1m : "--") + '/' + (r.rs3m != null ? r.rs3m : "--") + '</td>'
+        + '<td class="text-slate-200">' + fmtNum(r.mrank, 1) + mrD5Html + '</td>'
+        + '<td class="' + d20Cls + '">' + fmtSigned(r.d_s20, 2, "%") + '</td>'
+        + '<td class="text-teal-200">' + fmtSigned(r.d_e21, 2, "%") + '</td>'
+        + '<td>' + extAtrBadge(r.ext10_atr) + '</td>'
+        + '<td class="' + vcpCls + '">' + (r.vcp != null ? r.vcp : "--") + '</td>'
+        + '<td class="' + ((r.t3d || 99) <= 2.5 ? "text-amber-200 font-bold" : "text-slate-300") + '">' + fmtNum(r.t3d, 2) + '%</td>'
+        + '<td class="' + ((r.v5v20 || 9) <= 0.8 ? "text-sky-300 font-bold" : "text-slate-300") + '">' + fmtNum(r.v5v20, 2) + '</td>'
+        + '<td class="' + ((r.rvol || 0) >= 1.5 ? "text-emerald-300 font-bold" : "text-slate-300") + '">' + fmtNum(r.rvol, 2) + 'x</td>'
+        + '<td class="' + ((r.d_piv != null && r.d_piv >= -3 && r.d_piv <= 1.5) ? "text-amber-200 font-bold" : "text-slate-300") + '">' + fmtSigned(r.d_piv, 2, "%") + '</td>'
+        + '<td class="text-slate-300">' + fmtNum(r.adr, 1) + '%</td>'
+        + '<td>' + flagBadgesHtml(r.flags) + '</td>'
+        + '</tr>';
+    }).join("");
+
+    tbody.querySelectorAll(".v63-uni-row").forEach(function(tr) {
+      tr.addEventListener("click", function() {
+        var sym = tr.getAttribute("data-sym");
+        selectUniSymbol(sym);
+      });
+    });
+
+    // Update sort arrows in header
+    document.querySelectorAll("#v63-uni-table thead th[data-v63-sort]").forEach(function(th) {
+      var k = th.getAttribute("data-v63-sort");
+      var baseLbl = th.getAttribute("data-base-lbl");
+      if (!baseLbl) { baseLbl = th.textContent.replace(/\s*[▲▼]$/, ""); th.setAttribute("data-base-lbl", baseLbl); }
+      th.classList.toggle("sort-active", k === UNI_SORT_KEY);
+      th.textContent = baseLbl + (k === UNI_SORT_KEY ? (UNI_SORT_DIR < 0 ? " ▼" : " ▲") : "");
+    });
+  }
+
+  function selectUniSymbol(sym) {
+    var r = window.V63_UNI_ROW_MAP[String(sym || "").toUpperCase()];
+    if (!r) return;
+    if (typeof renderCandlestick === "function") renderCandlestick(r.tk, typeof ACTIVE_TF !== "undefined" ? ACTIVE_TF : "1D");
+    if (typeof openMobileChartSheet === "function") openMobileChartSheet(r.tk);
+    setTimeout(function() {
+      var entEl = document.getElementById("ruler-entry");
+      var stEl = document.getElementById("ruler-stop");
+      var ent = Number(r.piv) > 0 ? Number(r.piv) : Number(r.px);
+      var st = (Number(r.stop5d) > 0 && Number(r.stop5d) < ent) ? Number(r.stop5d) : (ent * 0.95);
+      if (entEl && ent > 0) entEl.value = ent.toFixed(2);
+      if (stEl && st > 0) stEl.value = st.toFixed(2);
+      if (typeof updatePositionRuler === "function") updatePositionRuler();
+    }, 180);
+    if (typeof updateNavCounter === "function") updateNavCounter();
+  }
+
+  function clearAllUniFilters() {
+    DIRECT_INPUT_IDS.forEach(function(id) { setVal(id, ""); });
+    DIRECT_CHK_IDS.forEach(function(id) { var el = document.getElementById(id); if (el) el.checked = false; });
+    DYN_RULES = [];
+    renderDynRulesUi();
+    populateSectorIndustrySelects();
+    document.querySelectorAll(".v63-preset-btn").forEach(function(b) { b.classList.remove("v63-chip-active"); });
+  }
+
+  function applyPreset(name) {
+    clearAllUniFilters();
+    document.querySelectorAll(".v63-preset-btn").forEach(function(b) {
+      b.classList.toggle("v63-chip-active", b.getAttribute("data-v63-preset") === name);
+    });
+    if (name === "VCP") {
+      setVal("v63-f-rs-min", 80); setVal("v63-f-vcp-min", 72); setVal("v63-f-v5v20-max", 0.90);
+      var s2 = document.getElementById("v63-chk-s2"); if (s2) s2.checked = true;
+      DYN_RULES.push({ id: DYN_SEQ++, field: "atr_r", op: "<=", v1: "0.85", v2: "" });
+      renderDynRulesUi();
+    } else if (name === "SHELF3D") {
+      setVal("v63-f-rs-min", 85); setVal("v63-f-t3d-max", 2.5); setVal("v63-f-de10-min", -1.5); setVal("v63-f-de10-max", 4.0);
+      var stk = document.getElementById("v63-chk-stk"); if (stk) stk.checked = true;
+    } else if (name === "MA20_PULL") {
+      setVal("v63-f-rs-min", 80); setVal("v63-f-ds20-min", -2.5); setVal("v63-f-ds20-max", 3.0); setVal("v63-f-v5v20-max", 1.0);
+      var s2b = document.getElementById("v63-chk-s2"); if (s2b) s2b.checked = true;
+    } else if (name === "PIVOT_NEAR") {
+      setVal("v63-f-rs-min", 80); setVal("v63-f-dpiv-min", -3.5); setVal("v63-f-dpiv-max", 1.0); setVal("v63-f-vcp-min", 65);
+    } else if (name === "PP_BRK") {
+      setVal("v63-f-rs-min", 80); setVal("v63-f-rvol-min", 1.3);
+      var pp = document.getElementById("v63-chk-pp"); if (pp) pp.checked = true;
+    }
+    UNI_PAGE = 1;
+    applyUniFilters();
+  }
+
+  function snapshotFilters() {
+    var vals = {}, chks = {};
+    DIRECT_INPUT_IDS.forEach(function(id) { var el = document.getElementById(id); vals[id] = el ? el.value : ""; });
+    DIRECT_CHK_IDS.forEach(function(id) { var el = document.getElementById(id); chks[id] = !!(el && el.checked); });
+    return { vals: vals, chks: chks, rules: DYN_RULES.map(function(r) { return { field: r.field, op: r.op, v1: r.v1, v2: r.v2 }; }), sortKey: UNI_SORT_KEY, sortDir: UNI_SORT_DIR };
+  }
+
+  function restoreFilters(snap) {
+    if (!snap) return;
+    clearAllUniFilters();
+    if (snap.vals) {
+      Object.keys(snap.vals).forEach(function(id) { setVal(id, snap.vals[id]); });
+      populateSectorIndustrySelects();
+      if (snap.vals["v63-f-ind"]) setVal("v63-f-ind", snap.vals["v63-f-ind"]);
+    }
+    if (snap.chks) Object.keys(snap.chks).forEach(function(id) { var el = document.getElementById(id); if (el) el.checked = !!snap.chks[id]; });
+    if (Array.isArray(snap.rules)) {
+      DYN_RULES = snap.rules.map(function(r) { return { id: DYN_SEQ++, field: r.field || "rs", op: r.op || ">=", v1: r.v1 || "", v2: r.v2 || "" }; });
+      renderDynRulesUi();
+    }
+    if (snap.sortKey) UNI_SORT_KEY = snap.sortKey;
+    if (snap.sortDir) UNI_SORT_DIR = snap.sortDir;
+    UNI_PAGE = 1;
+    applyUniFilters();
+  }
+
+  function loadRecipes() {
+    try { var o = JSON.parse(localStorage.getItem(LS_RECIPES_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
+    catch(e) { return {}; }
+  }
+  function saveRecipes(map) {
+    try { localStorage.setItem(LS_RECIPES_KEY, JSON.stringify(map)); } catch(e) {}
+  }
+  function renderRecipeSelect(selectedName) {
+    var sel = document.getElementById("v63-recipe-select");
+    if (!sel) return;
+    var map = loadRecipes();
+    sel.innerHTML = '<option value="">-- 選擇已儲存配方 --</option>';
+    Object.keys(map).sort().forEach(function(k) {
+      var opt = document.createElement("option"); opt.value = k; opt.textContent = "⭐ " + k;
+      if (k === selectedName) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function switchScreenerMode(mode) {
+    window.V63_SCR_MODE = mode;
+    var isCustom = (mode === "CUSTOM");
+    var cWrap = document.getElementById("v63-curated-screener-wrap");
+    var uWrap = document.getElementById("v63-custom-screener-wrap");
+    var bCur = document.getElementById("btn-scrmode-curated");
+    var bCus = document.getElementById("btn-scrmode-custom");
+    var vTog = document.getElementById("btn-curated-view-toggle");
+    if (cWrap) cWrap.classList.toggle("hidden", isCustom);
+    if (uWrap) uWrap.classList.toggle("hidden", !isCustom);
+    if (vTog) vTog.classList.toggle("hidden", isCustom);
+    if (bCur) bCur.className = !isCustom
+      ? "px-3 py-1.5 rounded-[3px] bg-amber-500/20 border border-[#C9A24D] text-[#E5C158] text-xs font-extrabold font-mono-hud transition"
+      : "px-3 py-1.5 rounded-[3px] bg-[#0e1813] border border-[#243B2E] text-slate-300 hover:text-[#E5C158] text-xs font-extrabold font-mono-hud transition";
+    if (bCus) bCus.className = isCustom
+      ? "px-3 py-1.5 rounded-[3px] bg-amber-500/20 border border-[#C9A24D] text-[#E5C158] text-xs font-extrabold font-mono-hud transition flex items-center gap-1.5"
+      : "px-3 py-1.5 rounded-[3px] bg-[#0e1813] border border-[#243B2E] text-slate-300 hover:text-[#E5C158] text-xs font-extrabold font-mono-hud transition flex items-center gap-1.5";
+    if (isCustom) loadUniverseData(false);
+    else if (typeof renderScreenerTab === "function") renderScreenerTab();
+  }
+
+  window.v63GetFilteredSymbols = function() {
+    return UNI_FILTERED.map(function(r) { return r.tk; });
+  };
+
+  window.v63OnChartSymbolChanged = function(sym) {
+    var r = window.V63_UNI_ROW_MAP[String(sym || "").toUpperCase()];
+    if (!r) return;
+    document.querySelectorAll(".v63-uni-row").forEach(function(tr) {
+      tr.classList.toggle("target-locked", tr.getAttribute("data-sym") === r.tk);
+    });
+  };
+
+  window.v63RenderCuratedTable = function(items) {
+    var cards = document.getElementById("screener-cards-grid");
+    var tblWrap = document.getElementById("screener-curated-table-wrap");
+    if (!cards || !tblWrap) return;
+    var isTbl = (window.V63_CURATED_VIEW === "TABLE");
+    cards.classList.toggle("hidden", isTbl);
+    tblWrap.classList.toggle("hidden", !isTbl);
+    if (!isTbl) return;
+    var rows = (items || []).map(function(r) {
+      var tk = String(r.Ticker || "").toUpperCase();
+      var pv = Number(r.Buy_Stop_Price || r.Pivot_Price || 0);
+      var st = Number(r.Hard_Stop_Price || r.Swing_Low_5D || 0);
+      var tier = String(r.Tier || "B").toUpperCase();
+      var tCls = tier === "S" ? "text-amber-300" : (tier === "A" ? "text-emerald-300" : "text-sky-300");
+      return '<tr class="target-card cursor-pointer hover:bg-[#C9A24D]/10" data-cur-sym="' + escHtml(tk) + '" data-card-sym="' + escHtml(tk) + '" data-sym="' + escHtml(tk) + '" data-pv="' + pv + '" data-st="' + st + '">'
+        + '<td class="v63-sticky-col font-extrabold text-white">' + escHtml(tk) + '</td>'
+        + '<td class="' + tCls + ' font-extrabold">' + escHtml(tier) + ' (' + escHtml(r.Score || "--") + ')</td>'
+        + '<td class="text-slate-300 max-w-[120px] truncate">' + escHtml(r.Primary_Track || r.Setup || "--") + '</td>'
+        + '<td class="text-slate-100 font-bold">$' + fmtNum(r.Price, 2) + '</td>'
+        + '<td class="text-[#E5C158] font-bold">' + escHtml(r.RSRating || "--") + '/' + escHtml(r.RS_1M || "--") + '</td>'
+        + '<td class="text-emerald-300">$' + fmtNum(pv, 2) + '</td>'
+        + '<td class="text-rose-300">$' + fmtNum(st, 2) + '</td>'
+        + '<td class="text-slate-300">' + fmtNum(r.Dist_to_Pivot, 1) + '%</td>'
+        + '<td class="text-slate-300">' + fmtNum(r.Tight_3D_Pct, 2) + '%</td>'
+        + '<td class="text-sky-300">' + fmtNum(r.Vol_5v20, 2) + '</td>'
+        + '<td class="text-slate-300">' + fmtNum(r.ADR_PCT, 1) + '%</td>'
+        + '<td class="text-slate-300 max-w-[120px] truncate">' + escHtml(r.Theme || "--") + '</td></tr>';
+    }).join("");
+    tblWrap.innerHTML = '<table class="v63-uni-table font-mono-hud"><thead><tr>'
+      + '<th class="v63-sticky-col">代號</th><th>Tier(分)</th><th>軌道</th><th>現價</th><th>RS 3/1M</th>'
+      + '<th>BuyStop</th><th>HardStop</th><th>距Piv%</th><th>3D窄%</th><th>量5/20</th><th>ADR%</th><th>主題</th>'
+      + '</tr></thead><tbody>' + (rows || '<tr><td colspan="12" class="text-center text-slate-400 py-6">無符合候選股</td></tr>') + '</tbody></table>';
+    tblWrap.querySelectorAll("tr[data-cur-sym]").forEach(function(tr) {
+      tr.addEventListener("click", function() {
+        var sym = tr.getAttribute("data-cur-sym");
+        if (typeof renderCandlestick === "function") renderCandlestick(sym, typeof ACTIVE_TF !== "undefined" ? ACTIVE_TF : "1D");
+        if (typeof openMobileChartSheet === "function") openMobileChartSheet(sym);
+      });
+    });
+  };
+
+  function initCustomScreener() {
+    var bCur = document.getElementById("btn-scrmode-curated");
+    var bCus = document.getElementById("btn-scrmode-custom");
+    if (bCur) bCur.addEventListener("click", function() { switchScreenerMode("CURATED"); });
+    if (bCus) bCus.addEventListener("click", function() { switchScreenerMode("CUSTOM"); });
+
+    var vTog = document.getElementById("btn-curated-view-toggle");
+    if (vTog) vTog.addEventListener("click", function() {
+      window.V63_CURATED_VIEW = (window.V63_CURATED_VIEW === "CARD" ? "TABLE" : "CARD");
+      vTog.textContent = window.V63_CURATED_VIEW === "TABLE" ? "📋 密集表 ⇄ 🃏 卡片" : "🃏 卡片 ⇄ 📋 密集表";
+      if (typeof renderScreenerTab === "function") renderScreenerTab();
+    });
+
+    DIRECT_INPUT_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var ev = el.tagName === "SELECT" ? "change" : "input";
+      el.addEventListener(ev, function() {
+        if (id === "v63-f-sec") populateSectorIndustrySelects();
+        UNI_PAGE = 1;
+        applyUniFilters();
+      });
+    });
+    DIRECT_CHK_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("change", function() { UNI_PAGE = 1; applyUniFilters(); });
+    });
+
+    document.querySelectorAll(".v63-preset-btn").forEach(function(b) {
+      b.addEventListener("click", function() { applyPreset(b.getAttribute("data-v63-preset")); });
+    });
+    document.querySelectorAll(".v63-rs-chip").forEach(function(b) {
+      b.addEventListener("click", function() {
+        setVal("v63-f-rs-min", b.getAttribute("data-rs-min"));
+        setVal("v63-f-rs-max", "");
+        UNI_PAGE = 1; applyUniFilters();
+      });
+    });
+    document.querySelectorAll(".v63-ds20-chip").forEach(function(b) {
+      b.addEventListener("click", function() {
+        setVal("v63-f-ds20-min", b.getAttribute("data-ds20-min"));
+        setVal("v63-f-ds20-max", b.getAttribute("data-ds20-max"));
+        UNI_PAGE = 1; applyUniFilters();
+      });
+    });
+
+    var addRuleBtn = document.getElementById("v63-add-rule-btn");
+    if (addRuleBtn) addRuleBtn.addEventListener("click", function() {
+      DYN_RULES.push({ id: DYN_SEQ++, field: "d_s20", op: "<=", v1: "", v2: "" });
+      renderDynRulesUi();
+    });
+
+    var resetBtn = document.getElementById("v63-filter-reset");
+    if (resetBtn) resetBtn.addEventListener("click", function() { applyPreset("ALL"); });
+
+    // Recipes (localStorage wr_tv_recipes_v63, zero prompt/alert)
+    renderRecipeSelect("");
+    var rSel = document.getElementById("v63-recipe-select");
+    if (rSel) rSel.addEventListener("change", function() {
+      var name = rSel.value;
+      if (!name) return;
+      var map = loadRecipes();
+      if (map[name]) { restoreFilters(map[name]); toastSafe("已套用配方：「" + name + "」"); }
+    });
+    var rSave = document.getElementById("v63-recipe-save");
+    if (rSave) rSave.addEventListener("click", function() {
+      var nameInp = document.getElementById("v63-recipe-name");
+      var nm = String((nameInp || {}).value || "").trim();
+      if (!nm) { toastSafe("請先喺左邊輸入配方名稱"); if (nameInp) nameInp.focus(); return; }
+      var map = loadRecipes();
+      map[nm] = snapshotFilters();
+      saveRecipes(map);
+      renderRecipeSelect(nm);
+      if (nameInp) nameInp.value = "";
+      toastSafe("💾 已儲存配方：「" + nm + "」");
+    });
+    var rDel = document.getElementById("v63-recipe-del");
+    if (rDel) rDel.addEventListener("click", function() {
+      if (!rSel || !rSel.value) { toastSafe("請先選擇要刪除嘅配方"); return; }
+      var nm = rSel.value, map = loadRecipes();
+      delete map[nm];
+      saveRecipes(map);
+      renderRecipeSelect("");
+      toastSafe("已刪除配方：「" + nm + "」");
+    });
+
+    // Sorting headers
+    document.querySelectorAll("#v63-uni-table thead th[data-v63-sort]").forEach(function(th) {
+      th.addEventListener("click", function() {
+        var k = th.getAttribute("data-v63-sort");
+        if (UNI_SORT_KEY === k) UNI_SORT_DIR = -UNI_SORT_DIR;
+        else { UNI_SORT_KEY = k; UNI_SORT_DIR = (k === "tk" || k === "ind" || k === "flags") ? 1 : -1; }
+        applyUniFilters();
+      });
+    });
+
+    // Pagination & TV Copy/Export
+    var pgSize = document.getElementById("v63-page-size");
+    if (pgSize) pgSize.addEventListener("change", function() { UNI_PAGE_SIZE = Number(pgSize.value) || 50; UNI_PAGE = 1; renderUniTable(); });
+    var pgPrev = document.getElementById("v63-page-prev");
+    if (pgPrev) pgPrev.addEventListener("click", function() { if (UNI_PAGE > 1) { UNI_PAGE--; renderUniTable(); } });
+    var pgNext = document.getElementById("v63-page-next");
+    if (pgNext) pgNext.addEventListener("click", function() {
+      var tp = Math.max(1, Math.ceil(UNI_FILTERED.length / UNI_PAGE_SIZE));
+      if (UNI_PAGE < tp) { UNI_PAGE++; renderUniTable(); }
+    });
+    var cTv = document.getElementById("v63-copy-tv");
+    if (cTv) cTv.addEventListener("click", function() {
+      var txt = UNI_FILTERED.map(function(r) { return r.tk; }).join(", ");
+      copySafe(txt, "[OK] 已複製 " + UNI_FILTERED.length + " 隻股票 TV 清單");
+    });
+    var eTv = document.getElementById("v63-export-tv");
+    if (eTv) eTv.addEventListener("click", function() {
+      if (!UNI_FILTERED.length) { toastSafe("目前無可匯出股票"); return; }
+      var txt = UNI_FILTERED.map(function(r) { return r.tk; }).join("\n");
+      var blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a"); a.href = url; a.download = "warroom_custom_" + UNI_FILTERED.length + ".txt";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      toastSafe("已匯出 " + UNI_FILTERED.length + " 隻 TV .txt");
+    });
+
+    // Silently pre-populate count pill so badge shows total even before switching mode
+    fetch("./data/universe_screener.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(j) {
+        if (j && Array.isArray(j.rows)) {
+          var pill = document.getElementById("v63-uni-count-pill");
+          if (pill) pill.textContent = j.rows.length + " 股";
+        }
+      }).catch(function() {});
+  }
+
+  // ==================== PART C: DOCKED 1R QUICK-STOP PILLS (LOD / 5D低 / 1xATR) ====================
+  function applyQuickStop(mode) {
+    var entEl = document.getElementById("ruler-entry");
+    var stEl = document.getElementById("ruler-stop");
+    if (!entEl || !stEl) return;
+    var bars = (typeof LAST_BARS !== "undefined" && Array.isArray(LAST_BARS)) ? LAST_BARS : [];
+    var lastBar = bars.length ? bars[bars.length - 1] : null;
+    var entry = Number(entEl.value) || (lastBar ? Number(lastBar.close) : 0);
+    if (!(entry > 0)) { toastSafe("未有入場價數據"); return; }
+    if (!(Number(entEl.value) > 0)) entEl.value = entry.toFixed(2);
+
+    var stop = 0, label = "";
+    if (mode === "LOD" && lastBar && Number(lastBar.low) > 0) {
+      stop = Number(lastBar.low); label = "LOD";
+    } else if (mode === "5D" && bars.length) {
+      var tail5 = bars.slice(-5);
+      stop = Math.min.apply(null, tail5.map(function(b) { return Number(b.low) || Infinity; }));
+      label = "5D低";
+    } else if (mode === "ATR") {
+      var atr = 0;
+      if (bars.length >= 15) {
+        var slice = bars.slice(-15), sumTr = 0, cnt = 0;
+        for (var i = 1; i < slice.length; i++) {
+          var h = Number(slice[i].high), l = Number(slice[i].low), pc = Number(slice[i - 1].close);
+          if (isFinite(h) && isFinite(l) && isFinite(pc)) {
+            sumTr += Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)); cnt++;
+          }
+        }
+        if (cnt > 0) atr = sumTr / cnt;
+      }
+      if (!(atr > 0)) {
+        var uniRow = window.V63_UNI_ROW_MAP[String(typeof ACTIVE_SYMBOL !== "undefined" ? ACTIVE_SYMBOL : "").toUpperCase()];
+        var adrPct = uniRow && uniRow.adr ? Number(uniRow.adr) : Number(window.LAST_ADR20 || 3.0);
+        atr = entry * (adrPct / 100);
+      }
+      stop = entry - atr; label = "1xATR";
+    }
+    if (!(stop > 0 && stop < entry)) {
+      stop = entry * 0.985;
+      label += " (貼價保底-1.5%)";
+    }
+    stEl.value = stop.toFixed(typeof LAST_DEC === "number" ? LAST_DEC : 2);
+    document.querySelectorAll(".v63-stop-pill").forEach(function(b) { b.classList.remove("stop-active"); });
+    var activeBtn = document.getElementById(mode === "LOD" ? "v63-stop-lod" : (mode === "5D" ? "v63-stop-5d" : "v63-stop-atr"));
+    if (activeBtn) activeBtn.classList.add("stop-active");
+    if (typeof updatePositionRuler === "function") updatePositionRuler();
+    if (window.v62UpdateDocked1R) window.v62UpdateDocked1R();
+    toastSafe("已套用 " + label + " 止損：$" + Number(stEl.value).toFixed(2));
+  }
+
+  function initQuickStops() {
+    var bLod = document.getElementById("v63-stop-lod");
+    var b5d = document.getElementById("v63-stop-5d");
+    var bAtr = document.getElementById("v63-stop-atr");
+    if (bLod) bLod.addEventListener("click", function() { applyQuickStop("LOD"); });
+    if (b5d) b5d.addEventListener("click", function() { applyQuickStop("5D"); });
+    if (bAtr) bAtr.addEventListener("click", function() { applyQuickStop("ATR"); });
+  }
+
+  function bootV63() {
+    initBgmDeck();
+    initCustomScreener();
+    initQuickStops();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootV63);
+  else bootV63();
 })();
 </script>
 </body>

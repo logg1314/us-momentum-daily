@@ -95,6 +95,8 @@ SIGNAL_LEDGER_FILE = os.path.join(DATA_DIR, "signal_ledger.json")
 TICKER_CARDS_FILE = os.path.join(DATA_DIR, "ticker_cards.json")
 REPORT_CALLS_FILE = os.path.join(DATA_DIR, "report_calls_ledger.json")
 GATE3_BACKTEST_FILE = os.path.join(DATA_DIR, "gate3_backtest_summary.json")
+UNIVERSE_SCREENER_FILE = os.path.join(DATA_DIR, "universe_screener.json")
+INDUSTRY_SECTOR_MAP_FILE = os.path.join(DATA_DIR, "industry_sector_map.json")
 
 MAX_HISTORY_DAYS = 30
 BREADTH_BACKFILL_DAYS = 20
@@ -5656,6 +5658,600 @@ def sync_and_evaluate_report_calls(trade_date, paper_data, screener_data=None):
     }
 
 
+COLUMNS_V63 = [
+    "tk", "name", "sec", "ind", "px", "dv_m",
+    "r1", "r5", "r21", "r63", "r126",
+    "rs", "rs1m", "rs3m", "rs6m", "mrank", "mrank_d5",
+    "d_e10", "d_s20", "d_e21", "d_s50", "d_s200",
+    "ext10_adr", "ext10_atr", "ext20_atr",
+    "adr", "atr_r", "vcp", "t3d", "v5v20", "rvol", "dcr",
+    "d_piv", "d_52h", "piv", "stop5d",
+    "flags", "track", "earn_d",
+]
+
+_SKIP_UNIVERSE_ETFS = {
+    "SPY", "QQQ", "IWM", "DIA", "RSP", "VOO", "MAGS", "TLT", "HYG", "SMH", "SOXX", "IGV",
+    "XLK", "XLC", "XLY", "XLI", "XLF", "XLV", "XLE", "XLB", "XLRE", "XLU", "XLP",
+    "UVXY", "VXX", "SQQQ", "TQQQ", "SH", "PSQ", "GLD", "SLV", "USO", "UNG", "UUP",
+    "IEF", "GDX", "GDXJ", "SIL", "SILJ", "URA", "XBI", "XHB", "XRT", "KRE", "ARKK",
+    "EEM", "EWZ", "FXI", "KWEB", "VTI", "SOXL", "SOXS", "SPXL", "SPXS", "TNA", "TZA",
+    "LABU", "LABD", "VIXY", "TMF", "TMV", "SGOV", "BIL", "BND", "LQD", "JNK",
+}
+
+
+def _v63_pct_rank_vec(arr, valid_mask, np_mod):
+    out = np_mod.full(arr.shape, np_mod.nan, dtype=np_mod.float64)
+    idx = np_mod.where(valid_mask & np_mod.isfinite(arr))[0]
+    if idx.size == 0:
+        return out
+    vals = arr[idx]
+    if idx.size == 1:
+        out[idx[0]] = 50.0
+        return out
+    order = np_mod.argsort(vals, kind="mergesort")
+    ranks = np_mod.empty(idx.size, dtype=np_mod.float64)
+    ranks[order] = np_mod.arange(idx.size, dtype=np_mod.float64) / (idx.size - 1) * 99.0
+    out[idx] = ranks
+    return out
+
+
+def _v63_zscore_win(arr, valid_mask, np_mod):
+    out = np_mod.zeros(arr.shape, dtype=np_mod.float64)
+    m = valid_mask & np_mod.isfinite(arr)
+    if m.sum() < 5:
+        return out
+    vals = arr[m]
+    mu = float(np_mod.mean(vals))
+    sd = float(np_mod.std(vals))
+    if sd <= 1e-8:
+        return out
+    out[m] = np_mod.clip((vals - mu) / sd, -3.0, 3.0)
+    return out
+
+
+def _v63_days_to_earnings(ne_str, trade_date_str):
+    s = str(ne_str or "").strip()[:10]
+    td = str(trade_date_str or "").strip()[:10]
+    if len(s) != 10 or len(td) != 10:
+        return None
+    try:
+        dt_ne = datetime.strptime(s, "%Y-%m-%d").date()
+        dt_td = datetime.strptime(td, "%Y-%m-%d").date()
+        diff = (dt_ne - dt_td).days
+        return int(diff) if -1 <= diff <= 365 else None
+    except Exception:
+        return None
+
+
+def _v63_enrich_row_meta(row, cand_map, ticker_meta, wiki_tickers, ind_sec_map, trade_date):
+    sym = str(row[0] or "").upper()
+    cm_row = cand_map.get(sym) or {}
+    tm_row = ticker_meta.get(sym) if isinstance(ticker_meta.get(sym), dict) else {}
+    wk_row = wiki_tickers.get(sym) if isinstance(wiki_tickers.get(sym), dict) else {}
+    im = ind_sec_map.get(sym)
+    if not row[1]:
+        row[1] = str(cm_row.get("Company_Name") or tm_row.get("name") or wk_row.get("n") or "")[:36]
+    if not row[2] and isinstance(im, list) and len(im) >= 1:
+        row[2] = str(im[0] or "")
+    if not row[3] and isinstance(im, list) and len(im) >= 2:
+        row[3] = str(im[1] or "")
+    if not row[37]:
+        row[37] = str(cm_row.get("Primary_Track") or cm_row.get("Tight_Pattern") or "")
+    if row[38] is None:
+        ed_raw = cm_row.get("Days_To_Earnings")
+        if ed_raw is not None and str(ed_raw).strip() not in ("", "None", "nan"):
+            try:
+                row[38] = int(float(ed_raw))
+            except Exception:
+                row[38] = None
+        else:
+            ne = tm_row.get("next_earnings") or wk_row.get("ne") or ""
+            row[38] = _v63_days_to_earnings(ne, trade_date)
+    return row
+
+
+def _compute_universe_screener_from_mats(
+    dates, syms, C, H, L, V, source_label,
+    ind_sec_map, cand_map, ticker_meta, wiki_tickers,
+    min_price=5.0, min_dv_m=8.0,
+):
+    import numpy as np
+    import pandas as pd
+
+    n_dates, n_syms = C.shape
+    trade_date = str(dates[-1])[:10]
+    close_df = pd.DataFrame(C, index=dates, columns=syms)
+    vol_df = pd.DataFrame(V, index=dates, columns=syms)
+
+    ema10_df = close_df.ewm(span=10, adjust=False, min_periods=10).mean()
+    ema21_df = close_df.ewm(span=21, adjust=False, min_periods=21).mean()
+    sma20_df = close_df.rolling(20, min_periods=15).mean()
+    sma50_df = close_df.rolling(50, min_periods=35).mean()
+    sma200_df = close_df.rolling(200, min_periods=150).mean()
+    vol20_df = vol_df.rolling(20, min_periods=15).mean()
+    vol5_df = vol_df.rolling(5, min_periods=4).mean()
+    dv20_df = (close_df * vol_df).rolling(20, min_periods=15).mean()
+
+    prev_c = np.vstack([np.full((1, n_syms), np.nan), C[:-1]])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        tr = np.fmax(H - L, np.fmax(np.abs(H - prev_c), np.abs(L - prev_c)))
+        dr_pct = np.where((L > 0) & np.isfinite(H) & np.isfinite(L), (H / L - 1.0) * 100.0, np.nan)
+    tr_df = pd.DataFrame(tr, index=dates, columns=syms)
+    dr_df = pd.DataFrame(dr_pct, index=dates, columns=syms)
+    atr5_df = tr_df.rolling(5, min_periods=4).mean()
+    atr14_df = tr_df.rolling(14, min_periods=10).mean()
+    atr20_df = tr_df.rolling(20, min_periods=15).mean()
+    adr20_df = dr_df.rolling(20, min_periods=12).mean()
+
+    c_now, h_now, l_now, v_now = C[-1], H[-1], L[-1], V[-1]
+    e10 = ema10_df.iloc[-1].to_numpy(dtype=np.float64)
+    e21 = ema21_df.iloc[-1].to_numpy(dtype=np.float64)
+    s20 = sma20_df.iloc[-1].to_numpy(dtype=np.float64)
+    s50 = sma50_df.iloc[-1].to_numpy(dtype=np.float64)
+    s200 = sma200_df.iloc[-1].to_numpy(dtype=np.float64)
+    s200_p20 = sma200_df.iloc[-21].to_numpy(dtype=np.float64) if n_dates >= 21 else s200
+    v20 = vol20_df.iloc[-1].to_numpy(dtype=np.float64)
+    v5 = vol5_df.iloc[-1].to_numpy(dtype=np.float64)
+    dv_m = dv20_df.iloc[-1].to_numpy(dtype=np.float64) / 1e6
+    atr5 = atr5_df.iloc[-1].to_numpy(dtype=np.float64)
+    atr14 = atr14_df.iloc[-1].to_numpy(dtype=np.float64)
+    atr20 = atr20_df.iloc[-1].to_numpy(dtype=np.float64)
+    adr20 = adr20_df.iloc[-1].to_numpy(dtype=np.float64)
+
+    def _ret_at(end_i, lb):
+        if end_i - lb < 0:
+            return np.full(n_syms, np.nan)
+        base, cur = C[end_i - lb], C[end_i]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where((base > 0) & np.isfinite(base) & np.isfinite(cur), (cur / base - 1.0) * 100.0, np.nan)
+
+    r1 = _ret_at(n_dates - 1, 1)
+    r5 = _ret_at(n_dates - 1, 5)
+    r21 = _ret_at(n_dates - 1, 21)
+    r63 = _ret_at(n_dates - 1, 63)
+    r126 = _ret_at(n_dates - 1, 126)
+
+    rank_mask = np.isfinite(c_now) & (c_now >= 1.0)
+    rs1m = _v63_pct_rank_vec(r21, rank_mask, np)
+    rs3m = _v63_pct_rank_vec(r63, rank_mask, np)
+    rs6m = _v63_pct_rank_vec(r126, rank_mask, np)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        comp_ret = (
+            0.40 * np.nan_to_num(r63, nan=0.0)
+            + 0.25 * np.nan_to_num(r21, nan=0.0)
+            + 0.20 * np.nan_to_num(r126, nan=0.0)
+            + 0.15 * np.nan_to_num(r5, nan=0.0)
+        )
+        comp_ret[~(rank_mask & (np.isfinite(r21) | np.isfinite(r63)))] = np.nan
+    rs_comp = _v63_pct_rank_vec(comp_ret, rank_mask, np)
+
+    def _mrank_at(end_i):
+        if end_i < 22:
+            return np.full(n_syms, np.nan)
+        ci = C[end_i]
+        m_i = np.isfinite(ci) & (ci >= 1.0)
+        e10_i = ema10_df.iloc[end_i].to_numpy(dtype=np.float64)
+        e21_i = ema21_df.iloc[end_i].to_numpy(dtype=np.float64)
+        s50_i = sma50_df.iloc[end_i].to_numpy(dtype=np.float64)
+        atr14_i = atr14_df.iloc[end_i].to_numpy(dtype=np.float64)
+        e10_p5 = ema10_df.iloc[end_i - 5].to_numpy(dtype=np.float64) if end_i >= 5 else e10_i
+        e21_p5 = ema21_df.iloc[end_i - 5].to_numpy(dtype=np.float64) if end_i >= 5 else e21_i
+        with np.errstate(divide="ignore", invalid="ignore"):
+            stack = (ci > e10_i).astype(float) + (e10_i > e21_i).astype(float) + (e21_i > s50_i).astype(float)
+            slp10 = np.where(atr14_i > 0, (e10_i - e10_p5) / atr14_i, 0.0)
+            slp21 = np.where(atr14_i > 0, (e21_i - e21_p5) / atr14_i, 0.0)
+            s_trend = 0.5 * stack + 0.3 * slp10 + 0.2 * slp21
+            r5_i = _ret_at(end_i, 5)
+            r10_i = _ret_at(end_i, 10)
+            r21_i = _ret_at(end_i, 21)
+            s_rs = 0.6 * np.nan_to_num(r10_i, nan=0.0) + 0.4 * np.nan_to_num(r21_i, nan=0.0)
+            h20_i = np.nanmax(H[max(0, end_i - 19): end_i + 1], axis=0)
+            l20_i = np.nanmin(L[max(0, end_i - 19): end_i + 1], axis=0)
+            pos20 = np.where((h20_i - l20_i) > 0, (ci - l20_i) / (h20_i - l20_i), 0.5)
+            s_mom = 0.4 * np.nan_to_num(r5_i, nan=0.0) + 0.4 * np.nan_to_num(r21_i, nan=0.0) + 0.2 * pos20 * 10.0
+            w_start = max(1, end_i - 9)
+            up_m = C[w_start: end_i + 1] > C[w_start - 1: end_i]
+            dn_m = C[w_start: end_i + 1] < C[w_start - 1: end_i]
+            vw = np.nan_to_num(V[w_start: end_i + 1], nan=0.0)
+            up_v = (vw * up_m).sum(axis=0)
+            dn_v = (vw * dn_m).sum(axis=0)
+            ud_log = np.log((up_v + 1.0) / (dn_v + 1.0))
+            hi52_i = np.nanmax(H[max(0, end_i - 251): end_i + 1], axis=0)
+            dd52_i = np.where(hi52_i > 0, (ci / hi52_i - 1.0) * 100.0, -30.0)
+            s_vol = 0.65 * ud_log + 0.35 * (dd52_i / 15.0)
+        raw = (
+            0.30 * _v63_zscore_win(s_trend, m_i, np)
+            + 0.30 * _v63_zscore_win(s_rs, m_i, np)
+            + 0.20 * _v63_zscore_win(s_mom, m_i, np)
+            + 0.20 * _v63_zscore_win(s_vol, m_i, np)
+        )
+        return _v63_pct_rank_vec(raw, m_i, np)
+
+    mrank = _mrank_at(n_dates - 1)
+    mrank_p5 = _mrank_at(n_dates - 6) if n_dates >= 28 else np.full(n_syms, np.nan)
+
+    prior20_hi = np.nanmax(H[max(0, n_dates - 21): max(1, n_dates - 1)], axis=0) if n_dates >= 2 else h_now
+    hi20 = np.nanmax(H[max(0, n_dates - 20):], axis=0)
+    hi52 = np.nanmax(H[max(0, n_dates - 252):], axis=0)
+    piv_5d = np.nanmax(H[max(0, n_dates - 5):], axis=0)
+    sw5_lo = np.nanmin(L[max(0, n_dates - 5):], axis=0)
+    prev5_lo = np.nanmin(L[max(0, n_dates - 10): max(1, n_dates - 5)], axis=0) if n_dates >= 10 else sw5_lo
+    c3 = C[max(0, n_dates - 3):]
+    prev_h = H[-2] if n_dates >= 2 else h_now
+    prev_l = L[-2] if n_dates >= 2 else l_now
+    ranges_7 = H[max(0, n_dates - 7):] - L[max(0, n_dates - 7):]
+
+    pp_start = max(1, n_dates - 11)
+    pp_dn_m = C[pp_start: n_dates - 1] < C[pp_start - 1: n_dates - 2] if n_dates >= 3 else np.zeros((0, n_syms), dtype=bool)
+    pp_v_slice = np.nan_to_num(V[pp_start: n_dates - 1], nan=0.0) if n_dates >= 3 else np.zeros((0, n_syms))
+    max_dn_v10 = (pp_v_slice * pp_dn_m).max(axis=0) if pp_v_slice.shape[0] > 0 else np.zeros(n_syms)
+
+    ret5_w = np.zeros_like(C[max(0, n_dates - 5):])
+    if n_dates >= 6:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ret5_w = np.abs(np.where(C[-6:-1] > 0, (C[-5:] / C[-6:-1] - 1.0) * 100.0, 99.0))
+    rng5_pct_w = dr_pct[max(0, n_dates - 5):]
+    adr_b = np.where(np.isfinite(adr20) & (adr20 > 0.1), adr20, 4.0)
+    quiet5 = ((ret5_w <= 1.5) | (rng5_pct_w <= 0.65 * adr_b)).sum(axis=0)
+
+    def _rf(val, nd=1):
+        return round(float(val), nd) if (val is not None and np.isfinite(val)) else None
+
+    rows = []
+    for j, sym in enumerate(syms):
+        px = float(c_now[j]) if np.isfinite(c_now[j]) else 0.0
+        dv = float(dv_m[j]) if np.isfinite(dv_m[j]) else 0.0
+        is_cand = sym in cand_map
+        if not ((px >= min_price and dv >= min_dv_m) or is_cand):
+            continue
+        if px <= 0:
+            continue
+
+        adr_j = float(adr20[j]) if np.isfinite(adr20[j]) and adr20[j] > 0.1 else 3.5
+        adr_dol = max(px * adr_j / 100.0, 1e-4)
+        a5 = float(atr5[j]) if np.isfinite(atr5[j]) else np.nan
+        a14 = float(atr14[j]) if np.isfinite(atr14[j]) and atr14[j] > 1e-4 else adr_dol
+        a20 = float(atr20[j]) if np.isfinite(atr20[j]) and atr20[j] > 1e-4 else a14
+        atr_r = (a5 / a20) if (np.isfinite(a5) and a20 > 1e-4) else 1.0
+
+        d_e10 = (px / e10[j] - 1.0) * 100.0 if np.isfinite(e10[j]) and e10[j] > 0 else np.nan
+        d_s20 = (px / s20[j] - 1.0) * 100.0 if np.isfinite(s20[j]) and s20[j] > 0 else np.nan
+        d_e21 = (px / e21[j] - 1.0) * 100.0 if np.isfinite(e21[j]) and e21[j] > 0 else np.nan
+        d_s50 = (px / s50[j] - 1.0) * 100.0 if np.isfinite(s50[j]) and s50[j] > 0 else np.nan
+        d_s200 = (px / s200[j] - 1.0) * 100.0 if np.isfinite(s200[j]) and s200[j] > 0 else np.nan
+
+        ext10_adr = (px - e10[j]) / adr_dol if np.isfinite(e10[j]) else np.nan
+        ext10_atr = (px - e10[j]) / a14 if np.isfinite(e10[j]) else np.nan
+        ext20_atr = (px - e21[j]) / a14 if np.isfinite(e21[j]) else np.nan
+
+        rvol = (v_now[j] / v20[j]) if (np.isfinite(v_now[j]) and np.isfinite(v20[j]) and v20[j] > 0) else 1.0
+        v5v20 = (v5[j] / v20[j]) if (np.isfinite(v5[j]) and np.isfinite(v20[j]) and v20[j] > 0) else 1.0
+        dcr = ((px - l_now[j]) / (h_now[j] - l_now[j]) * 100.0) if (np.isfinite(h_now[j]) and np.isfinite(l_now[j]) and h_now[j] > l_now[j]) else 50.0
+
+        c3_j = c3[:, j]
+        c3_v = c3_j[np.isfinite(c3_j)]
+        t3d = ((np.max(c3_v) - np.min(c3_v)) / px * 100.0) if c3_v.size >= 2 else 9.9
+        m5_j = float(np.nanmean(rng5_pct_w[:, j])) if np.isfinite(rng5_pct_w[:, j]).any() else adr_j
+
+        is_in = bool(np.isfinite(h_now[j]) and np.isfinite(l_now[j]) and np.isfinite(prev_h[j]) and np.isfinite(prev_l[j]) and h_now[j] <= prev_h[j] and l_now[j] >= prev_l[j])
+        nr7 = False
+        if ranges_7.shape[0] >= 7 and np.isfinite(ranges_7[:, j]).all():
+            nr7 = bool(ranges_7[-1, j] <= float(np.min(ranges_7[:, j])) * (1.0 + 1e-6))
+        is_hl = bool(np.isfinite(sw5_lo[j]) and np.isfinite(prev5_lo[j]) and sw5_lo[j] >= prev5_lo[j] * 0.99)
+        is_pp = bool(np.isfinite(r1[j]) and r1[j] > 0 and max_dn_v10[j] > 0 and v_now[j] > max_dn_v10[j])
+        is_stk = bool(np.isfinite(e10[j]) and np.isfinite(e21[j]) and np.isfinite(s50[j]) and px > e10[j] > e21[j] > s50[j])
+        is_s2 = bool(np.isfinite(s50[j]) and np.isfinite(s200[j]) and px > s50[j] > s200[j] and s200[j] >= (s200_p20[j] if np.isfinite(s200_p20[j]) else s200[j]) * 0.998)
+        is_brk = bool(np.isfinite(prior20_hi[j]) and px > prior20_hi[j] and rvol >= 1.5 and dcr >= 65.0)
+
+        piv_val = float(prev_h[j]) if (is_in and np.isfinite(prev_h[j]) and prev_h[j] > 0) else (float(piv_5d[j]) if np.isfinite(piv_5d[j]) else px)
+        d_piv = (px / piv_val - 1.0) * 100.0 if piv_val > 0 else 0.0
+        d_52h = (px / hi52[j] - 1.0) * 100.0 if np.isfinite(hi52[j]) and hi52[j] > 0 else 0.0
+        stop5d = float(sw5_lo[j]) if np.isfinite(sw5_lo[j]) and sw5_lo[j] > 0 else round(px * 0.95, 2)
+
+        sc_t = (18 if atr_r <= 0.55 else (15 if atr_r <= 0.68 else (12 if atr_r <= 0.78 else (7 if atr_r <= 0.88 else max(0, int(round((1.0 - atr_r) * 25)))))))
+        r5_ar = m5_j / max(0.5, adr_j)
+        sc_t += (12 if r5_ar <= 0.55 else (9 if r5_ar <= 0.70 else (5 if r5_ar <= 0.85 else 0)))
+        t3_ar = t3d / max(0.5, adr_j)
+        sc_t += (7 if t3_ar <= 0.35 else (5 if t3_ar <= 0.55 else (3 if t3_ar <= 0.75 else 0)))
+        if is_in or nr7:
+            sc_t += 3
+        sc_t = min(40, sc_t)
+
+        sc_v = (22 if v5v20 <= 0.55 else (17 if v5v20 <= 0.70 else (11 if v5v20 <= 0.85 else (5 if v5v20 <= 0.98 else 0))))
+        q5_j = int(quiet5[j])
+        sc_v += (13 if q5_j >= 4 else (9 if q5_j == 3 else (5 if q5_j == 2 else 0)))
+        sc_v = min(35, sc_v)
+
+        hi20_j = float(hi20[j]) if np.isfinite(hi20[j]) and hi20[j] > 0 else px
+        off20 = max(0.0, (hi20_j - px) / hi20_j * 100.0)
+        sc_p = (5 if (np.isfinite(e21[j]) and px > e21[j]) else 0) + (5 if (np.isfinite(e21[j]) and np.isfinite(s50[j]) and e21[j] > s50[j]) else 0)
+        sc_p += (15 if off20 <= 2.5 else (12 if off20 <= 5.0 else (8 if off20 <= 8.0 else (4 if off20 <= 12.0 else 0))))
+        sc_p = min(25, sc_p)
+        vcp_score = int(sc_t + sc_v + sc_p)
+
+        flag_parts = []
+        if is_in: flag_parts.append("IN")
+        if nr7: flag_parts.append("NR7")
+        if is_pp: flag_parts.append("PP")
+        if is_hl: flag_parts.append("HL")
+        if is_stk: flag_parts.append("STK")
+        if is_s2: flag_parts.append("S2")
+        if is_brk: flag_parts.append("BRK")
+        if is_s2 and t3d <= min(2.5, 0.55 * adr_j) and np.isfinite(ext10_adr) and abs(ext10_adr) <= 0.90:
+            flag_parts.append("SHLF")
+        if vcp_score >= 70 and atr_r <= 0.85 and v5v20 <= 0.90:
+            flag_parts.append("VCP")
+
+        mr_d5 = (mrank[j] - mrank_p5[j]) if (np.isfinite(mrank[j]) and np.isfinite(mrank_p5[j])) else None
+        row = [
+            sym, "", "", "", _rf(px, 2), _rf(dv, 1),
+            _rf(r1[j], 2), _rf(r5[j], 1), _rf(r21[j], 1), _rf(r63[j], 1), _rf(r126[j], 1),
+            int(round(rs_comp[j])) if np.isfinite(rs_comp[j]) else None,
+            int(round(rs1m[j])) if np.isfinite(rs1m[j]) else None,
+            int(round(rs3m[j])) if np.isfinite(rs3m[j]) else None,
+            int(round(rs6m[j])) if np.isfinite(rs6m[j]) else None,
+            _rf(mrank[j], 1), _rf(mr_d5, 1),
+            _rf(d_e10, 2), _rf(d_s20, 2), _rf(d_e21, 2), _rf(d_s50, 2), _rf(d_s200, 2),
+            _rf(ext10_adr, 2), _rf(ext10_atr, 2), _rf(ext20_atr, 2),
+            _rf(adr_j, 2), _rf(atr_r, 2), vcp_score, _rf(t3d, 2), _rf(v5v20, 2), _rf(rvol, 2), _rf(dcr, 0),
+            _rf(d_piv, 2), _rf(d_52h, 1), _rf(piv_val, 2), _rf(stop5d, 2),
+            ",".join(flag_parts), "", None,
+        ]
+        _v63_enrich_row_meta(row, cand_map, ticker_meta, wiki_tickers, ind_sec_map, trade_date)
+        rows.append(row)
+
+    rows.sort(key=lambda r: (r[11] if r[11] is not None else -1, r[5] if r[5] is not None else 0), reverse=True)
+    return {
+        "version": "6.3",
+        "source": source_label,
+        "trade_date": trade_date,
+        "universe_ranked": int(rank_mask.sum()),
+        "count": len(rows),
+        "cols": list(COLUMNS_V63),
+        "rows": rows,
+    }
+
+
+def build_universe_screener_payload(
+    spy_bars, grouped_cache, trade_date, screener_data, ticker_meta,
+    screener_uni_pop=None,
+):
+    """
+    V6.3 full-market TradingView-style screener JSON builder.
+    Order: (1) SSOT from screener_data, (2) same-day disk cache reuse,
+           (3) live Massive grouped 255D concurrent fetch, (4) local candles fallback.
+    """
+    t0 = time.time()
+    ind_sec_map = load_json_safe(INDUSTRY_SECTOR_MAP_FILE, {})
+    if not isinstance(ind_sec_map, dict):
+        ind_sec_map = {}
+    wiki_raw = load_json_safe(TICKER_WIKI_FILE, {})
+    wiki_tickers = (wiki_raw.get("tickers") or {}) if isinstance(wiki_raw, dict) else {}
+    tmeta = ticker_meta if isinstance(ticker_meta, dict) else {}
+    cand_map = {}
+    if isinstance(screener_data, dict):
+        for r in (screener_data.get("candidates") or screener_data.get("Candidates") or []):
+            tk = str(r.get("Ticker") or "").strip().upper()
+            if tk:
+                cand_map[tk] = r
+
+    # Path 1: SSOT from private screener repo
+    if (
+        isinstance(screener_uni_pop, dict)
+        and isinstance(screener_uni_pop.get("rows"), list)
+        and len(screener_uni_pop["rows"]) >= 500
+        and str(screener_uni_pop.get("trade_date") or "")[:10] == str(trade_date)[:10]
+        and screener_uni_pop.get("cols") == COLUMNS_V63
+    ):
+        for row in screener_uni_pop["rows"]:
+            if isinstance(row, list) and len(row) == len(COLUMNS_V63):
+                _v63_enrich_row_meta(row, cand_map, tmeta, wiki_tickers, ind_sec_map, trade_date)
+        screener_uni_pop["source"] = "screener_ssot"
+        screener_uni_pop["count"] = len(screener_uni_pop["rows"])
+        with open(UNIVERSE_SCREENER_FILE, "w", encoding="utf-8") as f:
+            json.dump(screener_uni_pop, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"UniverseScreener V6.3 [SSOT]: count={screener_uni_pop['count']} ({time.time()-t0:.2f}s)")
+        return screener_uni_pop["count"]
+
+    # Path 2: Cache reuse on same trade_date
+    cached = load_json_safe(UNIVERSE_SCREENER_FILE, None)
+    if (
+        isinstance(cached, dict)
+        and str(cached.get("trade_date") or "")[:10] == str(trade_date)[:10]
+        and int(cached.get("count") or 0) >= 800
+        and cached.get("cols") == COLUMNS_V63
+        and cached.get("source") in ("screener_ssot", "massive_grouped_252d")
+        and isinstance(cached.get("rows"), list)
+    ):
+        for row in cached["rows"]:
+            if isinstance(row, list) and len(row) == len(COLUMNS_V63):
+                _v63_enrich_row_meta(row, cand_map, tmeta, wiki_tickers, ind_sec_map, trade_date)
+        cached["count"] = len(cached["rows"])
+        with open(UNIVERSE_SCREENER_FILE, "w", encoding="utf-8") as f:
+            json.dump(cached, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"UniverseScreener V6.3 [CACHE]: count={cached['count']} src={cached.get('source')} ({time.time()-t0:.2f}s)")
+        return cached["count"]
+
+    def _is_eligible_sym(sym):
+        if not sym or sym in _SKIP_UNIVERSE_ETFS or sym in _FUTURES_SKIP_SET:
+            return False
+        if sym in ind_sec_map:
+            return True
+        return sym.isalpha() and 1 <= len(sym) <= 4
+
+    # Path 3: Live Massive Grouped 255D builder
+    if API_KEY and isinstance(spy_bars, list) and len(spy_bars) >= 200:
+        import numpy as np
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        target_dates = sorted({
+            datetime.fromtimestamp(b["t"] / 1000, timezone.utc).strftime("%Y-%m-%d")
+            for b in spy_bars[-255:]
+        })
+        day_compact = {}
+        gc = grouped_cache if isinstance(grouped_cache, dict) else {}
+        missing_dates = []
+        for d in target_dates:
+            existing_d = gc.get(d)
+            if isinstance(existing_d, dict) and len(existing_d) > 500:
+                m = {}
+                for sym, r in existing_d.items():
+                    if _is_eligible_sym(sym) and r.get("c") is not None:
+                        m[sym] = (
+                            float(r.get("h") or r["c"]),
+                            float(r.get("l") or r["c"]),
+                            float(r["c"]),
+                            float(r.get("v") or 0.0),
+                        )
+                day_compact[d] = m
+            else:
+                missing_dates.append(d)
+
+        def _fetch_grouped_day(d_str):
+            u = f"{BASE_URL}/v2/aggs/grouped/locale/us/market/stocks/{d_str}?adjusted=true&apiKey={API_KEY}"
+            last_err = None
+            for attempt in range(3):
+                try:
+                    rows = http_json(u, timeout=25).get("results", []) or []
+                    m = {}
+                    for r in rows:
+                        sym = r.get("T")
+                        c = r.get("c")
+                        if not sym or c is None or not _is_eligible_sym(sym):
+                            continue
+                        cf = float(c)
+                        if cf <= 0:
+                            continue
+                        m[sym] = (
+                            float(r.get("h") or cf),
+                            float(r.get("l") or cf),
+                            cf,
+                            float(r.get("v") or 0.0),
+                        )
+                    return d_str, m, None
+                except Exception as exc:
+                    last_err = exc
+                    if attempt < 2:
+                        time.sleep(0.8 * (attempt + 1))
+            return d_str, {}, str(last_err)
+
+        fetched_ok = 0
+        fail_cnt = 0
+        if missing_dates:
+            t_fetch = time.time()
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                futs = [ex.submit(_fetch_grouped_day, d) for d in missing_dates]
+                for fut in as_completed(futs):
+                    d_str, m, err = fut.result()
+                    if m:
+                        day_compact[d_str] = m
+                        fetched_ok += 1
+                    else:
+                        fail_cnt += 1
+            print(
+                f"UniverseScreener V6.3 [MASSIVE]: fetched={fetched_ok}/{len(missing_dates)} "
+                f"(cached={len(target_dates)-len(missing_dates)}, fail={fail_cnt}) in {time.time()-t_fetch:.1f}s"
+            )
+
+        valid_dates = sorted(d for d, m in day_compact.items() if len(m) > 500)
+        if len(valid_dates) >= 40:
+            last_m = day_compact[valid_dates[-1]]
+            syms = sorted(sym for sym, tup in last_m.items() if tup[2] >= 1.0 or sym in cand_map)
+            sym_idx = {s: i for i, s in enumerate(syms)}
+            n_d, n_s = len(valid_dates), len(syms)
+            C = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            H = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            L = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            V = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            for ti, d in enumerate(valid_dates):
+                dm = day_compact[d]
+                for sym, (hf, lf, cf, vf) in dm.items():
+                    j = sym_idx.get(sym)
+                    if j is not None:
+                        H[ti, j] = hf
+                        L[ti, j] = lf
+                        C[ti, j] = cf
+                        V[ti, j] = vf
+            day_compact.clear()
+            payload = _compute_universe_screener_from_mats(
+                valid_dates, syms, C, H, L, V, "massive_grouped_252d",
+                ind_sec_map, cand_map, tmeta, wiki_tickers,
+            )
+            with open(UNIVERSE_SCREENER_FILE, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            print(
+                f"UniverseScreener V6.3 [MASSIVE DONE]: ranked={payload['universe_ranked']} "
+                f"exported={payload['count']} dates={n_d} ({time.time()-t0:.1f}s)"
+            )
+            return payload["count"]
+
+    # Path 4: Offline local candles fallback
+    if os.path.isdir(CANDLES_DIR):
+        import numpy as np
+
+        per_sym = {}
+        all_dates = set()
+        for fn in sorted(os.listdir(CANDLES_DIR)):
+            if not fn.endswith(".json"):
+                continue
+            sym = fn[:-5].upper()
+            if not _is_eligible_sym(sym):
+                continue
+            raw = load_json_safe(os.path.join(CANDLES_DIR, fn), None)
+            bars = (raw.get("1D") or []) if isinstance(raw, dict) else []
+            if len(bars) < 35:
+                continue
+            b_tail = bars[-260:]
+            m = {}
+            for b in b_tail:
+                d_s = str(b.get("time") or "")[:10]
+                c = b.get("close")
+                if len(d_s) == 10 and c is not None and float(c) > 0:
+                    cf = float(c)
+                    m[d_s] = (
+                        float(b.get("high") or cf),
+                        float(b.get("low") or cf),
+                        cf,
+                        float(b.get("volume") or 0.0),
+                    )
+                    all_dates.add(d_s)
+            if len(m) >= 35:
+                per_sym[sym] = m
+        valid_dates = sorted(all_dates)[-260:]
+        if len(valid_dates) >= 35 and len(per_sym) >= 10:
+            syms = sorted(per_sym.keys())
+            d_idx = {d: i for i, d in enumerate(valid_dates)}
+            n_d, n_s = len(valid_dates), len(syms)
+            C = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            H = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            L = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            V = np.full((n_d, n_s), np.nan, dtype=np.float64)
+            for j, sym in enumerate(syms):
+                for d_s, (hf, lf, cf, vf) in per_sym[sym].items():
+                    ti = d_idx.get(d_s)
+                    if ti is not None:
+                        H[ti, j] = hf
+                        L[ti, j] = lf
+                        C[ti, j] = cf
+                        V[ti, j] = vf
+            payload = _compute_universe_screener_from_mats(
+                valid_dates, syms, C, H, L, V, "local_candles_fallback",
+                ind_sec_map, cand_map, tmeta, wiki_tickers,
+                min_price=1.0, min_dv_m=0.0,
+            )
+            with open(UNIVERSE_SCREENER_FILE, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            print(
+                f"UniverseScreener V6.3 [LOCAL FALLBACK]: ranked={payload['universe_ranked']} "
+                f"exported={payload['count']} dates={n_d} ({time.time()-t0:.2f}s)"
+            )
+            return payload["count"]
+
+    print("WARN UniverseScreener V6.3: no source available.")
+    return 0
+
+
 def main():
     if not API_KEY:
         raise SystemExit("ERROR: MASSIVE_API_KEY 未設定！請於 GitHub Settings -> Secrets 加入。")
@@ -5829,10 +6425,12 @@ def main():
     themes_emergent_out = []
     theme_atlas_out = {}
     ticker_cards_out = {}
+    screener_uni_pop = None
 
     screener_data, ohlcv_by_sym, scr_meta = sync_qm_screener(universe_tickers, today_dyn_set, latest_date=trade_date)
     if screener_data:
         ticker_cards_out = screener_data.pop("ticker_cards", None) or {}
+        screener_uni_pop = screener_data.pop("universe_screener", None)
         with open(SCREENER_FILE, "w", encoding="utf-8") as f:
             json.dump(screener_data, f, ensure_ascii=False, separators=(",", ":"))
         bd = screener_data.get("breadth_dual") or {}
@@ -6094,6 +6692,19 @@ def main():
             {"version": "6.0", "updated_at": trade_date, "count": len(ticker_cards_out), "cards": ticker_cards_out},
             f, ensure_ascii=False, separators=(",", ":"),
         )
+    _existing_meta_for_uni = load_json_safe(TICKER_META_FILE, {})
+    try:
+        uni_scr_cnt = build_universe_screener_payload(
+            spy_bars=spy_bars,
+            grouped_cache=grouped_cache,
+            trade_date=trade_date,
+            screener_data=screener_data,
+            ticker_meta=_existing_meta_for_uni,
+            screener_uni_pop=screener_uni_pop,
+        )
+    except Exception as _uni_exc:
+        print(f"WARN UniverseScreener V6.3 failed: {_uni_exc}")
+        uni_scr_cnt = 0
     sc_rs_bench = (screener_data or {}).get("rs_benchmarks") if isinstance(screener_data, dict) else None
     if (
         isinstance(sc_rs_bench, dict)
@@ -6136,9 +6747,10 @@ def main():
     gate3_backtest_out = load_json_safe(GATE3_BACKTEST_FILE, {})
 
     summary_out = {
-        "version": "6.2",
+        "version": "6.3",
         "latest_date": sorted_dates[-1],
         "universe_tickers": sorted(universe_tickers),
+        "universe_screener_count": uni_scr_cnt,
         "data_health": data_health,
         "reports_by_date": reports_by_date,
         "breadth_history": breadth_history_20d,
@@ -6260,9 +6872,10 @@ def main():
             f"cost=${_LLM_STATS['cost_usd']:.4f}/${_LLM_DAILY_COST_CAP_USD:.2f}"
         )
     print(
-        f"SUCCESS: V6.2 built! health={health_status}, breadth={breadth_source}, "
+        f"SUCCESS: V6.3 built! health={health_status}, breadth={breadth_source}, "
         f"gates2y={gh_2y_cnt}, ind_qt={ind_qt_cnt}/{len(industry_momentum_out.get('industries') or [])}, "
         f"themes={len((theme_atlas_out or {}).get('themes') or [])}, cards={len(ticker_cards_out or {})}, "
+        f"uni_scr={uni_scr_cnt}, "
         f"rs_bench={rs_benchmarks_out.get('source', 'none')}(n1m={rs_benchmarks_out.get('n_1m', 0)},n3m={rs_benchmarks_out.get('n_3m', 0)},n6m={rs_benchmarks_out.get('n_6m', 0)}), "
         f"ledger_days={len(signal_ledger_out.get('days') or {})}, "
         f"calls={len((report_calls_out.get('recent_calls') or []))}, sec={len(sec_intel_out)}, "
