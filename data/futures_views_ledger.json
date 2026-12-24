@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-24",
   "views": [
     {
       "id": "ES-TRAP-WATCH",
@@ -12,10 +12,10 @@
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 7480.0,
       "status": "WATCH",
-      "status_reason": "現價 7385.75 逼近觸發位 7335（約 0.4x ATR），進入重點待命區。",
+      "status_reason": "現價 7452 逼近觸發位 7335（約 0.8x ATR），進入重點待命區。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-23",
-      "last_price": 7385.75
+      "last_checked": "2026-12-24",
+      "last_price": 7452.0
     },
     {
       "id": "NQ-COVER-FADE",
@@ -28,10 +28,10 @@
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 26500.0,
       "status": "INVALIDATED",
-      "status_reason": "收市價 27882.5 已突破失效位 26500，原劇本正式作廢。盤後流向：🟡 假挾淡倉回補。",
+      "status_reason": "收市價 28138 已突破失效位 26500，原劇本正式作廢。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-23",
-      "last_price": 27882.5
+      "last_checked": "2026-12-24",
+      "last_price": 28138.0
     },
     {
       "id": "GC-LONG-MOM",
@@ -44,10 +44,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 3500.0,
       "status": "WATCH",
-      "status_reason": "現價 3591.4 逼近觸發位 3700（約 1.1x ATR），進入重點待命區。盤後流向：🔴 真新空壓盤。",
+      "status_reason": "現價 3670.7 逼近觸發位 3700（約 0.3x ATR），進入重點待命區。盤後流向：🟢 真新多進場。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-23",
-      "last_price": 3591.4
+      "last_checked": "2026-12-24",
+      "last_price": 3670.7
     },
     {
       "id": "CL-COT-BOTTOM",
@@ -59,11 +59,11 @@
       "trigger_level": 85.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 75.0,
-      "status": "WITHDRAWN",
-      "status_reason": "CME 出現強勢對手盤（🔴 真新空壓盤，OI +30,999），主動撤回原劇本避險。盤後流向：🔴 真新空壓盤。",
+      "status": "WATCH",
+      "status_reason": "現價 80.88 逼近觸發位 85（約 1.5x ATR），進入重點待命區。盤後流向：🔴 真新空壓盤。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-23",
-      "last_price": 80.86
+      "last_checked": "2026-12-24",
+      "last_price": 80.88
     },
     {
       "id": "ZN-RATES-ROLL",
@@ -75,11 +75,11 @@
       "trigger_level": 112.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 106.0,
-      "status": "INVALIDATED",
-      "status_reason": "收市價 105.906 已突破失效位 106，原劇本正式作廢。",
+      "status": "DORMANT",
+      "status_reason": "現價 106 離觸發位 112 尚遠，繼續休眠等待極端機會。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-23",
-      "last_price": 105.906
+      "last_checked": "2026-12-24",
+      "last_price": 106.0
     },
     {
       "id": "MBT-CROWD-FEAR",
@@ -91,11 +91,11 @@
       "trigger_level": 55150.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 46500.0,
-      "status": "INVALIDATED",
-      "status_reason": "收市價 46445 已突破失效位 46500，原劇本正式作廢。盤後流向：⚪ 多頭斬倉離場。",
+      "status": "DORMANT",
+      "status_reason": "現價 47860 離觸發位 55150 尚遠，繼續休眠等待極端機會。盤後流向：🟡 假挾淡倉回補。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-23",
-      "last_price": 46445.0
+      "last_checked": "2026-12-24",
+      "last_price": 47860.0
     }
   ]
 }
