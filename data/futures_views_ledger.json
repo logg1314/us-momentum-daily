@@ -12,10 +12,10 @@
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 7480.0,
       "status": "WATCH",
-      "status_reason": "價近觸發位，盤後見真新買盤入場，唔係假挾淡倉，繼續睇住等跌穿先落手。",
+      "status_reason": "價近觸發位，盤後見真新買盤入場，唔係假挾淡倉，繼續睇住等跌穿先落單。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-24",
-      "last_price": 7455.25
+      "last_price": 7457.75
     },
     {
       "id": "NQ-COVER-FADE",
@@ -28,10 +28,10 @@
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 26500.0,
       "status": "INVALIDATED",
-      "status_reason": "升穿失效位劇本作廢，橫行大增倉積蟹貨燃料，一旦破位止蝕盤會爆殺，暫時冇機。",
+      "status_reason": "升穿失效位劇本作廢，盤後確認真新多進場，冇蟹貨燃料，即刻收手唔好博反轉。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-24",
-      "last_price": 28185.75
+      "last_price": 28218.25
     },
     {
       "id": "GC-LONG-MOM",
@@ -44,10 +44,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 3500.0,
       "status": "WATCH",
-      "status_reason": "金價迫近觸發位，盤後確認係真新多進場非轉倉失真，準備好接火，等突破即追。",
+      "status_reason": "差少少就觸發，盤後有真新買盤支撐，唔係轉倉失真，準備好子彈等突破追多。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-24",
-      "last_price": 3666.7
+      "last_price": 3669.8
     },
     {
       "id": "CL-COT-BOTTOM",
@@ -60,10 +60,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 75.0,
       "status": "DORMANT",
-      "status_reason": "油價離目標太遠繼續休眠，盤後見多頭斬倉離場，無新資金支持，靜候極端低位再講。",
+      "status_reason": "離目標太遠繼續休眠，盤後見多頭斬倉離場，冇新資金入場，暫時唔使理會。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-24",
-      "last_price": 80.78
+      "last_price": 80.73
     },
     {
       "id": "ZN-RATES-ROLL",
@@ -76,10 +76,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 106.0,
       "status": "INVALIDATED",
-      "status_reason": "債息價格跌穿失效位，原做多劇本正式作廢，轉倉數據失真無參考價值，即刻收工走人。",
+      "status_reason": "跌穿失效位劇本作廢，冇提及流向但勢頭已變，唔好硬食止損，直接放棄呢個長倉。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-24",
-      "last_price": 105.984
+      "last_price": 105.953
     },
     {
       "id": "MBT-CROWD-FEAR",
@@ -92,10 +92,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 46500.0,
       "status": "DORMANT",
-      "status_reason": "比特幣離目標甚遠繼續休眠，盤後見假挾淡倉回補跡象，並非真新買盤，暫勿輕舉妄動。",
+      "status_reason": "距離極遠繼續休眠，盤後見假挾淡倉回補，並非真新買盤，唔好被短線波動騙入場。",
       "created_at": "2026-12-06",
       "last_checked": "2026-12-24",
-      "last_price": 48445.0
+      "last_price": 48470.0
     }
   ]
 }
