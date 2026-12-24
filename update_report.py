@@ -30,8 +30,8 @@ OPENROUTER_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "").strip()
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_FALLBACK_MODELS = (
-    "openrouter/free",
     "nvidia/nemotron-3.5-lightning:free",
+    "openrouter/free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
 )
 _LLM_STATS = {"provider": "none", "calls": 0, "ok": 0, "last_model": ""}
@@ -183,7 +183,7 @@ CME_FTP_CODE_MAP = {
 }
 
 
-def http_json(url, payload=None, headers=None, retries=3):
+def http_json(url, payload=None, headers=None, retries=3, timeout=45):
     for attempt in range(retries):
         hdrs = {"User-Agent": "TacticalHubV4.0"}
         if headers:
@@ -194,7 +194,7 @@ def http_json(url, payload=None, headers=None, retries=3):
             data = json.dumps(payload).encode("utf-8")
             req.add_header("Content-Type", "application/json")
         try:
-            with urllib.request.urlopen(req, data=data, timeout=45) as resp:
+            with urllib.request.urlopen(req, data=data, timeout=timeout) as resp:
                 raw_text = resp.read().decode("utf-8", errors="replace").strip()
                 if raw_text.startswith("<"):
                     raise ValueError("Returned HTML instead of JSON.")
@@ -311,15 +311,14 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
                     time.sleep(wait_s)
             _LLM_STATS["calls"] += 1
             _LLM_LAST_CALL_TS = time.time()
-            # Intentionally omit response_format for :free models that reject structured output with HTTP 400.
+            # Intentionally omit response_format and max_tokens for :free reasoning models (prevents HTTP 400 and content truncation from reasoning budget).
             payload = {
                 "model": model_id,
                 "messages": messages,
                 "temperature": temperature,
-                "max_tokens": max_tokens,
             }
             try:
-                res = http_json(OPENROUTER_URL, payload=payload, headers=headers, retries=1)
+                res = http_json(OPENROUTER_URL, payload=payload, headers=headers, retries=1, timeout=90)
             except urllib.error.HTTPError as e:
                 err_body = ""
                 try:
@@ -356,7 +355,12 @@ def call_llm_text(prompt, expect_json=False, temperature=0.2, max_tokens=2400, s
 
             txt = _extract_openrouter_text(res)
             if not txt:
-                print(f"WARN [OpenRouter {model_id}]: empty response content")
+                ch0 = (res.get("choices") or [{}])[0] if isinstance(res, dict) and isinstance(res.get("choices"), list) and res.get("choices") else {}
+                msg0 = ch0.get("message") if isinstance(ch0, dict) and isinstance(ch0.get("message"), dict) else {}
+                res_model = (res.get("model") if isinstance(res, dict) else "") or model_id
+                fin_reason = ch0.get("finish_reason") if isinstance(ch0, dict) else None
+                has_reasoning = bool(msg0.get("reasoning") or msg0.get("reasoning_details"))
+                print(f"WARN [OpenRouter {model_id}]: empty response content (model={res_model}, finish_reason={fin_reason}, has_reasoning={has_reasoning})")
                 if idx + 1 < len(models):
                     time.sleep(2.0)
                 continue
@@ -3946,11 +3950,11 @@ def _extract_domain(url_str):
 
 
 def _batch_generate_cantonese_intros(items):
-    """Generate concise Hong Kong Cantonese business intros in batches of 25 via unified LLM helper."""
+    """Generate concise Hong Kong Cantonese business intros in batches of 20 via unified LLM helper."""
     if not has_llm_key() or not items:
         return {}
     results = {}
-    batch_size = 25
+    batch_size = 20
     filler_re = re.compile(r"^(?:這是一家|該公司是一家|該公司為|該公司主要|該公司|這間公司係|這間公司|本公司)[，,：:\s]*")
     for start_idx in range(0, len(items), batch_size):
         chunk = items[start_idx: start_idx + batch_size]
@@ -4363,7 +4367,7 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
             if pe_dates:
                 entry["past_earnings"] = _merge_iso_dates(entry.get("past_earnings"), pe_dates)
 
-    # Pass 3: Batch generate Cantonese intros (25 tickers/call, up to 4 calls = 100 tickers)
+    # Pass 3: Batch generate Cantonese intros (20 tickers/call, up to 5 calls = 100 tickers)
     if gemini_queue and has_llm_key():
         generated = _batch_generate_cantonese_intros(gemini_queue[:100])
         for sym, zh in generated.items():
