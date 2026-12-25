@@ -442,11 +442,13 @@ def call_llm_text(
             _LLM_STATS["calls"] += 1
             _LLM_LAST_CALL_TS = time.time()
             eff_timeout = int(wall_timeout or (35 if is_free_model else 60))
+            is_reas = _is_mandatory_reasoning_model(model_id) or any(k in model_id.lower() for k in ("deepseek-v4", "-r1", "/r1"))
+            eff_max_tok = max(4096, int(max_tokens or 4096)) if is_reas else max(1200, int(max_tokens or 3200))
             payload = {
                 "model": model_id,
                 "messages": messages,
                 "temperature": temperature,
-                "max_tokens": max(1200, int(max_tokens or 3200)),
+                "max_tokens": eff_max_tok,
             }
             if is_free_model or _is_mandatory_reasoning_model(model_id):
                 payload["reasoning"] = {"effort": "low"}
@@ -1935,13 +1937,38 @@ def fetch_futures_and_cot(universe_tickers, macro_events=None):
         print(f"ERROR [Futures yfinance]: {e}")
         df_all = None
 
+    prev_fut_json = load_json_safe(FUTURES_FILE, {})
+    prev_items_map = {
+        str(it.get("ticker") or "").upper(): it
+        for it in (prev_fut_json.get("items") or [])
+        if isinstance(it, dict) and it.get("ticker")
+    }
+    prev_mini_map = (prev_fut_json.get("mini_candles") or {}) if isinstance(prev_fut_json, dict) else {}
+
+    def _use_cached_future(sym_key, reason):
+        prev_it = prev_items_map.get(sym_key)
+        if not prev_it:
+            return False
+        cloned = dict(prev_it)
+        cloned["stale_fallback"] = True
+        items.append(cloned)
+        if sym_key in prev_mini_map:
+            mini_fut[sym_key] = prev_mini_map[sym_key]
+        if sym_key not in universe_tickers:
+            universe_tickers.append(sym_key)
+        price_lookup[sym_key] = safe_float(cloned.get("close"))
+        print(f"INFO [Futures {sym_key}]: 使用快取回退 ({reason})")
+        return True
+
     price_lookup = {}
     for disp_sym, name_zh, grp, yf_sym, cftc_code, decimals in FUTURES_SPECS:
         try:
             if df_all is None:
+                _use_cached_future(disp_sym, "df_all is None")
                 continue
             sub = df_all[yf_sym].dropna(subset=["Close"]) if len(yf_syms) > 1 else df_all.dropna(subset=["Close"])
             if len(sub) < 65:
+                _use_cached_future(disp_sym, f"rows={len(sub)}")
                 continue
             closes_10y = [float(x) for x in sub["Close"].tolist()]
             dates_10y = [idx.strftime("%Y-%m-%d") for idx in sub.index]
@@ -1963,6 +1990,7 @@ def fetch_futures_and_cot(universe_tickers, macro_events=None):
                 })
 
             if len(bars) < 20:
+                _use_cached_future(disp_sym, f"bars={len(bars)}")
                 continue
 
             save_ticker_candle_file(disp_sym, format_daily_candles(bars, decimals=decimals), [])
@@ -2697,7 +2725,8 @@ def convert_ai_context_to_paper_war_room(ctx, universe_tickers, spy_bars, ohlcv_
         seen_pend.add((tk, round(trig, 2)))
         p_bars = ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym, latest_date=latest_us_dt)
         adr20 = calc_adr20_pct(p_bars)
-        max_chase = round(trig * (1.0 + 0.5 * (adr20 / 100.0)), 2) if trig > 0 else 0.0
+        explicit_mc = safe_float(p.get("max_chase_limit") or p.get("Max_Chase_Limit") or p.get("max_chase_price"))
+        max_chase = round(explicit_mc, 2) if explicit_mc > 0 else (round(trig + 0.25 * (trig * adr20 / 100.0), 2) if trig > 0 else 0.0)
         plan_dt = str(p.get("valid_from") or p.get("plan_date") or "")[:10]
         active_pending.append({
             "order_id": p.get("order_id", ""),
@@ -2985,7 +3014,8 @@ def build_paper_trade_war_room(universe_tickers, spy_bars, ohlcv_by_sym, existin
         seen_pending_keys.add(dedup_key)
         p_bars = ensure_ticker_cached(tk, universe_tickers, ohlcv_by_sym, latest_date=latest_us_dt)
         adr20 = calc_adr20_pct(p_bars)
-        max_chase = round(trig * (1.0 + 0.5 * (adr20 / 100.0)), 2) if trig > 0 else 0.0
+        explicit_mc = safe_float(p.get("max_chase_limit") or p.get("Max_Chase_Limit") or p.get("max_chase_price"))
+        max_chase = round(explicit_mc, 2) if explicit_mc > 0 else (round(trig + 0.25 * (trig * adr20 / 100.0), 2) if trig > 0 else 0.0)
         last_open = safe_float(p_bars[-1].get("open")) if p_bars else 0.0
         eff_dt = valid_dt or plan_dt
         gap_skipped = bool(trig > 0 and max_chase > 0 and last_open > max_chase and p_bars and eff_dt and str(p_bars[-1].get("time") or "")[:10] >= eff_dt)
@@ -6863,6 +6893,54 @@ def main():
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary_out, f, ensure_ascii=False, separators=(",", ":"))
 
+    # V6.4: Objective Grok Battle Feed (morning_brief — zero personal capital or holdings)
+    try:
+        grok_path = os.path.join(DATA_DIR, "grok_battle_feed.json")
+        grok_obj = load_json_safe(grok_path, {}) if os.path.exists(grok_path) else {}
+        if not isinstance(grok_obj, dict):
+            grok_obj = {}
+        dial_g = (((paper_data or {}).get("decision_intel") or {}).get("exposure_dial") or (paper_data or {}).get("exposure_dial") or {})
+        verdict_g = str(dial_g.get("gate_verdict_v24") or ((trading_system_gates_out or {}).get("verdict_v24")) or "OPEN")
+        rec_1r_g = safe_float(dial_g.get("risk_per_trade_pct"), 0.45 if verdict_g == "OPEN" else 0.30)
+        sc_cands = [c for c in ((screener_data or {}).get("candidates") or []) if str(c.get("Tier") or "") in ("S", "A") and not bool(c.get("Is_Extended", False))]
+        sc_cands.sort(key=lambda r: (int(safe_float(r.get("Actionable_Rank"), 0)) <= 0, int(safe_float(r.get("Actionable_Rank"), 99)), -safe_float(r.get("Score"), 0)))
+        top_focus = []
+        for c in sc_cands[:10]:
+            bs = safe_float(c.get("Buy_Stop_Price"), safe_float(c.get("Tactical_Pivot"), safe_float(c.get("Price"), 0)))
+            hs = safe_float(c.get("Hard_Stop_Price"), 0)
+            adr_p = safe_float(c.get("ADR_Clean"), safe_float(c.get("ADR_PCT"), 4.0))
+            mc = safe_float(c.get("Max_Chase_Limit"), 0) or (round(bs + 0.25 * (bs * adr_p / 100.0), 2) if bs > 0 else 0)
+            rps = max(0.01, bs - hs) if (bs > 0 and hs > 0 and bs > hs) else 0
+            dte_raw = c.get("Days_To_Earnings")
+            top_focus.append({
+                "ticker": str(c.get("Ticker") or "").upper(),
+                "tier": str(c.get("Tier") or ""),
+                "track": str(c.get("Primary_Track") or ""),
+                "order_type": str(c.get("Entry_Order_Type") or "BUY_STOP"),
+                "actionable_rank": int(safe_float(c.get("Actionable_Rank"), 0)),
+                "buy_stop": round(bs, 2),
+                "max_chase": round(mc, 2),
+                "hard_stop": round(hs, 2),
+                "be_1_5r": round(bs + 1.5 * rps, 2) if rps > 0 else 0.0,
+                "target_2r": round(bs + 2.0 * rps, 2) if rps > 0 else 0.0,
+                "adr_clean_pct": round(adr_p, 2),
+                "days_to_earnings": int(dte_raw) if dte_raw not in (None, "") and str(dte_raw) != "nan" else None,
+                "binary_event": bool(c.get("Binary_Event_Flag")),
+            })
+        grok_obj["us_date"] = trade_date
+        grok_obj["updated_at_hkt"] = f"{hkt_now} HKT"
+        grok_obj["morning_brief"] = {
+            "as_of_date": trade_date,
+            "gate08_verdict": verdict_g,
+            "recommended_1r_pct": rec_1r_g,
+            "focus_quota": 0 if verdict_g == "HARD_LOCK" else (2 if verdict_g in ("CONDITIONAL", "PORTFOLIO_BRAKE") else (3 if verdict_g == "RESTRICTED" else 4)),
+            "top_focus_setups": top_focus,
+        }
+        with open(grok_path, "w", encoding="utf-8") as gf:
+            json.dump(grok_obj, gf, ensure_ascii=False, indent=2)
+    except Exception as _ge:
+        print(f"WARN [grok_battle_feed.json]: {_ge}")
+
     llm_extra = ""
     if _LLM_STATS["calls"] > 0:
         llm_extra = (
@@ -6872,7 +6950,7 @@ def main():
             f"cost=${_LLM_STATS['cost_usd']:.4f}/${_LLM_DAILY_COST_CAP_USD:.2f}"
         )
     print(
-        f"SUCCESS: V6.3 built! health={health_status}, breadth={breadth_source}, "
+        f"SUCCESS: V6.4 built! health={health_status}, breadth={breadth_source}, "
         f"gates2y={gh_2y_cnt}, ind_qt={ind_qt_cnt}/{len(industry_momentum_out.get('industries') or [])}, "
         f"themes={len((theme_atlas_out or {}).get('themes') or [])}, cards={len(ticker_cards_out or {})}, "
         f"uni_scr={uni_scr_cnt}, "

@@ -516,6 +516,261 @@ async function handleReclaimRadarMode(url, env) {
   return jsonResp({ ok: true, verdict, scanned: syms.length, hits, telegram_sent: tgSent }, 200, 10);
 }
 
+function isUsHalfDayEt(dateStr) {
+  if (!dateStr) return false;
+  const parts = dateStr.split("-").map(Number);
+  if (parts.length !== 3) return false;
+  const [y, m, d] = parts;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const wd = dt.getUTCDay(); // 0=Sun..6=Sat
+  if (m === 11 && wd === 5 && d - 1 >= 22 && d - 1 <= 28) return true; // Black Friday
+  if (m === 12 && d === 24 && wd >= 1 && wd <= 5) return true; // Christmas Eve
+  if (m === 7 && d === 3 && wd >= 1 && wd <= 5) {
+    const jul4Wd = new Date(Date.UTC(y, 6, 4)).getUTCDay();
+    if (jul4Wd !== 6) return true; // Jul 3 early close unless Jul 4 is Sat
+  }
+  return false;
+}
+
+async function dispatchGithubWorkflow(env, repo, workflowFile, inputs) {
+  if (!env.GH_DISPATCH_TOKEN) return { ok: false, skipped: "NO_GH_DISPATCH_TOKEN" };
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflowFile}/dispatches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "08-Tactical-WarRoom-Worker",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ ref: "main", inputs: inputs || {} }),
+  }).catch(() => null);
+  return { ok: Boolean(res && (res.status === 204 || res.ok)), status: res ? res.status : 0 };
+}
+
+async function handlePremarketGuardMode(url, apiKey) {
+  const rawTk = String(url.searchParams.get("tickers") || "").toUpperCase();
+  const userTks = rawTk.split(/[,\s]+/).map((s) => s.replace(/[^A-Z0-9.\-]/g, "")).filter(Boolean).slice(0, 40);
+  const idxSyms = ["SPY", "QQQ", "IWM"];
+  const allSyms = [...new Set([...idxSyms, ...userTks])];
+  if (!allSyms.length) return jsonResp({ status: "ok", items: {}, indices: {} }, 200, 15);
+
+  const snap = await fetchMassive(`/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(allSyms.join(","))}`, apiKey);
+  const indices = {};
+  const items = {};
+  for (const row of (snap.tickers || [])) {
+    const sym = String(row.ticker || "").toUpperCase();
+    if (!sym) continue;
+    const prev = row.prevDay || {};
+    const day = row.day || {};
+    const minBar = row.min || {};
+    const lt = row.lastTrade || {};
+    const prevC = Number(prev.c || 0);
+    const px = Number(lt.p || minBar.c || day.c || prevC || 0);
+    const gapPct = prevC > 0 ? +(((px / prevC) - 1) * 100).toFixed(2) : 0;
+    if (idxSyms.includes(sym)) {
+      indices[sym] = { price: +px.toFixed(2), prev_close: +prevC.toFixed(2), gap_pct: gapPct };
+    }
+    if (userTks.includes(sym)) {
+      items[sym] = {
+        price: +px.toFixed(2),
+        prev_close: +prevC.toFixed(2),
+        gap_pct: gapPct,
+        day_open: +Number(day.o || px).toFixed(2),
+        day_high: +Number(day.h || px).toFixed(2),
+        day_low: +Number(day.l || px).toFixed(2),
+        day_vol: Number(day.v || 0),
+        prev_vol: Number(prev.v || 0),
+        vwap: +Number(day.vw || 0).toFixed(2),
+        dilution_flag: false,
+        dilution_headline: "",
+        latest_news: [],
+      };
+    }
+  }
+
+  // Parallel dilution check on top 20 requested tickers
+  const newsTargets = userTks.slice(0, 20);
+  await Promise.all(newsTargets.map(async (tk) => {
+    try {
+      const fromDt = isoDateDaysAgo(4);
+      const nr = await fetchMassive(`/v2/reference/news?ticker=${encodeURIComponent(tk)}&published_utc.gte=${fromDt}&limit=3&sort=published_utc&order=desc`, apiKey);
+      const results = (nr && nr.results) || [];
+      const titles = results.map((x) => String(x.title || "")).filter(Boolean);
+      const intel = extractNewsIntel(results, tk);
+      if (items[tk]) {
+        items[tk].latest_news = titles.slice(0, 3);
+        const dilHit = titles.find((t) => detectDilution(t)) || (intel && intel.dilution ? (titles[0] || "Dilution signal") : "");
+        if (dilHit) {
+          items[tk].dilution_flag = true;
+          items[tk].dilution_headline = dilHit.slice(0, 120);
+        }
+      }
+    } catch (_) {}
+  }));
+
+  return jsonResp({ status: "ok", generated_utc: new Date().toISOString(), indices, items }, 200, 15);
+}
+
+function calcEmaSeries(vals, span) {
+  const out = [];
+  const k = 2 / (span + 1);
+  let prev = null;
+  for (const v of vals) {
+    if (!Number.isFinite(v)) { out.push(prev); continue; }
+    prev = prev === null ? v : (v * k + prev * (1 - k));
+    out.push(prev);
+  }
+  return out;
+}
+
+function calcSma(vals, period) {
+  if (vals.length < period) return 0;
+  let sum = 0;
+  for (let i = vals.length - period; i < vals.length; i++) sum += vals[i];
+  return sum / period;
+}
+
+async function handleXrayMode(url, apiKey) {
+  const tk = String(url.searchParams.get("ticker") || "").toUpperCase().replace(/[^A-Z0-9.\-]/g, "");
+  if (!tk) return jsonResp({ error: "Missing ticker param" }, 400);
+
+  const fromD = isoDateDaysAgo(390);
+  const toD = new Date().toISOString().slice(0, 10);
+  const [aggs, snapRes, newsRes] = await Promise.all([
+    fetchMassive(`/v2/aggs/ticker/${encodeURIComponent(tk)}/range/1/day/${fromD}/${toD}?adjusted=true&sort=asc&limit=300`, apiKey).catch(() => ({})),
+    fetchMassive(`/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(tk)}`, apiKey).catch(() => ({})),
+    fetchMassive(`/v2/reference/news?ticker=${encodeURIComponent(tk)}&limit=5&sort=published_utc&order=desc`, apiKey).catch(() => ({})),
+  ]);
+
+  const bars = ((aggs && aggs.results) || []).slice(-260);
+  if (bars.length < 20) return jsonResp({ error: `Insufficient bars for ${tk}` }, 404);
+
+  const closes = bars.map((b) => Number(b.c || 0));
+  const highs = bars.map((b) => Number(b.h || 0));
+  const lows = bars.map((b) => Number(b.l || 0));
+  const vols = bars.map((b) => Number(b.v || 0));
+  const n = bars.length;
+  const lastBar = bars[n - 1];
+  const prevBar = bars[n - 2] || lastBar;
+  const snapTk = (snapRes && snapRes.ticker) || {};
+  const livePx = Number((snapTk.lastTrade && snapTk.lastTrade.p) || (snapTk.day && snapTk.day.c) || lastBar.c || 0);
+  const px = livePx > 0 ? livePx : lastBar.c;
+  const chg1d = prevBar.c > 0 ? +(((px / prevBar.c) - 1) * 100).toFixed(2) : 0;
+
+  const ema9Arr = calcEmaSeries(closes, 9);
+  const ema21Arr = calcEmaSeries(closes, 21);
+  const ema9 = +(ema9Arr[n - 1] || 0).toFixed(2);
+  const ema21 = +(ema21Arr[n - 1] || 0).toFixed(2);
+  const sma50 = +calcSma(closes, 50).toFixed(2);
+  const sma200 = +calcSma(closes, 200).toFixed(2);
+
+  // Clean ADR20% (trimmed mean of daily H/L%)
+  const ranges = [];
+  for (let i = Math.max(0, n - 20); i < n; i++) {
+    if (lows[i] > 0) ranges.push(((highs[i] / lows[i]) - 1) * 100);
+  }
+  ranges.sort((a, b) => a - b);
+  const trim = ranges.length >= 10 ? ranges.slice(1, -1) : ranges;
+  const adrClean = +(trim.reduce((a, b) => a + b, 0) / Math.max(1, trim.length)).toFixed(2);
+  const adrD = Math.max(px * adrClean / 100, 0.01);
+
+  const avgVol20 = calcSma(vols.slice(0, -1), Math.min(20, n - 1)) || 1;
+  const rvol = +(Number(lastBar.v || 0) / avgVol20).toFixed(2);
+  const dvol20m = +(calcSma(bars.slice(-20).map((b) => Number(b.c || 0) * Number(b.v || 0)), Math.min(20, n)) / 1e6).toFixed(1);
+
+  // Tight pattern & VCP Score (0-100)
+  const insideDay = lastBar.h <= prevBar.h && lastBar.l >= prevBar.l;
+  const rngs7 = bars.slice(-7).map((b) => b.h - b.l);
+  const nr7 = rngs7.length === 7 && (lastBar.h - lastBar.l) <= Math.min(...rngs7);
+  const h3 = Math.max(...highs.slice(-3));
+  const l3 = Math.min(...lows.slice(-3));
+  const tight3dPct = +(((h3 - l3) / Math.max(px, 0.01)) * 100).toFixed(2);
+  const v5 = calcSma(vols, 5);
+  const volDry = avgVol20 > 0 ? v5 / avgVol20 : 1;
+  const rng10 = (Math.max(...highs.slice(-10)) - Math.min(...lows.slice(-10))) / Math.max(px, 0.01);
+  const rng30 = (Math.max(...highs.slice(-30)) - Math.min(...lows.slice(-30))) / Math.max(px, 0.01);
+  let vcpScore = 50;
+  if (rng30 > 0 && rng10 < rng30 * 0.55) vcpScore += 20;
+  if (volDry <= 0.75) vcpScore += 15;
+  else if (volDry <= 0.90) vcpScore += 8;
+  if (insideDay || nr7) vcpScore += 10;
+  if (tight3dPct <= adrClean * 0.75) vcpScore += 5;
+  vcpScore = Math.max(0, Math.min(100, Math.round(vcpScore)));
+
+  // 200D Volume Profile POC & Overhead Resistance Wall
+  const vpBars = bars.slice(-200);
+  const minP = Math.min(...vpBars.map((b) => Number(b.l || px)));
+  const maxP = Math.max(...vpBars.map((b) => Number(b.h || px)));
+  const bins = 24;
+  const step = Math.max((maxP - minP) / bins, 0.01);
+  const hist = new Array(bins).fill(0);
+  for (const b of vpBars) {
+    const mid = (Number(b.h) + Number(b.l) + Number(b.c)) / 3;
+    const idx = Math.max(0, Math.min(bins - 1, Math.floor((mid - minP) / step)));
+    hist[idx] += Number(b.v || 0);
+  }
+  let pocIdx = 0;
+  for (let i = 1; i < bins; i++) if (hist[i] > hist[pocIdx]) pocIdx = i;
+  const pocPrice = +(minP + (pocIdx + 0.5) * step).toFixed(2);
+  let wallIdx = -1, wallVol = 0;
+  for (let i = 0; i < bins; i++) {
+    const bPx = minP + (i + 0.5) * step;
+    if (bPx > px * 1.015 && hist[i] > wallVol) { wallVol = hist[i]; wallIdx = i; }
+  }
+  const overheadWall = wallIdx >= 0 ? +(minP + (wallIdx + 0.5) * step).toFixed(2) : +maxP.toFixed(2);
+
+  // Unified tactical pivot, Max_Chase, and tight stop anchor (>= 0.35x ADR)
+  const pivot = +(insideDay ? prevBar.h : h3).toFixed(2);
+  const buyStop = +(pivot * 1.001).toFixed(2);
+  const maxChase = +(buyStop + 0.25 * adrD).toFixed(2);
+  const rawAnchorLow = (insideDay || nr7 ? Math.min(...lows.slice(-2)) : l3) - 0.02;
+  const maxStopByFloor = buyStop - Math.max(0.35 * adrD, 0.02);
+  const hardStop = +Math.min(rawAnchorLow, maxStopByFloor).toFixed(2);
+  const stopPct = buyStop > 0 ? +(((buyStop - hardStop) / buyStop) * 100).toFixed(2) : 0;
+  const stopAdr = +(stopPct / Math.max(adrClean, 0.5)).toFixed(2);
+  const rps = Math.max(0.01, buyStop - hardStop);
+  const stage2Ok = Boolean(sma50 > 0 && sma200 > 0 && px > sma50 && sma50 > sma200);
+
+  const newsItems = (newsRes && newsRes.results) || [];
+  const headlines = newsItems.slice(0, 5).map((x) => ({ title: String(x.title || ""), date: String(x.published_utc || "").slice(0, 10) }));
+  const dilHit = headlines.find((h) => detectDilution(h.title));
+
+  return jsonResp({
+    status: "ok",
+    ticker: tk,
+    price: +px.toFixed(2),
+    chg_1d_pct: chg1d,
+    clean_adr20_pct: adrClean,
+    rvol,
+    dollar_vol_20d_m: dvol20m,
+    ema9, ema21, sma50, sma200,
+    dist_ema9_pct: ema9 > 0 ? +(((px / ema9) - 1) * 100).toFixed(2) : 0,
+    dist_ema21_pct: ema21 > 0 ? +(((px / ema21) - 1) * 100).toFixed(2) : 0,
+    dist_sma50_pct: sma50 > 0 ? +(((px / sma50) - 1) * 100).toFixed(2) : 0,
+    dist_sma200_pct: sma200 > 0 ? +(((px / sma200) - 1) * 100).toFixed(2) : 0,
+    stage2_ok: stage2Ok,
+    vcp_score: vcpScore,
+    tight_3d_pct: tight3dPct,
+    inside_day: insideDay,
+    nr7,
+    tight_pattern: insideDay ? "Inside Day" : (nr7 ? "NR7" : (tight3dPct <= adrClean * 0.65 ? "3D Tight" : "Normal")),
+    poc_price: pocPrice,
+    overhead_wall_price: overheadWall,
+    tactical_pivot: pivot,
+    buy_stop_price: buyStop,
+    max_chase_limit: maxChase,
+    hard_stop_price: hardStop,
+    stop_pct: stopPct,
+    stop_adr: stopAdr,
+    be_1_5r: +(buyStop + 1.5 * rps).toFixed(2),
+    target_2r: +(buyStop + 2.0 * rps).toFixed(2),
+    dilution_flag: Boolean(dilHit),
+    dilution_headline: dilHit ? dilHit.title.slice(0, 120) : "",
+    headlines,
+  }, 200, 30);
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
@@ -536,7 +791,7 @@ export default {
     try {
       const cacheKey = new Request(url.toString(), { method: "GET" });
       let cache = null;
-      if (mode !== "reclaim_radar") {
+      if (mode !== "reclaim_radar" && mode !== "premarket_guard") {
         try {
           cache = caches.default;
           const cached = await cache.match(cacheKey);
@@ -550,6 +805,8 @@ export default {
       else if (mode === "live_breadth") response = await handleLiveBreadthMode(apiKey);
       else if (mode === "peers") response = await handlePeersMode(url, apiKey);
       else if (mode === "reclaim_radar") response = await handleReclaimRadarMode(url, env);
+      else if (mode === "premarket_guard") response = await handlePremarketGuardMode(url, apiKey);
+      else if (mode === "xray") response = await handleXrayMode(url, apiKey);
       else response = await handleDefaultBars(url, apiKey);
 
       if (cache && response.status === 200 && ctx && typeof ctx.waitUntil === "function") {
@@ -564,11 +821,48 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (!env.MASSIVE_API_KEY) return;
-    const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
-    if (ctx && typeof ctx.waitUntil === "function") {
-      ctx.waitUntil(handleReclaimRadarMode(dummyUrl, env).catch(() => null));
+    const et = getEtClockInfo();
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(new Date());
+    const getP = (t) => (parts.find((p) => p.type === t) || {}).value || "";
+    const wd = getP("weekday");
+    if (wd === "Sat" || wd === "Sun") return;
+    const hr = Number(getP("hour")) % 24;
+    const mn = Number(getP("minute"));
+    const curMin = hr * 60 + mn;
+    const halfDay = isUsHalfDayEt(et.dateStr);
+    const screenerRepo = env.SCREENER_REPO || "logg1314/qm-screener-auto";
+
+    const tasks = [];
+    if (curMin >= 537 && curMin <= 545) {
+      // 09:00 ET (22:00 HKT winter / 21:00 HKT summer)
+      tasks.push(dispatchGithubWorkflow(env, screenerRepo, "intraday_combat_sessions.yml", { phase: "premarket" }));
+    } else if (curMin >= 582 && curMin <= 590) {
+      // 09:45 ET (22:45 HKT winter / 21:45 HKT summer)
+      tasks.push(dispatchGithubWorkflow(env, screenerRepo, "intraday_combat_sessions.yml", { phase: "opening_orb" }));
+    } else if (curMin >= 936 && curMin <= 945) {
+      // 15:40 ET
+      const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
+      tasks.push(handleReclaimRadarMode(dummyUrl, env));
+    } else if ((halfDay && curMin >= 813 && curMin <= 822) || (!halfDay && curMin >= 993 && curMin <= 1002)) {
+      // 16:36 ET (or 13:36 ET on US half-days)
+      tasks.push(dispatchGithubWorkflow(env, screenerRepo, "daily_qm_screener.yml", { setup_style: "qm_default", run_mode: "live" }));
     } else {
-      await handleReclaimRadarMode(dummyUrl, env).catch(() => null);
+      // Fallback: if Worker cron only fires once daily, preserve reclaim radar behavior
+      const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
+      tasks.push(handleReclaimRadarMode(dummyUrl, env));
+    }
+
+    const runAll = Promise.allSettled(tasks);
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(runAll);
+    } else {
+      await runAll;
     }
   },
 };
