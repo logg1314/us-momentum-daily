@@ -133,7 +133,10 @@ flowchart LR
 * **持倉推進與出場鐵律（`v3.6` 更新）**：
   * **首日收市上移 LOD**：觸發買入當日若無即日掃損，收市後自動將止損上移至 `max(原止損, 突破日 Low - $0.02)`。
   * **Fast BE 保本與 `+2R` 分批鎖利（Free Roll）**：`maybe_promote_fast_breakeven()` 於 **`MFE >= 1.5R`** 或 **`D10+ 且 UR >= 1.0R`** 自動推進保本止損（當日與每日結算皆檢查）；`classify_process_grade()` 豁免 `MFE >= 1.5R` 或 `holding_days >= 10` 之 `ERR_EARLY_BREAKEVEN_SHAKEOUT` 扣分（第 1–3 日過早保本震出仍會標記）。達 `Target_2R` 先沽出 `1/3` 至 `1/2` 鎖利。
-  * **移動止盈與時間檢視**：已減半倉位以日線收市跌穿 `EMA10`（或 `C_Plus_FastBE_9EMA` 影子組 `EMA9`）平倉；**`15 <= hold_days < 20` 且 `mfe_r < 1.5`** 觸發 **`15D_STAGNATION_REVIEW`**；滿 `20` 日檢視提醒；**嚴禁溝淡任何虧損倉位**。
+  * **移動止盈雙檔制（依升勢斜率切換）與時間檢視**：
+    1. **正常斜率升勢（Normal Slope）**：突破後沿健康斜率穩步推進時，以日線收市跌穿 **`9 EMA` / `10 EMA`**（慢速大型股可用 `20/21 EMA`）作移動止盈，保留呼吸空間食盡主升段。
+    2. **拋物線急升（Parabolic Move / 角度極陡急拉）**：當股價連日急噴、斜率陡峭並大幅拋離 `9/10 EMA`（如偏離 `>= 2.5 × ADR` 或連拉巨陽）時，嚴禁死等回落至 `9 EMA` 嘔突利潤，必須即時收緊止盈，改用 **`One-Bar Technique`（以前 1 支日 K 低位 `Prior 1-Bar Low` 作貼身止損）** 或 **`Two-Bar Technique`（以近 2 支日 K 最低位 `Prior 2-Bar Low` 作止損）** 鎖定暴利（Paper Lab 審核亦應透過 `MODIFY_STOP` 按 1-Bar / 2-Bar 低位上移止損）。
+    3. **時間檢視與鐵律**：**`15 <= hold_days < 20` 且 `mfe_r < 1.5`** 觸發 **`15D_STAGNATION_REVIEW`**；滿 `20` 日檢視提醒；**嚴禁溝淡任何虧損倉位**。
 
 ---
 
