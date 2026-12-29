@@ -3065,6 +3065,25 @@
         <div id="v64-combat-heat-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono-hud"></div>
       </section>
 
+      <!-- Sub-panel ⓪: 今日四段自動戰報板 (grok_battle_feed.json — 盤後焦點 / 22:00 盤前 / 22:45 開市 / 03:40 尾市) -->
+      <section class="hud-card p-3 sm:p-4 space-y-2.5 border-[#C9A24D]/45">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-100">📡 今日四段自動戰報板 <span id="v64-bf-updated" class="text-[11px] font-normal text-slate-400 font-mono-hud">讀取中...</span></h3>
+            <p class="text-[11px] text-slate-400">後台三合一自動掃描結果直出 · 點代號即睇 K 線 · 一鍵轉入下方落單台或出 WhatsApp 客觀卡</p>
+          </div>
+          <button type="button" id="v64-btn-bf-reload" class="px-2.5 py-1 rounded-[3px] bg-[#132019] border border-[#243B2E] hover:border-[#C9A24D]/60 text-xs font-bold font-mono-hud text-slate-200">🔄 重新載入</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs font-mono-hud">
+          <button type="button" data-bf-tab="morning_brief" class="v64-bf-tab px-2.5 py-1.5 rounded-[3px] bg-[#C9A24D]/20 border border-[#C9A24D]/70 text-[#E5C158] font-extrabold text-left">🌅 收市精選焦點</button>
+          <button type="button" data-bf-tab="premarket_guard" class="v64-bf-tab px-2.5 py-1.5 rounded-[3px] bg-[#09120e] border border-[#243B2E] text-slate-300 font-bold text-left">🛡️ 22:00 盤前安檢</button>
+          <button type="button" data-bf-tab="opening_orb" class="v64-bf-tab px-2.5 py-1.5 rounded-[3px] bg-[#09120e] border border-[#243B2E] text-slate-300 font-bold text-left">⚡ 22:45 開市突破</button>
+          <button type="button" data-bf-tab="reclaim_close" class="v64-bf-tab px-2.5 py-1.5 rounded-[3px] bg-[#09120e] border border-[#243B2E] text-slate-300 font-bold text-left">🌙 03:40 尾市回踩</button>
+        </div>
+        <div id="v64-bf-summary" class="text-[11px] font-mono-hud text-slate-300 px-2.5 py-1.5 rounded-[3px] bg-[#070C09] border border-[#1e3126]">正在載入最新戰報...</div>
+        <div id="v64-bf-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
+      </section>
+
       <!-- Sub-panel ①: 我嘅真倉管家 -->
       <section class="hud-card p-3 sm:p-4 space-y-3 border-[#243B2E]">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3139,6 +3158,28 @@
           </div>
         </div>
         <div id="v64-orb-radar-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
+      </section>
+
+      <!-- Sub-panel ④: 富途／IB 交割單一鍵體檢艙（免開 Colab · 100% 本機瀏覽器私密運算） -->
+      <section class="hud-card p-3 sm:p-4 space-y-3 border-emerald-500/40">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-100">④ 🩺 富途／IB 交割單一鍵體檢艙 <span class="text-[11px] font-normal text-emerald-300">(免開 Colab · 100% 本機私密計數)</span></h3>
+            <p class="text-[11px] text-slate-400">支援 <code>Trading_Journal_*.xlsx</code>、富途牛牛買賣紀錄或 IBKR CSV · 檔案絕不上傳雲端，銀碼隨遮罩自動變 <code>***</code></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono-hud">
+            <button type="button" id="v64-doc-realbook-btn" class="px-2.5 py-1 rounded-[3px] bg-[#132019] border border-emerald-500/50 text-emerald-200 font-bold">🧪 體檢本機已平倉</button>
+            <button type="button" id="v64-doc-demo-btn" class="px-2.5 py-1 rounded-[3px] bg-[#132019] border border-[#243B2E] text-slate-300 font-bold">👀 示範效果</button>
+          </div>
+        </div>
+
+        <label id="v64-doc-dropzone" class="block p-4 rounded-[3px] bg-[#070C09] border border-dashed border-[#243B2E] hover:border-[#C9A24D] transition-colors cursor-pointer text-center space-y-1">
+          <div class="text-xs sm:text-sm font-extrabold text-[#E5C158]">📂 撳呢度揀檔案，或者直接將富途／IB Excel / CSV 拖入嚟</div>
+          <div class="text-[11px] text-slate-400">自動對照大市紅黃綠燈 · 搵出最傷荷包漏水位 · 一鍵同步去網站「🪞 錯誤鏡」防重犯</div>
+          <input id="v64-doc-file" type="file" accept=".xlsx,.xls,.csv,.tsv" class="hidden" />
+        </label>
+
+        <div id="v64-doc-result" class="hidden space-y-3"></div>
       </section>
 
       <!-- U-F: Mobile sticky quick-action strip inside Tab 05 -->
@@ -18843,14 +18884,22 @@ bootApp();
     syncPrivacyUi();
     renderRealBook();
     renderStagingList();
+    if (window.v64RerenderDoctorMask) window.v64RerenderDoctorMask();
     toast(isMasked() ? "👁️ 銀碼遮罩已開啟（截圖安全）" : "👁️ 銀碼遮罩已暫時解開");
   }
+
+  window.v64AddTickerToStaging = addTickerToStaging;
+  window.v64IsMasked = isMasked;
+  window.v64MaskMoney = maskMoney;
+  window.v64OpenWhatsAppObjective = openWhatsAppObjective;
+  window.v64GetRealBook = getRealBook;
 
   window.v64RenderCombatTab = function() {
     syncPrivacyUi();
     renderRealBook();
     renderStagingList();
     renderOrbGrid(LAST_ORB_ITEMS);
+    if (window.v64LoadBattleFeed) window.v64LoadBattleFeed(false);
     ensureV64UniMap().then(function() { renderRealBook(); renderStagingList(); });
   };
   window.v64OnSummaryLoaded = function(summaryObj) {
@@ -19010,6 +19059,749 @@ bootApp();
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindAll);
   else bindAll();
+})();
+</script>
+<script>
+// ==================== V6.4.1 UNIFIED 4-SESSION BATTLE FEED & PRIVATE BROWSER TRADE DOCTOR ====================
+(function() {
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : (d == null ? 0 : d); }
+  function toast(m) { if (typeof showToast === "function") showToast(m); }
+  function fmtMoney(v, signed) {
+    if (window.v64MaskMoney) return window.v64MaskMoney(v, signed);
+    if (window.v64IsMasked && window.v64IsMasked()) return "***";
+    var n = num(v, 0);
+    var p = signed ? (n >= 0 ? "+$" : "-$") : "$";
+    return p + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+
+  // ---------- PART 1: 4-SESSION BATTLE FEED BOARD ----------
+  var BF_CACHE = null;
+  var BF_LOADING = false;
+  var BF_ACTIVE_TAB = "morning_brief";
+
+  var STATUS_ZH = {
+    READY_TO_STAGE: { txt: "✅ 可照掛預埋單", cls: "bg-emerald-950/80 border-emerald-400/70 text-emerald-200" },
+    SKIP_GAP_OVER_MAX_CHASE: { txt: "🚫 高開過頭・唔追", cls: "bg-amber-950/80 border-amber-400/70 text-amber-200" },
+    OVER_MAX_CHASE: { txt: "🚫 高開過頭・唔追", cls: "bg-amber-950/80 border-amber-400/70 text-amber-200" },
+    ABOVE_ZONE_NO_CHASE: { txt: "🚫 離區過高・唔追", cls: "bg-amber-950/80 border-amber-400/70 text-amber-200" },
+    DILUTION_ALERT: { txt: "⚠️ 配股／抽水警報", cls: "bg-rose-950/80 border-rose-400 text-rose-200" },
+    BELOW_STOP_INVALID: { txt: "❌ 跌穿止損・作廢", cls: "bg-rose-950/70 border-rose-500/60 text-rose-200" },
+    BELOW_ZONE_BROKEN: { txt: "❌ 跌穿回踩區", cls: "bg-rose-950/70 border-rose-500/60 text-rose-200" },
+    CONFIRMED_RECLAIM: { txt: "🎯 尾市企穩確認", cls: "bg-emerald-950/80 border-emerald-400 text-emerald-200" },
+    WATCH_UNCONFIRMED: { txt: "👀 區間觀察中", cls: "bg-[#132019] border-[#243B2E] text-slate-300" },
+    HARD_LOCK_NO_ENTRY: { txt: "🛑 紅燈停手", cls: "bg-rose-950/80 border-rose-500 text-rose-200" },
+    EP_ORB_BREAKOUT: { txt: "🔥 首日 EP 放量破頂", cls: "bg-emerald-950/80 border-emerald-400 text-emerald-200" },
+    TRIGGERED_FOCUS: { txt: "⚡ 焦點股已觸發", cls: "bg-sky-950/80 border-sky-400/70 text-sky-200" },
+  };
+
+  function statusBadge(code) {
+    var m = STATUS_ZH[code] || { txt: code || "焦點候選", cls: "bg-[#132019] border-[#C9A24D]/50 text-[#E5C158]" };
+    return '<span class="px-1.5 py-0.5 rounded-[2px] border text-[10px] font-bold ' + m.cls + '">' + esc(m.txt) + '</span>';
+  }
+
+  function loadBattleFeed(force) {
+    if (BF_LOADING) return;
+    if (BF_CACHE && !force) { renderBattleFeed(); return; }
+    BF_LOADING = true;
+    var ver = encodeURIComponent(window._V64_CACHE_VER || Date.now());
+    fetch("./data/grok_battle_feed.json?v=" + (force ? Date.now() : ver))
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(j) {
+        BF_CACHE = j || {};
+        renderBattleFeed();
+        if (force) toast("✅ 已載入最新四段戰報");
+      })
+      .catch(function(e) {
+        var sEl = document.getElementById("v64-bf-summary");
+        if (sEl) sEl.textContent = "暫未能讀取 grok_battle_feed.json（" + (e.message || "離線") + "）";
+      })
+      .finally(function() { BF_LOADING = false; });
+  }
+  window.v64LoadBattleFeed = loadBattleFeed;
+
+  function renderBattleFeed() {
+    var upd = document.getElementById("v64-bf-updated");
+    var sumEl = document.getElementById("v64-bf-summary");
+    var gridEl = document.getElementById("v64-bf-grid");
+    if (!sumEl || !gridEl) return;
+
+    document.querySelectorAll(".v64-bf-tab").forEach(function(b) {
+      var act = b.getAttribute("data-bf-tab") === BF_ACTIVE_TAB;
+      b.className = act
+        ? "v64-bf-tab px-2.5 py-1.5 rounded-[3px] bg-[#C9A24D]/20 border border-[#C9A24D]/70 text-[#E5C158] font-extrabold text-left"
+        : "v64-bf-tab px-2.5 py-1.5 rounded-[3px] bg-[#09120e] border border-[#243B2E] text-slate-300 font-bold text-left";
+    });
+
+    if (!BF_CACHE) { sumEl.textContent = "等待戰報載入..."; gridEl.innerHTML = ""; return; }
+    var usDate = BF_CACHE.us_date || "--";
+    var hktUpd = String(BF_CACHE.updated_at_hkt || "--").replace("HKT HKT", "HKT");
+    if (upd) upd.textContent = "· 美股日 " + usDate + " · 更新 " + hktUpd;
+
+    var cards = [];
+    if (BF_ACTIVE_TAB === "morning_brief") {
+      var mb = BF_CACHE.morning_brief || {};
+      var r1 = num(mb.recommended_1r_pct, mb.gate08_verdict === "HARD_LOCK" ? 0 : (mb.gate08_verdict === "OPEN" ? 0.45 : 0.30));
+      sumEl.innerHTML = "🌅 <b>收市精選焦點</b>｜大市閘門：<b class='text-[#E5C158]'>" + esc(mb.gate08_verdict || "--") + "</b>｜建議每單風險：<b class='text-emerald-300'>" + r1.toFixed(2) + "%</b>｜焦點配額：<b>" + num(mb.focus_quota, 0) + " 隻</b>";
+      cards = (mb.top_focus_setups || []).slice(0, 8).map(function(it) {
+        return {
+          ticker: it.ticker, tier: it.tier, track: it.track, order_type: it.order_type || "BUY_STOP",
+          rank: it.actionable_rank, status: it.actionable_rank > 0 ? ("#" + it.actionable_rank + " 今日焦點") : "候補觀察",
+          buy_stop: num(it.buy_stop), max_chase: num(it.max_chase), hard_stop: num(it.hard_stop),
+          be_1_5r: num(it.be_1_5r), target_2r: num(it.target_2r), adr: num(it.adr_clean_pct, 4),
+          extra: "ADR " + num(it.adr_clean_pct).toFixed(1) + "%" + (it.days_to_earnings != null && it.days_to_earnings <= 7 ? (" · 📅 財報 D-" + it.days_to_earnings) : "")
+        };
+      });
+    } else if (BF_ACTIVE_TAB === "premarket_guard") {
+      var pm = BF_CACHE.premarket_guard || {};
+      var cnt = pm.counts || {};
+      var idxTxt = Object.keys(pm.indices || {}).map(function(k) {
+        var g = num(pm.indices[k].gap_pct);
+        return k + " " + (g >= 0 ? "+" : "") + g.toFixed(2) + "%";
+      }).join(" · ");
+      sumEl.innerHTML = "🛡️ <b>22:00 盤前安檢</b>（" + esc(pm.generated_hkt || "待今晚 22:00 自動更新") + "）"
+        + (idxTxt ? ("｜指數：<b>" + esc(idxTxt) + "</b>") : "")
+        + "｜✅ 可掛 <b class='text-emerald-300'>" + num(cnt.ready) + "</b> · 🚫 超限唔追 <b class='text-amber-300'>" + num(cnt.skip_gap) + "</b> · ⚠️ 抽水 <b class='text-rose-300'>" + num(cnt.dilution) + "</b>";
+      cards = (pm.items || []).slice(0, 10).map(function(it) {
+        var gp = num(it.gap_pct);
+        return {
+          ticker: it.ticker, tier: it.tier, track: it.track, order_type: it.order_type || "BUY_STOP",
+          status: it.status, buy_stop: num(it.buy_stop), max_chase: num(it.max_chase), hard_stop: num(it.hard_stop),
+          be_1_5r: num(it.be_1_5r), target_2r: num(it.target_2r), adr: num(it.adr_clean_pct, 4),
+          extra: "盤前 $" + num(it.premarket_price).toFixed(2) + " (" + (gp >= 0 ? "+" : "") + gp.toFixed(2) + "%)" + (it.dilution_headline ? (" · ⚠️ " + it.dilution_headline.slice(0, 36)) : "")
+        };
+      });
+    } else if (BF_ACTIVE_TAB === "opening_orb") {
+      var orb = BF_CACHE.opening_orb || {};
+      var eps = orb.day1_ep_hits || [];
+      var tfs = orb.triggered_focus || [];
+      sumEl.innerHTML = "⚡ <b>22:45 開市 15m 突破</b>（" + esc(orb.generated_hkt || "待今晚 22:45 自動更新") + "）｜🔥 首日 EP 突破：<b class='text-emerald-300'>" + eps.length + " 隻</b>｜⚡ 焦點觸發：<b class='text-sky-300'>" + tfs.length + " 隻</b>";
+      cards = eps.map(function(e) {
+        return {
+          ticker: e.ticker, tier: "EP", track: "Day1_EP_ORB", order_type: "BUY_STOP",
+          status: "EP_ORB_BREAKOUT", buy_stop: num(e.orb_high, num(e.price)), max_chase: +(num(e.orb_high, num(e.price)) * 1.01).toFixed(2),
+          hard_stop: num(e.lod_stop), be_1_5r: num(e.be_1_5r), target_2r: num(e.target_2r), adr: 6.0,
+          extra: "現價 $" + num(e.price).toFixed(2) + " · Gap +" + num(e.gap_pct).toFixed(1) + "% · 量比 " + num(e.pace_rvol).toFixed(1) + "x"
+        };
+      }).concat(tfs.map(function(t) {
+        return {
+          ticker: t.ticker, tier: t.tier, track: t.track, order_type: "BUY_STOP",
+          status: t.status || "TRIGGERED_FOCUS", buy_stop: num(t.buy_stop), max_chase: num(t.max_chase),
+          hard_stop: num(t.hard_stop), be_1_5r: num(t.be_1_5r), target_2r: num(t.target_2r), adr: 4.5,
+          extra: "現價 $" + num(t.price).toFixed(2) + " · 量比 " + num(t.pace_rvol).toFixed(1) + "x · " + (t.above_vwap ? "站上 VWAP" : "低於 VWAP")
+        };
+      })).slice(0, 10);
+    } else {
+      var rc = BF_CACHE.reclaim_close || {};
+      var rcnt = rc.counts || {};
+      sumEl.innerHTML = "🌙 <b>03:40 尾市回踩企穩雷達</b>（" + esc(rc.generated_hkt || "三合一流程已就緒 · 下個美股尾市 15:40 ET 自動寫入") + "）｜🎯 企穩確認：<b class='text-emerald-300'>" + num(rcnt.confirmed) + " 隻</b>｜觀察總數：<b>" + num(rcnt.scanned) + " 隻</b>";
+      cards = (rc.items || []).slice(0, 10).map(function(it) {
+        return {
+          ticker: it.ticker, tier: it.tier, track: it.track, order_type: "RECLAIM_ZONE",
+          status: it.status, buy_stop: num(it.price), max_chase: num(it.zone_high), hard_stop: num(it.hard_stop),
+          be_1_5r: num(it.be_1_5r), target_2r: num(it.target_2r), adr: 4.0,
+          extra: "現價 $" + num(it.price).toFixed(2) + " · 區間 $" + num(it.zone_low).toFixed(2) + "–$" + num(it.zone_high).toFixed(2) + " · 收復度 " + num(it.dcr_pct).toFixed(0) + "%"
+        };
+      });
+    }
+
+    if (!cards.length) {
+      gridEl.innerHTML = '<div class="col-span-full p-3 rounded-[3px] bg-[#070C09] border border-dashed border-[#243B2E] text-slate-400 text-center">呢個時段暫無觸發標的（到美股對應時段會自動更新，亦可用上方「🌅 收市精選焦點」預先準備預埋單）。</div>';
+      return;
+    }
+
+    gridEl.innerHTML = cards.map(function(c, idx) {
+      return '<div class="p-2.5 rounded-[3px] bg-[#09120e] border border-[#243B2E] hover:border-[#C9A24D]/60 space-y-1.5">'
+        + '<div class="flex flex-wrap items-center justify-between gap-1.5">'
+        +   '<div class="flex items-center gap-1.5">'
+        +     '<button type="button" data-bf-chart="' + esc(c.ticker) + '" class="font-extrabold text-sm text-white font-mono-hud hover:text-[#E5C158]">' + esc(c.ticker) + '</button>'
+        +     '<span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] font-mono-hud text-slate-300">' + esc(c.tier || "-") + ' · ' + esc((c.track || "").replace(/_/g, " ").slice(0, 14)) + '</span>'
+        +   '</div>'
+        +   statusBadge(c.status)
+        + '</div>'
+        + '<div class="text-[11px] font-mono-hud text-slate-300 flex flex-wrap gap-x-3 gap-y-0.5">'
+        +   '<span>觸發 <b class="text-sky-300">$' + c.buy_stop.toFixed(2) + '</b></span>'
+        +   '<span>唔追上限 <b class="text-[#E5C158]">$' + c.max_chase.toFixed(2) + '</b></span>'
+        +   '<span>止損 <b class="text-rose-300">$' + c.hard_stop.toFixed(2) + '</b></span>'
+        +   '<span>+1.5R <b class="text-emerald-300">$' + c.be_1_5r.toFixed(2) + '</b></span>'
+        + '</div>'
+        + '<div class="flex items-center justify-between gap-2 pt-0.5 text-[10px] font-mono-hud">'
+        +   '<span class="text-slate-400 truncate">' + esc(c.extra || "") + '</span>'
+        +   '<div class="flex items-center gap-1 shrink-0">'
+        +     '<button type="button" data-bf-chart="' + esc(c.ticker) + '" class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-sky-200 font-bold">📈 睇圖</button>'
+        +     '<button type="button" data-bf-stage="' + idx + '" class="px-1.5 py-0.5 rounded bg-[#132019] border border-[#C9A24D]/60 text-[#E5C158] font-bold">+ 落單台</button>'
+        +     '<button type="button" data-bf-wa="' + idx + '" class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 font-bold">📲</button>'
+        +   '</div>'
+        + '</div>'
+        + '</div>';
+    }).join("");
+
+    gridEl.querySelectorAll("[data-bf-chart]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        var tk = b.getAttribute("data-bf-chart");
+        if (typeof renderCandlestick === "function") renderCandlestick(tk, "1D");
+      });
+    });
+    gridEl.querySelectorAll("[data-bf-stage]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        var c = cards[num(b.getAttribute("data-bf-stage"))];
+        if (!c || !window.v64AddTickerToStaging) return;
+        window.v64AddTickerToStaging({
+          ticker: c.ticker, tier: c.tier, track: c.track, order_type: c.order_type || "BUY_STOP",
+          buy_stop: c.buy_stop, max_chase: c.max_chase, hard_stop: c.hard_stop, adr_clean: c.adr || 4.0, exit_profile: "C+"
+        });
+        toast("✅ 已將 " + c.ticker + " 加入下方落單台");
+      });
+    });
+    gridEl.querySelectorAll("[data-bf-wa]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        var c = cards[num(b.getAttribute("data-bf-wa"))];
+        if (!c || !window.v64OpenWhatsAppObjective) return;
+        var msg = "【08 戰術客觀點位】" + c.ticker + " (" + (c.track || "") + ")\n"
+          + "類型：" + (c.order_type || "BUY_STOP") + "\n"
+          + "觸發價：$" + c.buy_stop.toFixed(2) + "\n"
+          + "不追高上限 (Max Chase)：$" + c.max_chase.toFixed(2) + "\n"
+          + "止損價：$" + c.hard_stop.toFixed(2) + "\n"
+          + "+1.5R 保本價：$" + c.be_1_5r.toFixed(2) + "\n"
+          + "+2.0R 目標價：$" + c.target_2r.toFixed(2) + "\n"
+          + "（純客觀價格點位，不含任何個人本金或股數）";
+        window.v64OpenWhatsAppObjective(msg);
+      });
+    });
+  }
+
+  // ---------- PART 2: PRIVATE CLIENT-SIDE FUTU / IBKR TRADE DOCTOR ----------
+  var GATES_MAP_PROMISE = null;
+  var LAST_DOC_REPORT = null;
+  var XLSX_PROMISE = null;
+
+  function ensureGatesLookup() {
+    if (GATES_MAP_PROMISE) return GATES_MAP_PROMISE;
+    var ver = encodeURIComponent(window._V64_CACHE_VER || Date.now());
+    GATES_MAP_PROMISE = fetch("./data/gates_history_2y.json?v=" + ver)
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(j) {
+        var rows = Array.isArray(j) ? j : (j.rows || []);
+        var cols = (!Array.isArray(j) && Array.isArray(j.cols)) ? j.cols : ["date", "g1_net_pct", "g2_spread_pct", "up4", "dn4"];
+        var parsed = rows.map(function(r) {
+          if (Array.isArray(r)) {
+            var o = {};
+            for (var i = 0; i < cols.length; i++) o[cols[i]] = r[i];
+            return o;
+          }
+          return r || {};
+        }).filter(function(r) { return r.date; }).sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
+
+        var locked = false;
+        var spreads = parsed.map(function(r) { return num(r.g2_spread_pct, NaN); });
+        var timeline = [];
+        for (var i = 0; i < parsed.length; i++) {
+          var s = spreads[i];
+          var start = Math.max(0, i - 755);
+          var win = [];
+          for (var k = start; k <= i; k++) if (isFinite(spreads[k])) win.push(spreads[k]);
+          if (win.length >= 40 && isFinite(s)) {
+            var le = 0;
+            for (var m = 0; m < win.length; m++) if (win[m] <= s) le++;
+            var p3y = (le / win.length) * 100;
+            if (!locked && p3y <= 5.0) locked = true;
+            else if (locked && p3y >= 12.0) locked = false;
+          }
+          var g1 = num(parsed[i].g1_net_pct, 0);
+          var g3Lock = !!(parsed[i].g3_locked || num(parsed[i].g3_fail_rate_pct, 0) >= 60);
+          var st = "OPEN";
+          if (locked || g1 < -4.0) st = "RED_LOCK";
+          else if (g1 < -2.0 || g3Lock) st = "CONDITIONAL";
+          timeline.push({ date: String(parsed[i].date).slice(0, 10), state: st });
+        }
+        return timeline;
+      })
+      .catch(function() { return []; });
+    return GATES_MAP_PROMISE;
+  }
+
+  function lookupGateState(timeline, dateStr) {
+    if (!timeline || !timeline.length || !dateStr) return "OPEN";
+    var d = String(dateStr).slice(0, 10);
+    var lo = 0, hi = timeline.length - 1, ans = "OPEN";
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (timeline[mid].date <= d) { ans = timeline[mid].state; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    return ans;
+  }
+
+  function ensureXlsxLib() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (XLSX_PROMISE) return XLSX_PROMISE;
+    XLSX_PROMISE = new Promise(function(resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+      s.onload = function() { window.XLSX ? resolve(window.XLSX) : reject(new Error("XLSX 載入失敗")); };
+      s.onerror = function() { XLSX_PROMISE = null; reject(new Error("無法載入 Excel 解析器，請改用 CSV 檔")); };
+      document.head.appendChild(s);
+    });
+    return XLSX_PROMISE;
+  }
+
+  function parseCsvText(text) {
+    var lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter(function(l) { return l.trim().length > 0; });
+    if (lines.length < 2) return [];
+    var delim = (lines[0].split("\t").length > lines[0].split(",").length) ? "\t" : ",";
+    function splitRow(line) {
+      var out = [], cur = "", inQ = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === delim && !inQ) { out.push(cur.trim()); cur = ""; }
+        else cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+    // Skip preamble lines (e.g. IBKR multi-section CSV where header starts with "Trades,Header,...")
+    var hdrIdx = 0;
+    for (var i = 0; i < Math.min(lines.length, 25); i++) {
+      if (/ticker|symbol|代號|代碼|開倉|買賣|方向|entry_date/i.test(lines[i])) { hdrIdx = i; break; }
+    }
+    var hdr = splitRow(lines[hdrIdx]);
+    var out = [];
+    for (var r = hdrIdx + 1; r < lines.length; r++) {
+      var cells = splitRow(lines[r]);
+      if (cells.length < 3) continue;
+      if (hdr[0] === "Trades" && cells[1] !== "Data") continue;
+      var obj = {};
+      for (var c = 0; c < hdr.length; c++) obj[hdr[c] || ("col_" + c)] = cells[c] != null ? cells[c] : "";
+      out.push(obj);
+    }
+    return out;
+  }
+
+  function normDate(v) {
+    if (v == null || v === "") return "";
+    if (typeof v === "number" && v > 25000 && v < 80000) {
+      var dt = new Date(Math.round((v - 25569) * 86400 * 1000));
+      return dt.toISOString().slice(0, 10);
+    }
+    var s = String(v).trim().replace(/\//g, "-");
+    var m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+    return "";
+  }
+
+  function cleanSym(raw) {
+    var s = String(raw || "").trim().toUpperCase().replace(/^(US\.|NASDAQ:|NYSE:|AMEX:)/, "");
+    s = s.split(/\s+/)[0].replace(/[^A-Z.\-]/g, "");
+    return s;
+  }
+
+  function pickCol(row, regex) {
+    var keys = Object.keys(row || {});
+    for (var i = 0; i < keys.length; i++) if (regex.test(keys[i])) return row[keys[i]];
+    return undefined;
+  }
+
+  function normalizeTradeRows(rawRows) {
+    if (!rawRows || !rawRows.length) return [];
+    var sample = rawRows[0];
+    var hasEntryExit = (pickCol(sample, /entry_date|開倉日期/i) !== undefined) && (pickCol(sample, /realized_pnl|已實現盈虧|pnl/i) !== undefined);
+    var closed = [];
+
+    if (hasEntryExit) {
+      rawRows.forEach(function(r) {
+        var mkt = String(pickCol(r, /market|市場/i) || "US").toUpperCase();
+        if (mkt && mkt.indexOf("HK") >= 0 && mkt.indexOf("US") < 0) return;
+        var tk = cleanSym(pickCol(r, /ticker|symbol|股票代號|代碼/i));
+        var ed = normDate(pickCol(r, /entry_date|開倉日期/i));
+        var xd = normDate(pickCol(r, /exit_date|平倉日期/i)) || ed;
+        var pnl = num(String(pickCol(r, /realized_pnl|已實現盈虧|pnl/i) || "").replace(/[$,]/g, ""), NaN);
+        if (!tk || !ed || !isFinite(pnl)) return;
+        var ep = num(String(pickCol(r, /entry_price|買入均價/i) || "").replace(/[$,]/g, ""), 0);
+        var xp = num(String(pickCol(r, /exit_price|賣出均價/i) || "").replace(/[$,]/g, ""), 0);
+        var ret = num(String(pickCol(r, /return_pct|報酬率/i) || "").replace(/%/g, ""), ep > 0 && xp > 0 ? ((xp / ep - 1) * 100) : 0);
+        var rm = num(pickCol(r, /pnl_ratio_r|盈虧比|^r$/i), NaN);
+        if (!isFinite(rm)) rm = ret / 4.0;
+        var hd = num(pickCol(r, /holding_days|持倉天數/i), Math.max(0, Math.round((new Date(xd) - new Date(ed)) / 86400000)));
+        var fee = Math.abs(num(String(pickCol(r, /fee|手續費|comm/i) || "0").replace(/[$,]/g, ""), 0));
+        closed.push({ ticker: tk, entry_date: ed, exit_date: xd, holding_days: hd, pnl_usd: pnl, ret_pct: ret, r_mult: rm, fee: fee });
+      });
+      return closed;
+    }
+
+    // Raw executions (Futu 牛牛成交紀錄 or IBKR Trades) -> FIFO pairing
+    var execs = [];
+    rawRows.forEach(function(r) {
+      var tk = cleanSym(pickCol(r, /ticker|symbol|代號|代碼/i));
+      var dtRaw = pickCol(r, /trade_time|date\/time|tradedate|成交時間|日期|時間/i);
+      var dt = normDate(dtRaw);
+      var sideRaw = String(pickCol(r, /side|direction|方向|買賣/i) || "").toUpperCase();
+      var qtyRaw = num(String(pickCol(r, /qty|quantity|成交數量|數量/i) || "0").replace(/,/g, ""), 0);
+      var px = num(String(pickCol(r, /price|t\.\s*price|成交價格|成交價|均價/i) || "0").replace(/[$,]/g, ""), 0);
+      var fee = Math.abs(num(String(pickCol(r, /fee|comm|手續費|費用/i) || "0").replace(/[$,]/g, ""), 0));
+      if (!tk || !dt || px <= 0 || qtyRaw === 0 || /^\d+$/.test(tk)) return;
+      var isSell = /SELL|賣|沽|SLD/.test(sideRaw) || qtyRaw < 0;
+      var isBuy = /BUY|買|BOT/.test(sideRaw) || (!isSell && qtyRaw > 0);
+      if (!isBuy && !isSell) return;
+      execs.push({ ticker: tk, date: dt, rawTime: String(dtRaw || dt), side: isSell ? "SELL" : "BUY", qty: Math.abs(qtyRaw), price: px, fee: fee });
+    });
+    execs.sort(function(a, b) { return a.rawTime.localeCompare(b.rawTime); });
+
+    var lots = {};
+    execs.forEach(function(ex) {
+      if (!lots[ex.ticker]) lots[ex.ticker] = [];
+      if (ex.side === "BUY") {
+        lots[ex.ticker].push({ date: ex.date, qty: ex.qty, price: ex.price, fee: ex.fee });
+      } else {
+        var rem = ex.qty;
+        var qList = lots[ex.ticker];
+        var matchedCost = 0, matchedQty = 0, matchedFee = 0, firstDate = ex.date;
+        while (rem > 1e-6 && qList.length > 0) {
+          var lot = qList[0];
+          var take = Math.min(rem, lot.qty);
+          if (matchedQty === 0) firstDate = lot.date;
+          matchedCost += take * lot.price;
+          matchedFee += lot.fee * (take / lot.qty);
+          matchedQty += take;
+          lot.qty -= take;
+          rem -= take;
+          if (lot.qty <= 1e-6) qList.shift();
+        }
+        if (matchedQty > 0) {
+          var avgBuy = matchedCost / matchedQty;
+          var netPnl = (ex.price - avgBuy) * matchedQty - matchedFee - ex.fee;
+          var retPct = avgBuy > 0 ? ((ex.price / avgBuy - 1) * 100) : 0;
+          var hd = Math.max(0, Math.round((new Date(ex.date) - new Date(firstDate)) / 86400000));
+          closed.push({
+            ticker: ex.ticker, entry_date: firstDate, exit_date: ex.date, holding_days: hd,
+            pnl_usd: +netPnl.toFixed(2), ret_pct: +retPct.toFixed(2), r_mult: +(retPct / 4.0).toFixed(2),
+            fee: +(matchedFee + ex.fee).toFixed(2)
+          });
+        }
+      }
+    });
+    return closed;
+  }
+
+  function runDoctorAnalysis(trades, sourceLabel) {
+    if (!trades || !trades.length) {
+      toast("⚠️ 搵唔到有效嘅美股已平倉紀錄，請確認檔案包含買賣或平倉資料");
+      return;
+    }
+    ensureGatesLookup().then(function(timeline) {
+      var enriched = trades.map(function(t) {
+        var gs = lookupGateState(timeline, t.entry_date);
+        return {
+          ticker: t.ticker, entry_date: t.entry_date, exit_date: t.exit_date,
+          holding_days: num(t.holding_days, 0), pnl_usd: num(t.pnl_usd, 0),
+          ret_pct: num(t.ret_pct, 0), r_mult: num(t.r_mult, 0), fee: num(t.fee, 0),
+          gate_state: gs
+        };
+      }).sort(function(a, b) { return a.entry_date.localeCompare(b.entry_date); });
+
+      var n = enriched.length;
+      var wins = enriched.filter(function(t) { return t.pnl_usd > 0; });
+      var losses = enriched.filter(function(t) { return t.pnl_usd <= 0; });
+      var totalPnl = enriched.reduce(function(s, t) { return s + t.pnl_usd; }, 0);
+      var totalR = enriched.reduce(function(s, t) { return s + t.r_mult; }, 0);
+      var winRate = (wins.length / n) * 100;
+      var avgWinR = wins.length ? (wins.reduce(function(s, t) { return s + Math.max(0.05, t.r_mult); }, 0) / wins.length) : 0;
+      var avgLossR = losses.length ? Math.abs(losses.reduce(function(s, t) { return s + Math.min(-0.05, t.r_mult); }, 0) / losses.length) : 0;
+      var payoff = avgLossR > 0 ? (avgWinR / avgLossR) : 0;
+
+      // Top 3 removal robustness
+      var sortedByPnl = enriched.slice().sort(function(a, b) { return b.pnl_usd - a.pnl_usd; });
+      var ex3 = sortedByPnl.slice(Math.min(3, n));
+      var ex3Pnl = ex3.reduce(function(s, t) { return s + t.pnl_usd; }, 0);
+
+      // Gate breakdown
+      var gateStats = { OPEN: { n: 0, pnl: 0, r: 0, wins: 0 }, CONDITIONAL: { n: 0, pnl: 0, r: 0, wins: 0 }, RED_LOCK: { n: 0, pnl: 0, r: 0, wins: 0 } };
+      enriched.forEach(function(t) {
+        var g = gateStats[t.gate_state] || gateStats.OPEN;
+        g.n++; g.pnl += t.pnl_usd; g.r += t.r_mult; if (t.pnl_usd > 0) g.wins++;
+      });
+
+      // V6.4 Replay Simulator: skip RED_LOCK, cap big losses to -1.05R, weight OPEN=0.45% vs CONDITIONAL=0.30%
+      var simActualR = 0, simV64R = 0, savedStopsN = 0, skippedRedN = 0;
+      enriched.forEach(function(t) {
+        var rv = Math.max(-4.0, Math.min(8.0, t.r_mult));
+        simActualR += rv;
+        if (t.gate_state === "RED_LOCK") { skippedRedN++; return; }
+        var wt = (t.gate_state === "CONDITIONAL") ? (0.30 / 0.45) : 1.0;
+        var cappedR = rv;
+        if (cappedR < -1.05) { cappedR = -1.05; savedStopsN++; }
+        simV64R += cappedR * wt;
+      });
+
+      // 5 Leak Detectors
+      var offGateTrades = enriched.filter(function(t) { return t.gate_state !== "OPEN"; });
+      var offGatePnl = offGateTrades.reduce(function(s, t) { return s + t.pnl_usd; }, 0);
+      var badStops = enriched.filter(function(t) { return t.r_mult < -1.25 || t.ret_pct < -7.5; });
+      var badStopCost = Math.abs(badStops.reduce(function(s, t) { return s + Math.min(0, t.pnl_usd); }, 0));
+      var totalFee = enriched.reduce(function(s, t) { return s + t.fee; }, 0);
+      var earlyWins = wins.filter(function(t) { return t.holding_days <= 2 && t.r_mult < 1.2; });
+      var avgWinHold = wins.length ? (wins.reduce(function(s, t) { return s + t.holding_days; }, 0) / wins.length) : 0;
+
+      var leaks = [
+        {
+          name: "大市紅／黃燈夾硬買股",
+          cost: Math.max(0, -offGatePnl),
+          rImpact: Math.max(0, -(gateStats.RED_LOCK.r + gateStats.CONDITIONAL.r)),
+          detail: "紅/黃燈期間出手 " + offGateTrades.length + " 單（紅燈 " + gateStats.RED_LOCK.n + " 單）",
+          fix: "開倉前先望一眼網站頂部：紅燈一律零新單；黃燈只買回踩企穩並減注至 0.30%。"
+        },
+        {
+          name: "止損唔夠貼／唔肯斬變大虧",
+          cost: badStopCost,
+          rImpact: badStops.length * 0.8,
+          detail: "共有 " + badStops.length + " 單輸超過 -1.25R 或跌超過 -7.5%",
+          fix: "落買單同一秒喺富途/IB 掛埋止損單；闊過 4.5%–5% 嘅鬆散股直接放棄唔買。"
+        },
+        {
+          name: "賺粒糖輸間廠（贏單太早走）",
+          cost: payoff < 1.3 ? Math.abs(totalPnl) * 0.35 + earlyWins.length * 60 : earlyWins.length * 30,
+          rImpact: payoff < 1.3 ? 3.5 : 1.0,
+          detail: "贏單平均 +" + avgWinR.toFixed(2) + "R（平均拎 " + avgWinHold.toFixed(1) + " 日）vs 輸單 -" + avgLossR.toFixed(2) + "R",
+          fix: "賺夠 +1.5R 先推保本變零風險倉；正常升勢跟 9/10 EMA 坐定，急噴拋物線先用前 1–2 支燭低位鎖利。"
+        },
+        {
+          name: "頻繁出入與手續費損耗",
+          cost: totalFee,
+          rImpact: totalFee > 0 ? 0.6 : 0.1,
+          detail: "累計交易手續費損耗（共 " + n + " 筆平倉）",
+          fix: "只揀每日頭 2–4 隻焦點股用預埋單一注過，唔好盤中追出追入拆碎單。"
+        }
+      ].sort(function(a, b) { return (b.cost || b.rImpact * 100) - (a.cost || a.rImpact * 100); });
+
+      // Repeat losers
+      var byTk = {};
+      enriched.forEach(function(t) {
+        if (!byTk[t.ticker]) byTk[t.ticker] = { ticker: t.ticker, n: 0, losses: 0, net_pnl: 0, net_r: 0 };
+        byTk[t.ticker].n++;
+        if (t.pnl_usd <= 0) byTk[t.ticker].losses++;
+        byTk[t.ticker].net_pnl += t.pnl_usd;
+        byTk[t.ticker].net_r += t.r_mult;
+      });
+      var repeatLosers = Object.keys(byTk).map(function(k) { return byTk[k]; })
+        .filter(function(x) { return x.losses >= 2 && x.net_pnl < 0; })
+        .sort(function(a, b) { return a.net_pnl - b.net_pnl; })
+        .slice(0, 10);
+
+      LAST_DOC_REPORT = {
+        sourceLabel: sourceLabel,
+        n: n, minDate: enriched[0].entry_date, maxDate: enriched[n - 1].exit_date,
+        winRate: winRate, totalPnl: totalPnl, totalR: totalR, ex3Pnl: ex3Pnl,
+        avgWinR: avgWinR, avgLossR: avgLossR, payoff: payoff, avgWinHold: avgWinHold,
+        gateStats: gateStats, leaks: leaks, repeatLosers: repeatLosers,
+        simActualR: simActualR, simV64R: simV64R, savedStopsN: savedStopsN, skippedRedN: skippedRedN
+      };
+      renderDoctorReport();
+      toast("✅ 本機私密體檢完成（共分析 " + n + " 筆交易）");
+    });
+  }
+
+  function renderDoctorReport() {
+    var box = document.getElementById("v64-doc-result");
+    if (!box || !LAST_DOC_REPORT) return;
+    var r = LAST_DOC_REPORT;
+    var top = r.leaks[0];
+    var deltaR = r.simV64R - r.simActualR;
+    box.classList.remove("hidden");
+
+    var rlHtml = r.repeatLosers.length
+      ? r.repeatLosers.map(function(x) {
+          return '<button type="button" data-doc-tk="' + esc(x.ticker) + '" class="px-2 py-0.5 rounded-[2px] bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[11px] font-mono-hud font-bold hover:border-[#E5C158]">'
+            + esc(x.ticker) + ' (' + x.n + '單 · ' + (x.net_r >= 0 ? "+" : "") + x.net_r.toFixed(1) + 'R · ' + fmtMoney(x.net_pnl, true) + ')</button>';
+        }).join(" ")
+      : '<span class="text-emerald-300 text-xs">👍 暫無同一隻股連輸 2 次以上嘅冤家股！</span>';
+
+    box.innerHTML =
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono-hud">'
+      + '<div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]"><div class="text-[10px] text-slate-400">分析筆數 (' + esc(r.sourceLabel) + ')</div><div class="text-sm font-extrabold text-white mt-0.5">' + r.n + ' 單 · 勝率 ' + r.winRate.toFixed(1) + '%</div><div class="text-[10px] text-slate-400">' + esc(r.minDate) + ' → ' + esc(r.maxDate) + '</div></div>'
+      + '<div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]"><div class="text-[10px] text-slate-400">累積總盈虧 / 總 R 數</div><div class="text-sm font-extrabold ' + (r.totalPnl >= 0 ? "text-emerald-300" : "text-rose-300") + ' mt-0.5">' + fmtMoney(r.totalPnl, true) + ' (' + (r.totalR >= 0 ? "+" : "") + r.totalR.toFixed(1) + 'R)</div><div class="text-[10px] text-slate-400">剔走最好 3 單：' + fmtMoney(r.ex3Pnl, true) + '</div></div>'
+      + '<div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E]"><div class="text-[10px] text-slate-400">平均贏單 vs 輸單 (賠率)</div><div class="text-sm font-extrabold text-[#E5C158] mt-0.5">+' + r.avgWinR.toFixed(2) + 'R / -' + r.avgLossR.toFixed(2) + 'R</div><div class="text-[10px] text-slate-400">賺賠比 ' + r.payoff.toFixed(2) + 'x · 贏單均拎 ' + r.avgWinHold.toFixed(1) + ' 日</div></div>'
+      + '<div class="p-2.5 rounded-[3px] bg-[#070C09] border border-emerald-500/50"><div class="text-[10px] text-emerald-300 font-bold">🔄 若跟足 V6.4 新規矩重播</div><div class="text-sm font-extrabold text-emerald-200 mt-0.5">' + (r.simV64R >= 0 ? "+" : "") + r.simV64R.toFixed(1) + 'R (' + (deltaR >= 0 ? "改善 +" : "") + deltaR.toFixed(1) + 'R)</div><div class="text-[10px] text-slate-400">避開紅燈 ' + r.skippedRedN + ' 單 · 止損封頂救回 ' + r.savedStopsN + ' 單</div></div>'
+      + '</div>'
+
+      + '<div class="p-3 rounded-[3px] bg-[#0b1611] border border-[#C9A24D]/70 space-y-1">'
+      + '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-[#E5C158]">🎯 今個月【只改一件事】白話焦點卡</span><span class="text-[10px] font-mono-hud text-amber-200">頭號漏水衝擊：' + fmtMoney(top.cost, false) + '</span></div>'
+      + '<div class="text-sm font-extrabold text-white">' + esc(top.name) + ' <span class="text-xs font-normal text-slate-300">（' + esc(top.detail) + '）</span></div>'
+      + '<div class="text-xs text-emerald-200 font-bold">👉 唯一行動：' + esc(top.fix) + '</div>'
+      + '</div>'
+
+      + '<div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs font-mono-hud">'
+      + ["OPEN", "CONDITIONAL", "RED_LOCK"].map(function(k) {
+          var g = r.gateStats[k];
+          var lbl = k === "OPEN" ? "🟢 大市綠燈 (OPEN)" : (k === "CONDITIONAL" ? "🟡 大市黃燈防守" : "🔴 大市紅燈鎖倉");
+          var bdr = k === "OPEN" ? "border-emerald-500/40" : (k === "CONDITIONAL" ? "border-amber-500/40" : "border-rose-500/50");
+          var wr = g.n ? ((g.wins / g.n) * 100).toFixed(0) : "0";
+          return '<div class="p-2.5 rounded-[3px] bg-[#070C09] border ' + bdr + '">'
+            + '<div class="font-bold text-slate-200">' + lbl + '</div>'
+            + '<div class="text-sm font-extrabold ' + (g.pnl >= 0 ? "text-emerald-300" : "text-rose-300") + ' mt-0.5">' + g.n + ' 單 · ' + fmtMoney(g.pnl, true) + '</div>'
+            + '<div class="text-[10px] text-slate-400">勝率 ' + wr + '% · 合計 ' + (g.r >= 0 ? "+" : "") + g.r.toFixed(1) + 'R</div></div>';
+        }).join("")
+      + '</div>'
+
+      + '<div class="p-2.5 rounded-[3px] bg-[#070C09] border border-[#243B2E] space-y-1.5">'
+      + '<div class="text-xs font-bold text-slate-200">🩸 重複輸錢「冤家股」（點代號即開 K 線覆盤）：</div>'
+      + '<div class="flex flex-wrap gap-1.5">' + rlHtml + '</div>'
+      + '</div>'
+
+      + '<div class="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono-hud">'
+      + '<button type="button" id="v64-doc-sync-mirror" class="px-3 py-1.5 rounded-[3px] hud-btn-gold font-extrabold">🪞 一鍵同步去網站「錯誤鏡」（睇冤家股自動彈警告）</button>'
+      + '<button type="button" id="v64-doc-copy-ai" class="px-3 py-1.5 rounded-[3px] bg-[#132019] border border-sky-500/50 text-sky-200 font-bold">📋 複製白話覆盤摘要問 Gemini 教練</button>'
+      + '</div>';
+
+    box.querySelectorAll("[data-doc-tk]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        if (typeof renderCandlestick === "function") renderCandlestick(b.getAttribute("data-doc-tk"), "1D");
+      });
+    });
+
+    var syncBtn = document.getElementById("v64-doc-sync-mirror");
+    if (syncBtn) syncBtn.addEventListener("click", function() {
+      var recExit = r.avgWinHold <= 4 ? "Exit B" : (r.avgWinHold <= 10 ? "Exit C+" : "Exit C");
+      var profile = {
+        version: "6.4",
+        generated_date: r.maxDate,
+        total_trades: r.n,
+        total_pnl_usd: +r.totalPnl.toFixed(2),
+        avg_loss_r: +r.avgLossR.toFixed(2),
+        recommended_exit: recExit,
+        max_ext_adr: 2.5,
+        top_leaks: r.leaks.slice(0, 3).map(function(x) { return { name: x.name, cost_usd: +x.cost.toFixed(2), detail: x.detail }; }),
+        gate_stats: {
+          OPEN: { n: r.gateStats.OPEN.n, pnl: +r.gateStats.OPEN.pnl.toFixed(2), win_pct: r.gateStats.OPEN.n ? +((r.gateStats.OPEN.wins / r.gateStats.OPEN.n) * 100).toFixed(1) : 0 },
+          CONDITIONAL: { n: r.gateStats.CONDITIONAL.n, pnl: +r.gateStats.CONDITIONAL.pnl.toFixed(2), win_pct: r.gateStats.CONDITIONAL.n ? +((r.gateStats.CONDITIONAL.wins / r.gateStats.CONDITIONAL.n) * 100).toFixed(1) : 0 },
+          RED_LOCK: { n: r.gateStats.RED_LOCK.n, pnl: +r.gateStats.RED_LOCK.pnl.toFixed(2), win_pct: r.gateStats.RED_LOCK.n ? +((r.gateStats.RED_LOCK.wins / r.gateStats.RED_LOCK.n) * 100).toFixed(1) : 0 }
+        },
+        repeat_loser_tickers: r.repeatLosers.map(function(x) { return { ticker: x.ticker, n: x.n, net_pnl: +x.net_pnl.toFixed(2) }; })
+      };
+      try {
+        localStorage.setItem("v60_mistake_mirror_v1", JSON.stringify(profile));
+        var dot = document.getElementById("v60-mirror-dot");
+        if (dot) dot.classList.remove("hidden");
+        toast("🪞 已同步去本機「錯誤鏡」！以後開冤家股 K 線圖會自動彈出防重犯提醒");
+      } catch (e) { toast("儲存失敗：" + e.message); }
+    });
+
+    var copyBtn = document.getElementById("v64-doc-copy-ai");
+    if (copyBtn) copyBtn.addEventListener("click", function() {
+      var prompt = "你係我嘅香港美股波段交易教練（請用貼地白話廣東話回答，唔好用難明術語）。以下係我真實平倉紀錄嘅統計摘要（零個人本金與股數）：\n"
+        + "- 分析單數：" + r.n + " 單（" + r.minDate + " 至 " + r.maxDate + "）｜勝率：" + r.winRate.toFixed(1) + "%｜總 R 數：" + (r.totalR >= 0 ? "+" : "") + r.totalR.toFixed(1) + "R\n"
+        + "- 平均贏單：+" + r.avgWinR.toFixed(2) + "R（平均拎 " + r.avgWinHold.toFixed(1) + " 日）｜平均輸單：-" + r.avgLossR.toFixed(2) + "R｜賺賠比：" + r.payoff.toFixed(2) + "x\n"
+        + "- 大市綠燈出手：" + r.gateStats.OPEN.n + " 單（" + r.gateStats.OPEN.r.toFixed(1) + "R）｜黃燈：" + r.gateStats.CONDITIONAL.n + " 單（" + r.gateStats.CONDITIONAL.r.toFixed(1) + "R）｜紅燈：" + r.gateStats.RED_LOCK.n + " 單（" + r.gateStats.RED_LOCK.r.toFixed(1) + "R）\n"
+        + "- 若跟足新規矩（紅燈停手＋黃燈減注 0.30%＋止損封頂 -1R）可由 " + r.simActualR.toFixed(1) + "R 改善至 " + r.simV64R.toFixed(1) + "R\n"
+        + "- 頭號漏水位：" + top.name + "（" + top.detail + "）\n\n"
+        + "請用 3 點白話幫我：\n1) 點出我最傷荷包嘅壞習慣\n2) 下星期只守 1 條最簡單嘅規矩應該係乜？\n3) 遇到正常升勢（跟 9/10 EMA）同拋物線急升（用前 1–2 支燭低位鎖利）我應該點配合我嘅持倉習慣？";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(prompt).then(function() { toast("📋 已複製白話覆盤摘要，可直接貼去 Gemini！"); });
+      }
+    });
+  }
+  window.v64RerenderDoctorMask = function() { if (LAST_DOC_REPORT) renderDoctorReport(); };
+
+  function handleDoctorFile(file) {
+    if (!file) return;
+    var name = String(file.name || "");
+    toast("🩺 正在喺本機瀏覽器分析 " + name + " ...");
+    if (/\.xlsx?$/i.test(name)) {
+      ensureXlsxLib().then(function(XLSX) {
+        var fr = new FileReader();
+        fr.onload = function(ev) {
+          try {
+            var wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array" });
+            var targetSheet = wb.SheetNames.find(function(n) { return /closed_trades|交易日誌/i.test(n); })
+              || wb.SheetNames.find(function(n) { return /raw_deals|成交|trades/i.test(n); })
+              || wb.SheetNames[0];
+            var rows = XLSX.utils.sheet_to_json(wb.Sheets[targetSheet], { defval: "" });
+            runDoctorAnalysis(normalizeTradeRows(rows), name);
+          } catch (e) { toast("解析 Excel 失敗：" + e.message); }
+        };
+        fr.readAsArrayBuffer(file);
+      }).catch(function(e) { toast(e.message); });
+    } else {
+      var fr = new FileReader();
+      fr.onload = function(ev) {
+        try {
+          var rows = parseCsvText(String(ev.target.result || ""));
+          runDoctorAnalysis(normalizeTradeRows(rows), name);
+        } catch (e) { toast("解析 CSV 失敗：" + e.message); }
+      };
+      fr.readAsText(file);
+    }
+  }
+
+  function bindV641() {
+    var bfReload = document.getElementById("v64-btn-bf-reload");
+    if (bfReload) bfReload.addEventListener("click", function() { loadBattleFeed(true); });
+    document.querySelectorAll(".v64-bf-tab").forEach(function(b) {
+      b.addEventListener("click", function() {
+        BF_ACTIVE_TAB = b.getAttribute("data-bf-tab") || "morning_brief";
+        renderBattleFeed();
+      });
+    });
+
+    var fInp = document.getElementById("v64-doc-file");
+    if (fInp) fInp.addEventListener("change", function(ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (f) handleDoctorFile(f);
+      fInp.value = "";
+    });
+    var dz = document.getElementById("v64-doc-dropzone");
+    if (dz) {
+      dz.addEventListener("dragover", function(ev) { ev.preventDefault(); dz.classList.add("border-[#C9A24D]"); });
+      dz.addEventListener("dragleave", function() { dz.classList.remove("border-[#C9A24D]"); });
+      dz.addEventListener("drop", function(ev) {
+        ev.preventDefault();
+        dz.classList.remove("border-[#C9A24D]");
+        var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (f) handleDoctorFile(f);
+      });
+    }
+
+    var rbBtn = document.getElementById("v64-doc-realbook-btn");
+    if (rbBtn) rbBtn.addEventListener("click", function() {
+      var arr = (window.v64GetRealBook ? window.v64GetRealBook() : []).filter(function(p) { return p.status === "CLOSED"; });
+      if (!arr.length) { toast("本機真倉暫時未有「已平倉」紀錄（可先撳右邊「👀 示範效果」或拖入富途檔案）"); return; }
+      var mapped = arr.map(function(p) {
+        var ep = num(p.entry_price, 100), st = num(p.init_stop, ep * 0.96), sh = num(p.shares, 10), rv = num(p.realized_r, 0);
+        var rps = Math.max(0.01, ep - st);
+        return {
+          ticker: p.ticker, entry_date: p.entry_date || "2026-12-01", exit_date: p.exit_date || p.entry_date || "2026-12-20",
+          holding_days: Math.max(1, Math.round((new Date(p.exit_date || Date.now()) - new Date(p.entry_date || Date.now())) / 86400000)),
+          pnl_usd: rv * rps * sh, ret_pct: (rv * rps / ep) * 100, r_mult: rv, fee: 2.0
+        };
+      });
+      runDoctorAnalysis(mapped, "本機真倉已平倉");
+    });
+
+    var demoBtn = document.getElementById("v64-doc-demo-btn");
+    if (demoBtn) demoBtn.addEventListener("click", function() {
+      var demo = [
+        { ticker: "NVDA", entry_date: "2026-09-15", exit_date: "2026-09-29", holding_days: 10, pnl_usd: 1420, ret_pct: 11.8, r_mult: 2.8, fee: 4 },
+        { ticker: "AVGO", entry_date: "2026-10-06", exit_date: "2026-10-16", holding_days: 8, pnl_usd: 960, ret_pct: 8.4, r_mult: 2.1, fee: 4 },
+        { ticker: "MARA", entry_date: "2026-11-12", exit_date: "2026-11-14", holding_days: 2, pnl_usd: -920, ret_pct: -9.2, r_mult: -2.1, fee: 6 },
+        { ticker: "MARA", entry_date: "2026-11-24", exit_date: "2026-11-25", holding_days: 1, pnl_usd: -640, ret_pct: -6.8, r_mult: -1.6, fee: 6 },
+        { ticker: "PLTR", entry_date: "2026-10-21", exit_date: "2026-10-22", holding_days: 1, pnl_usd: 180, ret_pct: 2.1, r_mult: 0.5, fee: 4 },
+        { ticker: "SMCI", entry_date: "2026-12-03", exit_date: "2026-12-05", holding_days: 2, pnl_usd: -810, ret_pct: -8.5, r_mult: -1.9, fee: 5 },
+        { ticker: "SMCI", entry_date: "2026-12-15", exit_date: "2026-12-16", holding_days: 1, pnl_usd: -520, ret_pct: -5.4, r_mult: -1.3, fee: 5 },
+        { ticker: "KNSA", entry_date: "2026-12-10", exit_date: "2026-12-22", holding_days: 8, pnl_usd: 780, ret_pct: 7.2, r_mult: 1.8, fee: 4 }
+      ];
+      runDoctorAnalysis(demo, "示範樣本");
+    });
+
+    loadBattleFeed(false);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindV641);
+  else bindV641();
 })();
 </script>
 </body>

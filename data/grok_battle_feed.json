@@ -1,11 +1,11 @@
 {
   "us_date": "2026-12-28",
-  "updated_at_hkt": "2026-12-29 12:03 HKT HKT",
+  "updated_at_hkt": "2026-12-29 12:03 HKT",
   "privacy_note": "Pure objective price levels only. Zero personal holdings or capital.",
   "morning_brief": {
     "as_of_date": "2026-12-28",
     "gate08_verdict": "PORTFOLIO_BRAKE",
-    "recommended_1r_pct": 0.0,
+    "recommended_1r_pct": 0.3,
     "focus_quota": 2,
     "top_focus_setups": [
       {
@@ -641,5 +641,19 @@
         "track": "Martin_Luk_Pullback"
       }
     ]
+  },
+  "reclaim_close": {
+    "phase": "reclaim_close",
+    "generated_hkt": "2026-12-29 12:03 HKT",
+    "gate08_verdict": "PORTFOLIO_BRAKE",
+    "recommended_1r_pct": 0.3,
+    "counts": {
+      "scanned": 0,
+      "confirmed": 0,
+      "no_chase": 0,
+      "broken": 0
+    },
+    "confirmed_hits": [],
+    "items": []
   }
 }

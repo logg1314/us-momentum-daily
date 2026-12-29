@@ -846,9 +846,13 @@ export default {
       // 09:45 ET (22:45 HKT winter / 21:45 HKT summer)
       tasks.push(dispatchGithubWorkflow(env, screenerRepo, "intraday_combat_sessions.yml", { phase: "opening_orb" }));
     } else if (curMin >= 936 && curMin <= 945) {
-      // 15:40 ET
+      // 15:40 ET (or half-day handled separately) -> Worker radar + unified combat session feed
       const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
       tasks.push(handleReclaimRadarMode(dummyUrl, env));
+      tasks.push(dispatchGithubWorkflow(env, screenerRepo, "intraday_combat_sessions.yml", { phase: "reclaim_close" }));
+    } else if (halfDay && curMin >= 756 && curMin <= 765) {
+      // 12:40 ET on US half-days
+      tasks.push(dispatchGithubWorkflow(env, screenerRepo, "intraday_combat_sessions.yml", { phase: "reclaim_close" }));
     } else if ((halfDay && curMin >= 813 && curMin <= 822) || (!halfDay && curMin >= 993 && curMin <= 1002)) {
       // 16:36 ET (or 13:36 ET on US half-days)
       tasks.push(dispatchGithubWorkflow(env, screenerRepo, "daily_qm_screener.yml", { setup_style: "qm_default", run_mode: "live" }));

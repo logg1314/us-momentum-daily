@@ -46,7 +46,7 @@ jobs:
                   feed = {}
           payload = json.loads(os.environ.get("COMBAT_PAYLOAD") or "{}")
           sec = str(payload.get("section") or "").strip()
-          if sec in ("premarket_guard", "opening_orb", "morning_brief"):
+          if sec in ("premarket_guard", "opening_orb", "reclaim_close", "morning_brief"):
               feed[sec] = payload.get("data") or {}
               feed["us_date"] = payload.get("us_date") or feed.get("us_date", "")
           feed["updated_at_hkt"] = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M HKT")

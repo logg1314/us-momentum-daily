@@ -6900,8 +6900,15 @@ def main():
         if not isinstance(grok_obj, dict):
             grok_obj = {}
         dial_g = (((paper_data or {}).get("decision_intel") or {}).get("exposure_dial") or (paper_data or {}).get("exposure_dial") or {})
-        verdict_g = str(dial_g.get("gate_verdict_v24") or ((trading_system_gates_out or {}).get("verdict_v24")) or "OPEN")
-        rec_1r_g = safe_float(dial_g.get("risk_per_trade_pct"), 0.45 if verdict_g == "OPEN" else 0.30)
+        fun_g = ((paper_data or {}).get("decision_funnel_v59") or (((paper_data or {}).get("decision_intel") or {}).get("decision_funnel_v59")) or {})
+        l1_g = (fun_g.get("layer1_gate08") or {}) if isinstance(fun_g, dict) else {}
+        l3_g = (fun_g.get("layer3_multiplier") or {}) if isinstance(fun_g, dict) else {}
+        verdict_g = str(l1_g.get("verdict") or dial_g.get("gate_verdict_v24") or ((trading_system_gates_out or {}).get("verdict_v24")) or "OPEN").upper()
+        if verdict_g == "HARD_LOCK":
+            rec_1r_g = 0.0
+        else:
+            l3_s_g = safe_float(l3_g.get("final_risk_tier_s_pct"), -1.0)
+            rec_1r_g = round(l3_s_g, 2) if l3_s_g > 0 else (0.45 if verdict_g == "OPEN" else 0.30)
         sc_cands = [c for c in ((screener_data or {}).get("candidates") or []) if str(c.get("Tier") or "") in ("S", "A") and not bool(c.get("Is_Extended", False))]
         sc_cands.sort(key=lambda r: (int(safe_float(r.get("Actionable_Rank"), 0)) <= 0, int(safe_float(r.get("Actionable_Rank"), 99)), -safe_float(r.get("Score"), 0)))
         top_focus = []
@@ -6928,7 +6935,7 @@ def main():
                 "binary_event": bool(c.get("Binary_Event_Flag")),
             })
         grok_obj["us_date"] = trade_date
-        grok_obj["updated_at_hkt"] = f"{hkt_now} HKT"
+        grok_obj["updated_at_hkt"] = str(hkt_now) if str(hkt_now).strip().endswith("HKT") else f"{hkt_now} HKT"
         grok_obj["morning_brief"] = {
             "as_of_date": trade_date,
             "gate08_verdict": verdict_g,
