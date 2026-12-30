@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-30",
   "views": [
     {
       "id": "ES-TRAP-WATCH",
@@ -11,11 +11,11 @@
       "trigger_level": 7335.0,
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 7480.0,
-      "status": "INVALIDATED",
-      "status_reason": "收市破七四八零，劇本作廢。盤後見真新空壓入場，唔好再諗淡倉反撲，即刻走人等下一轉。",
+      "status": "WATCH",
+      "status_reason": "價近觸發位，橫行大增倉蓄勢待發，一旦破位即引爆蟹貨止蝕燃料，短線空頭重點盯實。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-29",
-      "last_price": 7482.5
+      "last_checked": "2026-12-30",
+      "last_price": 7461.5
     },
     {
       "id": "NQ-COVER-FADE",
@@ -28,10 +28,10 @@
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 26500.0,
       "status": "INVALIDATED",
-      "status_reason": "收市遠超失效位，劇本徹底死透。無假挾淡跡象，純係趨勢延續，唔好博反彈，靜待新機遇。",
+      "status_reason": "收市突破失效位劇本作廢，盤後見真新空壓盤湧入，原做多邏輯徹底崩潰，即刻離場觀望。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-29",
-      "last_price": 28239.75
+      "last_checked": "2026-12-30",
+      "last_price": 28073.25
     },
     {
       "id": "GC-LONG-MOM",
@@ -43,11 +43,11 @@
       "trigger_level": 3700.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 3500.0,
-      "status": "WATCH",
-      "status_reason": "現價逼觸發位，進入重點區。惟盤後見真新空壓，恐係假突破誘多，小心蟹貨燃料未盡，慎防回調。",
+      "status": "DORMANT",
+      "status_reason": "現價離觸發位甚遠繼續休眠，盤後多頭斬倉離場無承接力，暫無極端機會，靜候轉機再部署。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-29",
-      "last_price": 3628.6
+      "last_checked": "2026-12-30",
+      "last_price": 3558.7
     },
     {
       "id": "CL-COT-BOTTOM",
@@ -60,10 +60,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 75.0,
       "status": "DORMANT",
-      "status_reason": "離觸發位尚遠，繼續休眠。無轉倉失真亦無極端數據，唔好亂入場，靜候油價跌穿關鍵支撐先講。",
+      "status_reason": "距離觸發位尚遠維持休眠狀態，盤後多頭斬倉離場反映信心不足，暫無買盤支撐，繼續等待。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-29",
-      "last_price": 80.83
+      "last_checked": "2026-12-30",
+      "last_price": 78.25
     },
     {
       "id": "ZN-RATES-ROLL",
@@ -76,10 +76,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 106.0,
       "status": "INVALIDATED",
-      "status_reason": "收市破失效位，劇本作廢。盤後見多頭斬倉離場，非真新買盤，利率預期轉向，暫時觀望勿接刀。",
+      "status_reason": "收市突破失效位劇本作廢，橫行大增倉積累大量蟹貨，若進一步破位將引發連鎖止蝕踩踏風險。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-29",
-      "last_price": 105.703
+      "last_checked": "2026-12-30",
+      "last_price": 105.719
     },
     {
       "id": "MBT-CROWD-FEAR",
@@ -92,10 +92,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 46500.0,
       "status": "DORMANT",
-      "status_reason": "離觸發位極遠，維持休眠。橫行大增倉屬蟹貨堆積，一旦破位將引爆止蝕燃料，目前無操作價值。",
+      "status_reason": "現價遠低於觸發位保持休眠，盤後多頭斬倉離場顯示恐慌情緒蔓延，暫無反彈動力，繼續觀望。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-29",
-      "last_price": 49355.0
+      "last_checked": "2026-12-30",
+      "last_price": 48340.0
     }
   ]
 }
