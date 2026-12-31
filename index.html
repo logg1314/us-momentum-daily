@@ -295,43 +295,18 @@
       flex-direction: column !important;
       overflow: hidden !important;
     }
-    #shared-chart-section.chart-fullscreen > *:first-child {
+    #shared-chart-section.chart-fullscreen #v59-lightbox-bar,
+    #shared-chart-section.chart-fullscreen #chart-sheet-bar {
+      display: none !important;
+    }
+    #shared-chart-section.chart-fullscreen > div:not(#chart-collapsible-body) {
       flex: 0 0 auto !important;
       margin-bottom: 4px !important;
     }
-    #shared-chart-section.chart-fullscreen #chart-collapsible-body {
-      flex: 1 1 0% !important;
-      min-height: 0 !important;
-      width: 100% !important;
-      display: flex !important;
-      flex-direction: column !important;
-    }
-    #shared-chart-section.chart-fullscreen #chart-main-layout {
-      flex: 1 1 0% !important;
-      min-height: 0 !important;
-      width: 100% !important;
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: stretch !important;
-    }
-    #shared-chart-section.chart-fullscreen #chart-left-col {
-      flex: 1 1 0% !important;
-      min-height: 0 !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      display: flex !important;
-      flex-direction: column !important;
-    }
-    #shared-chart-section.chart-fullscreen #chart-profile-card,
     #shared-chart-section.chart-fullscreen #v62-chart-t2-strip {
-      display: none !important;
-    }
-    #shared-chart-section.chart-fullscreen #chart-stage,
-    #main-content.cockpit-split #shared-chart-section.chart-fullscreen #chart-stage {
-      flex: 1 1 0% !important;
-      width: 100% !important;
-      height: auto !important;
-      min-height: 240px !important;
+      max-height: 110px;
+      overflow-y: auto;
+      flex-shrink: 0;
     }
     #shared-chart-section.chart-fullscreen #lw-chart-container {
       width: 100% !important;
@@ -342,8 +317,134 @@
     #shared-chart-section.chart-fullscreen .collapse-btn {
       display: none !important;
     }
+    #btn-fs-profile-toggle {
+      display: none;
+    }
+    #shared-chart-section.chart-fullscreen #btn-fs-profile-toggle {
+      display: inline-flex;
+      align-items: center;
+    }
+    #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-profile-card {
+      display: none !important;
+    }
     #shared-chart-section.chart-fullscreen #btn-exit-chart-fs {
       display: inline-flex !important;
+    }
+    @media (min-width: 1024px) {
+      #shared-chart-section.chart-fullscreen,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen {
+        overflow: hidden !important;
+      }
+      #shared-chart-section.chart-fullscreen #chart-collapsible-body {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      #shared-chart-section.chart-fullscreen #chart-main-layout,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen #chart-main-layout {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) 320px !important;
+        grid-template-rows: minmax(0, 1fr) !important;
+        gap: 12px !important;
+        align-items: stretch !important;
+      }
+      #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-main-layout,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-main-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      #shared-chart-section.chart-fullscreen #chart-left-col {
+        min-width: 0 !important;
+        min-height: 0 !important;
+        height: 100% !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow-y: auto !important;
+      }
+      #shared-chart-section.chart-fullscreen #chart-stage,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen #chart-stage {
+        flex: 1 1 0% !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 260px !important;
+      }
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-profile-card {
+        display: block !important;
+        min-height: 0 !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain !important;
+        margin: 0 !important;
+      }
+      #shared-chart-section.chart-fullscreen #btn-cp-card-toggle {
+        display: none !important;
+      }
+      #shared-chart-section.chart-fullscreen #cp-card-body {
+        display: block !important;
+      }
+    }
+    @media (max-width: 1023.98px) {
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile),
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-collapsible-body {
+        flex: 0 0 auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+      }
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-main-layout,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-main-layout {
+        flex: 0 0 auto !important;
+        min-height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+      }
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-left-col {
+        flex: 0 0 auto !important;
+        min-height: auto !important;
+        width: 100% !important;
+      }
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-stage,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-stage {
+        flex: 0 0 auto !important;
+        height: clamp(300px, 56dvh, 480px) !important;
+        min-height: 300px !important;
+      }
+      #shared-chart-section.chart-fullscreen:not(.fs-hide-profile) #chart-profile-card {
+        display: block !important;
+        width: 100% !important;
+      }
+      #shared-chart-section.chart-fullscreen.fs-hide-profile,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen.fs-hide-profile {
+        overflow: hidden !important;
+      }
+      #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-collapsible-body,
+      #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-main-layout,
+      #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-left-col {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-stage,
+      #main-content.cockpit-split #shared-chart-section.chart-fullscreen.fs-hide-profile #chart-stage {
+        flex: 1 1 0% !important;
+        height: auto !important;
+        min-height: 240px !important;
+      }
     }
     body.fs-chart-active header,
     body.fs-chart-active footer,
@@ -1751,6 +1852,7 @@
           <button type="button" id="btn-chart-auto" class="px-1.5 py-1 hud-btn text-[10px] font-bold text-[#E5C158]" title="重設自動價軸 (A)">AUTO</button>
           <button type="button" id="btn-mobile-chart-fs" class="xl:hidden px-2 py-1 hud-btn-gold text-[10px] font-extrabold" title="全螢幕自由拉圖與雙指縮放">⤢ 全屏拉圖</button>
           <button type="button" id="btn-fullscreen" class="hidden xl:inline-flex px-1.5 py-1 hud-btn text-[11px] font-bold" title="全螢幕">⤢</button>
+          <button type="button" id="btn-fs-profile-toggle" class="px-2 py-1 rounded-[3px] hud-btn hud-btn-gold text-[11px] font-extrabold" title="全屏時顯示/隱藏量化數據與公司簡介" aria-pressed="true">📋 數據欄</button>
           <button type="button" id="btn-exit-chart-fs" class="px-2.5 py-1 rounded-[3px] bg-[#1a0d12] border border-[#FF2A5F] text-[#ffd1dc] text-[11px] font-extrabold">✕ 退出全屏</button>
           <button type="button" data-collapse="chart-collapsible-body" class="hidden xl:inline-flex collapse-btn px-1.5 py-1 hud-btn text-[10px] font-bold" title="收合/展開圖表">▲</button>
         </div>
@@ -16614,6 +16716,23 @@ bootApp();
 
     bindClick("btn-mobile-chart-fs", function() { setChartFullscreen(true); });
     bindClick("btn-exit-chart-fs", function() { setChartFullscreen(false); });
+    bindClick("btn-fs-profile-toggle", function() {
+      var wrapper = document.getElementById("shared-chart-section");
+      var btn = document.getElementById("btn-fs-profile-toggle");
+      if (!wrapper) return;
+      var hiddenNow = wrapper.classList.toggle("fs-hide-profile");
+      if (btn) {
+        btn.textContent = hiddenNow ? "📋 顯示數據" : "📋 數據欄";
+        btn.classList.toggle("hud-btn-gold", !hiddenNow);
+        btn.setAttribute("aria-pressed", hiddenNow ? "false" : "true");
+      }
+      if (typeof resizeCharts === "function") {
+        resizeCharts();
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(resizeCharts);
+        setTimeout(resizeCharts, 90);
+        setTimeout(resizeCharts, 220);
+      }
+    });
 
     if (typeof ACTIVE_MAINTAB !== "undefined" && ACTIVE_MAINTAB && ACTIVE_MAINTAB !== currentSceneTab) crossfadeScene(ACTIVE_MAINTAB);
     startWarFxCanvas();
@@ -20523,7 +20642,59 @@ bootApp();
     bar.appendChild(left);
     bar.appendChild(right);
     document.body.insertBefore(bar, document.body.firstChild);
+    ensureSoloOsFsBtn();
     renderOfflineBadge();
+  }
+
+  function syncOsFsLabels(isFs) {
+    var label = isFs ? "⛶ 退出" : "⛶ 全屏";
+    var mainBtn = document.getElementById("wr-btn-os-fs");
+    if (mainBtn) mainBtn.textContent = label;
+    var soloBtn = document.getElementById("wr-solo-os-fs");
+    if (soloBtn) soloBtn.textContent = label;
+  }
+
+  function triggerOsFullscreen() {
+    var cur = getNative();
+    if (!cur) return;
+    if (getPlatform() === "android") {
+      immersiveOn = !immersiveOn;
+      try {
+        if (typeof cur.setImmersive === "function") cur.setImmersive(immersiveOn);
+      } catch (e) {}
+      try {
+        if (typeof cur.toggleFullscreen === "function") {
+          Promise.resolve(cur.toggleFullscreen()).catch(function() {});
+        }
+      } catch (e) {}
+      syncOsFsLabels(immersiveOn);
+    } else if (typeof cur.toggleFullscreen === "function") {
+      try {
+        Promise.resolve(cur.toggleFullscreen()).then(function(isFs) {
+          if (typeof isFs === "boolean") syncOsFsLabels(isFs);
+        }).catch(function() {});
+      } catch (e) {}
+    }
+  }
+
+  function ensureSoloOsFsBtn() {
+    if (!soloView || !getNative() || getPlatform() === "android") return;
+    if (document.getElementById("wr-solo-os-fs")) return;
+    var right = document.querySelector("#wr-solo-bar .wr-solo-right");
+    if (!right) return;
+    var osFsBtn = document.createElement("button");
+    osFsBtn.type = "button";
+    osFsBtn.id = "wr-solo-os-fs";
+    osFsBtn.className = "wr-solo-btn";
+    osFsBtn.textContent = "⛶ 全屏";
+    osFsBtn.title = "切換視窗無邊框全屏 (F11)";
+    osFsBtn.addEventListener("click", triggerOsFullscreen);
+    var showFullBtn = document.getElementById("wr-btn-show-full");
+    if (showFullBtn && showFullBtn.parentNode === right) {
+      right.insertBefore(osFsBtn, showFullBtn);
+    } else {
+      right.appendChild(osFsBtn);
+    }
   }
 
   function applySoloAfterBoot() {
@@ -20626,28 +20797,6 @@ bootApp();
     fsBtn.className = "wr-hud-btn";
     fsBtn.textContent = "⛶ 全屏";
     fsBtn.title = (plat === "android") ? "切換全屏沉浸模式" : "切換視窗無邊框全屏 (F11)";
-    function triggerOsFullscreen() {
-      var cur = getNative();
-      if (!cur) return;
-      if (getPlatform() === "android") {
-        immersiveOn = !immersiveOn;
-        try {
-          if (typeof cur.setImmersive === "function") cur.setImmersive(immersiveOn);
-        } catch (e) {}
-        try {
-          if (typeof cur.toggleFullscreen === "function") {
-            Promise.resolve(cur.toggleFullscreen()).catch(function() {});
-          }
-        } catch (e) {}
-        fsBtn.textContent = immersiveOn ? "⛶ 退出" : "⛶ 全屏";
-      } else if (typeof cur.toggleFullscreen === "function") {
-        try {
-          Promise.resolve(cur.toggleFullscreen()).then(function(isFs) {
-            if (typeof isFs === "boolean") fsBtn.textContent = isFs ? "⛶ 退出" : "⛶ 全屏";
-          }).catch(function() {});
-        } catch (e) {}
-      }
-    }
     fsBtn.addEventListener("click", triggerOsFullscreen);
     wrap.appendChild(fsBtn);
 
@@ -20811,7 +20960,10 @@ bootApp();
   function attachNativeHooks() {
     if (!getNative()) return;
     applyDarkShellBg();
-    if (soloView) mountSoloBar();
+    if (soloView) {
+      mountSoloBar();
+      ensureSoloOsFsBtn();
+    }
     if (soloActive && soloView === "chart") {
       attachChartResizeObserver();
       ensureUnloadCleanup();
