@@ -1,23 +1,46 @@
 /**
  * TACTICAL WAR ROOM V5.6 — Cloudflare Worker Massive API Proxy (v6)
  *
- * Security: Never hardcode API keys here! Set `MASSIVE_API_KEY` in Cloudflare Dashboard:
- * Workers & Pages -> massive-proxy -> Settings -> Variables and Secrets -> Add Secret.
+ * Security: Never hardcode API keys or tokens here! Set secrets in Cloudflare Worker:
+ *   - `MASSIVE_API_KEY`: Massive API key
+ *   - `WARROOM_APP_TOKEN`: Shared app bearer token for /bars, /quote, /drawings/:sym
+ *   - `WARROOM_KV`: KV namespace binding for drawing bundle sync
  *
- * Supported Query Modes:
+ * Supported Query Modes (Public, unauthenticated for GitHub Pages dashboard):
  *   1) Default bars:   ?ticker=NVDA&tf=1D (supports 1D, 1H, 15m, 5m; preserves vw & n)
  *   2) Pace RVOL:      ?mode=pace&tickers=NVDA,PLTR,ASTS
  *   3) Live EP & ORB:  ?mode=live_ep
  *   4) Live Breadth:   ?mode=live_breadth
  *   5) Peer Chain:     ?mode=peers&ticker=NVDA
+ *   6) Reclaim Radar:  ?mode=reclaim_radar
+ *   7) Premarket Guard:?mode=premarket_guard&tickers=...
+ *   8) Ticker X-Ray:   ?mode=xray&ticker=NVDA
+ *
+ * Authenticated War Room App Routes (require Authorization: Bearer <token> or X-WarRoom-Token):
+ *   - GET  /bars?sym=<SYM>&tf=<1m|5m|15m|1H|1D|1W>&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>
+ *   - GET  /quote?syms=NVDA,SPY,...
+ *   - GET  /drawings/:sym
+ *   - PUT  /drawings/:sym
  */
 
 const MASSIVE_BASE = "https://api.massive.com";
+const SYM_RE = /^[A-Z0-9.\-]{1,12}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_DRAWING_BODY_BYTES = 256 * 1024;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-WarRoom-Token",
+};
+
+const BAR_TF_CONFIG = {
+  "1m": { mult: 1, span: "minute", defaultDays: 5, intraday: true, limit: 50000 },
+  "5m": { mult: 5, span: "minute", defaultDays: 14, intraday: true, limit: 50000 },
+  "15m": { mult: 15, span: "minute", defaultDays: 30, intraday: true, limit: 50000 },
+  "1H": { mult: 1, span: "hour", defaultDays: 90, intraday: true, limit: 50000 },
+  "1D": { mult: 1, span: "day", defaultDays: 1825, intraday: false, limit: 5000 },
+  "1W": { mult: 1, span: "day", defaultDays: 1825, intraday: false, resampleWeekly: true, limit: 5000 },
 };
 
 const KNOWN_ETFS = new Set([
@@ -85,6 +108,113 @@ function getEtClockInfo(now = new Date()) {
 function isoDateDaysAgo(days) {
   const d = new Date(Date.now() - days * 86400 * 1000);
   return d.toISOString().slice(0, 10);
+}
+
+function resolveSnapshotPrice(t, fallback = 0) {
+  if (!t) return Number(fallback || 0);
+  const p = (t.lastTrade && Number(t.lastTrade.p) > 0 && Number(t.lastTrade.p))
+    || (t.min && Number(t.min.c) > 0 && Number(t.min.c))
+    || (t.day && Number(t.day.c) > 0 && Number(t.day.c))
+    || (t.prevDay && Number(t.prevDay.c) > 0 && Number(t.prevDay.c))
+    || Number(fallback || 0);
+  return Number.isFinite(p) ? p : 0;
+}
+
+function extractAuthToken(request) {
+  const authHeader = request.headers.get("Authorization") || "";
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
+    return authHeader.slice(7).trim();
+  }
+  const custom = request.headers.get("X-WarRoom-Token") || "";
+  return custom.trim();
+}
+
+function timingSafeEqualStr(a, b) {
+  const enc = new TextEncoder();
+  const ab = enc.encode(String(a));
+  const bb = enc.encode(String(b));
+  const maxLen = Math.max(ab.length, bb.length);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (ab[i] || 0) ^ (bb[i] || 0);
+  }
+  return diff === 0;
+}
+
+function isAuthorized(request, env) {
+  const expected = env && typeof env.WARROOM_APP_TOKEN === "string"
+    ? env.WARROOM_APP_TOKEN.trim()
+    : "";
+  if (!expected) return false;
+  const provided = extractAuthToken(request);
+  if (!provided) return false;
+  return timingSafeEqualStr(provided, expected);
+}
+
+function normalizeTf(raw) {
+  const s = String(raw || "1D").trim();
+  const u = s.toUpperCase();
+  if (u === "1M") return "1m";
+  if (u === "5M") return "5m";
+  if (u === "15M") return "15m";
+  if (u === "1H" || u === "60M") return "1H";
+  if (u === "1D" || u === "D" || u === "DAY") return "1D";
+  if (u === "1W" || u === "W" || u === "WEEK") return "1W";
+  return null;
+}
+
+function utcMidnightMsFromIso(dateStr) {
+  const [y, m, d] = String(dateStr).slice(0, 10).split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function resampleWeeklyWFri(dailyBars) {
+  if (!Array.isArray(dailyBars) || !dailyBars.length) return [];
+  const sorted = dailyBars.slice().sort((a, b) => a.timestamp - b.timestamp);
+  const buckets = [];
+  for (const bar of sorted) {
+    const days = Math.floor(bar.timestamp / 86400000);
+    // Epoch 1970-01-01 is Thursday (weekday 3: Mon=0 .. Fri=4 .. Sun=6), matching weekly_stage.py
+    const weekday = ((days + 3) % 7 + 7) % 7;
+    const friDays = days + (((4 - weekday) % 7 + 7) % 7);
+    const prev = buckets.length ? buckets[buckets.length - 1] : null;
+    if (!prev || prev._friDays !== friDays) {
+      const friMs = friDays * 86400000;
+      buckets.push({
+        _friDays: friDays,
+        timestamp: friMs,
+        time: new Date(friMs).toISOString().slice(0, 10),
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        volume: bar.volume,
+        turnover: bar.turnover,
+      });
+    } else {
+      if (bar.high > prev.high) prev.high = bar.high;
+      if (bar.low < prev.low) prev.low = bar.low;
+      prev.close = bar.close;
+      prev.volume = Math.round(prev.volume + bar.volume);
+      prev.turnover = +(prev.turnover + bar.turnover).toFixed(2);
+    }
+  }
+  return buckets.map((b) => {
+    const out = {
+      timestamp: b.timestamp,
+      time: b.time,
+      open: b.open,
+      high: b.high,
+      low: b.low,
+      close: b.close,
+      volume: Math.round(b.volume),
+      turnover: +b.turnover.toFixed(2),
+    };
+    if (out.volume > 0 && out.turnover > 0) {
+      out.vw = +(out.turnover / out.volume).toFixed(4);
+    }
+    return out;
+  });
 }
 
 function isLikelyCommonStock(ticker) {
@@ -179,10 +309,10 @@ async function handleDefaultBars(url, apiKey) {
   if (tf === "1H") {
     const fromD = isoDateDaysAgo(75);
     const data = await fetchMassive(
-      `/v2/aggs/ticker/${encodeURIComponent(sym)}/range/1/hour/${fromD}/${today}?adjusted=true&sort=asc&limit=800`,
+      `/v2/aggs/ticker/${encodeURIComponent(sym)}/range/1/hour/${fromD}/${today}?adjusted=true&sort=desc&limit=50000`,
       apiKey
     );
-    const bars = (data.results || []).map((b) => ({
+    const bars = (data.results || []).slice().reverse().map((b) => ({
       time: Math.floor(b.t / 1000),
       open: +Number(b.o).toFixed(4),
       high: +Number(b.h).toFixed(4),
@@ -202,7 +332,7 @@ async function handleDefaultBars(url, apiKey) {
     apiKey
   );
   const snapPromise = etInfo.isTradingHours
-    ? fetchMassive(`/v2/snapshot/locale/us/market/stocks/tickers/${encodeURIComponent(sym)}`, apiKey).catch(() => null)
+    ? fetchMassive(`/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(sym)}`, apiKey).catch(() => null)
     : Promise.resolve(null);
 
   const [aggRes, snapRes] = await Promise.all([aggPromise, snapPromise]);
@@ -224,7 +354,7 @@ async function handleDefaultBars(url, apiKey) {
       open: +Number(snapTicker.day.o).toFixed(4),
       high: +Number(snapTicker.day.h || snapTicker.day.o).toFixed(4),
       low: +Number(snapTicker.day.l || snapTicker.day.o).toFixed(4),
-      close: +Number((snapTicker.lastTrade && snapTicker.lastTrade.p) || snapTicker.day.c || snapTicker.day.o).toFixed(4),
+      close: +resolveSnapshotPrice(snapTicker, snapTicker.day.o).toFixed(4),
       volume: Math.round(Number(snapTicker.day.v || 0)),
       vw: snapTicker.day.vw ? +Number(snapTicker.day.vw).toFixed(4) : undefined,
     };
@@ -248,7 +378,7 @@ async function handlePaceMode(url, apiKey) {
 
   const etInfo = getEtClockInfo();
   const data = await fetchMassive(
-    `/v2/snapshot/locale/us/market/stocks/tickers?tickers=${encodeURIComponent(rawList.join(","))}`,
+    `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(rawList.join(","))}`,
     apiKey
   );
 
@@ -257,7 +387,7 @@ async function handlePaceMode(url, apiKey) {
     const sym = String(item.ticker || "").toUpperCase();
     const day = item.day || {};
     const prev = item.prevDay || {};
-    const lastP = (item.lastTrade && item.lastTrade.p) || day.c || prev.c || 0;
+    const lastP = resolveSnapshotPrice(item, 0);
     const dayVol = Number(day.v || 0);
     const prevVol = Number(prev.v || 0);
     const paceFactor = etInfo.isRegularOpen ? etInfo.paceFactor : 1.0;
@@ -286,14 +416,14 @@ async function handlePaceMode(url, apiKey) {
 
 async function handleLiveEpMode(apiKey) {
   const etInfo = getEtClockInfo();
-  const gainersRes = await fetchMassive("/v2/snapshot/locale/us/market/stocks/gainers?include_otc=false", apiKey);
+  const gainersRes = await fetchMassive("/v2/snapshot/locale/us/markets/stocks/gainers?include_otc=false", apiKey);
   const rawTickers = gainersRes.tickers || [];
   const filtered = rawTickers.filter((t) => {
     const sym = String(t.ticker || "").toUpperCase();
     if (!isLikelyCommonStock(sym)) return false;
     const day = t.day || {};
     const prev = t.prevDay || {};
-    const price = Number((t.lastTrade && t.lastTrade.p) || day.c || 0);
+    const price = resolveSnapshotPrice(t, 0);
     const vol = Number(day.v || 0);
     const chg = Number(t.todaysChangePerc || 0);
     const gap = prev.c > 0 && day.o > 0 ? ((day.o - prev.c) / prev.c) * 100 : chg;
@@ -304,7 +434,7 @@ async function handleLiveEpMode(apiKey) {
     const sym = String(t.ticker || "").toUpperCase();
     const day = t.day || {};
     const prev = t.prevDay || {};
-    const price = Number((t.lastTrade && t.lastTrade.p) || day.c || 0);
+    const price = resolveSnapshotPrice(t, 0);
     const gapPct = prev.c > 0 && day.o > 0 ? +(((day.o - prev.c) / prev.c) * 100).toFixed(2) : 0;
     const prevVol = Number(prev.v || 0);
     const dayVol = Number(day.v || 0);
@@ -354,7 +484,7 @@ async function handleLiveEpMode(apiKey) {
 
 async function handleLiveBreadthMode(apiKey) {
   const etInfo = getEtClockInfo();
-  const data = await fetchMassive("/v2/snapshot/locale/us/market/stocks/tickers?include_otc=false", apiKey);
+  const data = await fetchMassive("/v2/snapshot/locale/us/markets/stocks/tickers?include_otc=false", apiKey);
   const all = data.tickers || [];
   let up4 = 0, dn4 = 0, adv = 0, dec = 0, totalActive = 0;
   const pulseMap = {};
@@ -363,7 +493,7 @@ async function handleLiveBreadthMode(apiKey) {
   for (const t of all) {
     const sym = String(t.ticker || "").toUpperCase();
     const day = t.day || {};
-    const price = Number((t.lastTrade && t.lastTrade.p) || day.c || 0);
+    const price = resolveSnapshotPrice(t, 0);
     const vol = Number(day.v || 0);
     const chg = Number(t.todaysChangePerc || 0);
 
@@ -420,12 +550,12 @@ async function handlePeersMode(url, apiKey) {
   let peers = [];
   if (peerSyms.length) {
     const snap = await fetchMassive(
-      `/v2/snapshot/locale/us/market/stocks/tickers?tickers=${encodeURIComponent(peerSyms.join(","))}`,
+      `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(peerSyms.join(","))}`,
       apiKey
     ).catch(() => ({ tickers: [] }));
     peers = (snap.tickers || []).map((t) => {
       const day = t.day || {};
-      const price = Number((t.lastTrade && t.lastTrade.p) || day.c || (t.prevDay && t.prevDay.c) || 0);
+      const price = resolveSnapshotPrice(t, 0);
       return {
         ticker: String(t.ticker || "").toUpperCase(),
         price: +price.toFixed(2),
@@ -470,11 +600,11 @@ async function handleReclaimRadarMode(url, env) {
   if (!cands.length) return jsonResp({ ok: true, scanned: 0, hits: [] }, 200, 30);
 
   const syms = cands.map((r) => String(r.Ticker).toUpperCase());
-  const snap = await fetchMassive(`/v2/snapshot/locale/us/market/stocks/tickers?tickers=${encodeURIComponent(syms.join(","))}`, env.MASSIVE_API_KEY);
+  const snap = await fetchMassive(`/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(syms.join(","))}`, env.MASSIVE_API_KEY);
   const qMap = {};
   for (const t of (snap.tickers || [])) {
     const day = t.day || {};
-    const px = Number((t.lastTrade && t.lastTrade.p) || day.c || 0);
+    const px = resolveSnapshotPrice(t, 0);
     if (t.ticker && px > 0 && day.h > 0 && day.l > 0) {
       qMap[String(t.ticker).toUpperCase()] = { price: px, high: Number(day.h), low: Number(day.l), vwap: Number(day.vw || 0) };
     }
@@ -600,7 +730,7 @@ async function handlePremarketGuardMode(url, apiKey) {
       const intel = extractNewsIntel(results, tk);
       if (items[tk]) {
         items[tk].latest_news = titles.slice(0, 3);
-        const dilHit = titles.find((t) => detectDilution(t)) || (intel && intel.dilution ? (titles[0] || "Dilution signal") : "");
+        const dilHit = titles.find((t) => detectDilution(t)) || (intel && intel.dilution_flag ? (titles[0] || "Dilution signal") : "");
         if (dilHit) {
           items[tk].dilution_flag = true;
           items[tk].dilution_headline = dilHit.slice(0, 120);
@@ -654,7 +784,7 @@ async function handleXrayMode(url, apiKey) {
   const lastBar = bars[n - 1];
   const prevBar = bars[n - 2] || lastBar;
   const snapTk = (snapRes && snapRes.ticker) || {};
-  const livePx = Number((snapTk.lastTrade && snapTk.lastTrade.p) || (snapTk.day && snapTk.day.c) || lastBar.c || 0);
+  const livePx = resolveSnapshotPrice(snapTk, lastBar.c);
   const px = livePx > 0 ? livePx : lastBar.c;
   const chg1d = prevBar.c > 0 ? +(((px / prevBar.c) - 1) * 100).toFixed(2) : 0;
 
@@ -771,24 +901,391 @@ async function handleXrayMode(url, apiKey) {
   }, 200, 30);
 }
 
+async function handleAppBarsRoute(url, apiKey) {
+  const rawSym = (url.searchParams.get("sym") || "").trim().toUpperCase();
+  if (!SYM_RE.test(rawSym)) {
+    return jsonResp({ ok: false, error: "Invalid symbol" }, 400, 0);
+  }
+  const tf = normalizeTf(url.searchParams.get("tf") || "1D");
+  if (!tf || !BAR_TF_CONFIG[tf]) {
+    return jsonResp({ ok: false, error: "Unsupported timeframe" }, 400, 0);
+  }
+  const cfg = BAR_TF_CONFIG[tf];
+  const etInfo = getEtClockInfo();
+  const utcToday = new Date().toISOString().slice(0, 10);
+  const defaultTo = utcToday >= etInfo.dateStr ? utcToday : etInfo.dateStr;
+  const fromParam = (url.searchParams.get("from") || "").trim();
+  const toParam = (url.searchParams.get("to") || "").trim();
+  if (fromParam && !ISO_DATE_RE.test(fromParam)) {
+    return jsonResp({ ok: false, error: "Invalid from date (expected YYYY-MM-DD)" }, 400, 0);
+  }
+  if (toParam && !ISO_DATE_RE.test(toParam)) {
+    return jsonResp({ ok: false, error: "Invalid to date (expected YYYY-MM-DD)" }, 400, 0);
+  }
+  const fromD = fromParam || isoDateDaysAgo(cfg.defaultDays);
+  const toD = toParam || defaultTo;
+  if (fromD > toD) {
+    return jsonResp({ ok: false, error: "from date must be <= to date" }, 400, 0);
+  }
+
+  const sortOrder = cfg.intraday ? "desc" : "asc";
+  const aggPath = `/v2/aggs/ticker/${encodeURIComponent(rawSym)}/range/${cfg.mult}/${cfg.span}/${fromD}/${toD}?adjusted=true&sort=${sortOrder}&limit=${cfg.limit}`;
+  const includeLiveSnap = !cfg.intraday && etInfo.isTradingHours && toD >= etInfo.dateStr;
+  const [aggRes, snapRes] = await Promise.all([
+    fetchMassive(aggPath, apiKey),
+    includeLiveSnap
+      ? fetchMassive(`/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(rawSym)}`, apiKey).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  let rawResults = Array.isArray(aggRes.results) ? aggRes.results.slice() : [];
+  if (cfg.intraday && aggRes.next_url) {
+    try {
+      const nextUrl = new URL(aggRes.next_url);
+      if (nextUrl.origin === MASSIVE_BASE) {
+        const nextRes = await fetchMassive(`${nextUrl.pathname}${nextUrl.search}`, apiKey);
+        if (nextRes && Array.isArray(nextRes.results) && nextRes.results.length) {
+          rawResults = rawResults.concat(nextRes.results);
+        }
+      }
+    } catch (_) {}
+  }
+
+  let bars;
+  if (cfg.intraday) {
+    const byTs = new Map();
+    for (const b of rawResults) {
+      const tsMs = Number(b.t);
+      if (!Number.isFinite(tsMs) || byTs.has(tsMs)) continue;
+      const v = Math.round(Number(b.v || 0));
+      const c = +Number(b.c).toFixed(4);
+      const vw = b.vw != null && Number(b.vw) > 0 ? +Number(b.vw).toFixed(4) : undefined;
+      const out = {
+        timestamp: tsMs,
+        time: Math.floor(tsMs / 1000),
+        open: +Number(b.o).toFixed(4),
+        high: +Number(b.h).toFixed(4),
+        low: +Number(b.l).toFixed(4),
+        close: c,
+        volume: v,
+        turnover: vw !== undefined ? +(Number(b.vw) * Number(b.v || 0)).toFixed(2) : +(Number(b.c) * Number(b.v || 0)).toFixed(2),
+      };
+      if (vw !== undefined) out.vw = vw;
+      byTs.set(tsMs, out);
+    }
+    bars = Array.from(byTs.values()).sort((a, b) => a.timestamp - b.timestamp);
+  } else {
+    const dailyBars = rawResults.map((b) => {
+      const dateStr = new Date(b.t).toISOString().slice(0, 10);
+      const tsMs = utcMidnightMsFromIso(dateStr);
+      const v = Math.round(Number(b.v || 0));
+      const c = +Number(b.c).toFixed(4);
+      const vw = b.vw != null && Number(b.vw) > 0 ? +Number(b.vw).toFixed(4) : undefined;
+      const out = {
+        timestamp: tsMs,
+        time: dateStr,
+        open: +Number(b.o).toFixed(4),
+        high: +Number(b.h).toFixed(4),
+        low: +Number(b.l).toFixed(4),
+        close: c,
+        volume: v,
+        turnover: vw !== undefined ? +(Number(b.vw) * Number(b.v || 0)).toFixed(2) : +(Number(b.c) * Number(b.v || 0)).toFixed(2),
+      };
+      if (vw !== undefined) out.vw = vw;
+      return out;
+    });
+
+    const snapTicker = snapRes && snapRes.ticker;
+    if (snapTicker && snapTicker.day && Number(snapTicker.day.v || 0) > 0 && Number(snapTicker.day.o || 0) > 0) {
+      const liveClose = +resolveSnapshotPrice(snapTicker, snapTicker.day.o).toFixed(4);
+      const liveVol = Math.round(Number(snapTicker.day.v || 0));
+      const liveVw = snapTicker.day.vw != null && Number(snapTicker.day.vw) > 0 ? +Number(snapTicker.day.vw).toFixed(4) : undefined;
+      const liveBar = {
+        timestamp: utcMidnightMsFromIso(etInfo.dateStr),
+        time: etInfo.dateStr,
+        open: +Number(snapTicker.day.o).toFixed(4),
+        high: +Number(snapTicker.day.h || snapTicker.day.o).toFixed(4),
+        low: +Number(snapTicker.day.l || snapTicker.day.o).toFixed(4),
+        close: liveClose,
+        volume: liveVol,
+        turnover: liveVw !== undefined ? +(Number(snapTicker.day.vw) * liveVol).toFixed(2) : +(liveClose * liveVol).toFixed(2),
+      };
+      if (liveVw !== undefined) liveBar.vw = liveVw;
+      if (dailyBars.length > 0 && dailyBars[dailyBars.length - 1].time === liveBar.time) {
+        dailyBars[dailyBars.length - 1] = liveBar;
+      } else if (!dailyBars.length || dailyBars[dailyBars.length - 1].time < liveBar.time) {
+        dailyBars.push(liveBar);
+      }
+    }
+
+    bars = cfg.resampleWeekly ? resampleWeeklyWFri(dailyBars) : dailyBars;
+  }
+
+  let maxAgeSec = 0;
+  if (tf === "1m" || tf === "5m") {
+    maxAgeSec = etInfo.isTradingHours ? 0 : 10;
+  } else if (tf === "15m" || tf === "1H") {
+    maxAgeSec = etInfo.isTradingHours ? 10 : 60;
+  } else {
+    maxAgeSec = etInfo.isTradingHours ? 15 : 120;
+  }
+
+  return jsonResp({ ok: true, symbol: rawSym, tf, bars }, 200, maxAgeSec);
+}
+
+async function handleAppQuoteRoute(url, apiKey) {
+  const etInfo = getEtClockInfo();
+  const etTimeStr = `${etInfo.dateStr} ${String(etInfo.hh).padStart(2, "0")}:${String(etInfo.mm).padStart(2, "0")} ET`;
+  const seen = new Set();
+  const syms = [];
+  for (const part of String(url.searchParams.get("syms") || "").split(",")) {
+    const s = part.trim().toUpperCase();
+    if (!s) continue;
+    if (!SYM_RE.test(s)) {
+      return jsonResp({ ok: false, error: `Invalid symbol: ${s}` }, 400, 0);
+    }
+    if (!seen.has(s)) {
+      seen.add(s);
+      syms.push(s);
+      if (syms.length >= 45) break;
+    }
+  }
+  if (!syms.length) {
+    return jsonResp({
+      ok: true,
+      et_time: etTimeStr,
+      is_regular_open: etInfo.isRegularOpen,
+      is_trading_hours: etInfo.isTradingHours,
+      quotes: {},
+    }, 200, 0);
+  }
+
+  const data = await fetchMassive(
+    `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(syms.join(","))}`,
+    apiKey
+  );
+  const quotes = {};
+  for (const t of (data.tickers || [])) {
+    const sym = String(t.ticker || "").toUpperCase();
+    if (!sym) continue;
+    const day = t.day || {};
+    const prev = t.prevDay || {};
+    const price = resolveSnapshotPrice(t, 0);
+    const prevClose = Number(prev.c || 0);
+    const chgPct = t.todaysChangePerc != null && Number.isFinite(Number(t.todaysChangePerc))
+      ? +Number(t.todaysChangePerc).toFixed(2)
+      : (prevClose > 0 && price > 0 ? +(((price / prevClose) - 1) * 100).toFixed(2) : null);
+    const updatedNs = Number(t.updated || 0);
+    const updatedMs = updatedNs > 1e15
+      ? Math.floor(updatedNs / 1e6)
+      : (updatedNs > 1e12 ? Math.floor(updatedNs) : (t.min && t.min.t ? Number(t.min.t) : Date.now()));
+    const minBar = t.min && t.min.t ? {
+      timestamp: Number(t.min.t),
+      open: +Number(t.min.o || 0).toFixed(4),
+      high: +Number(t.min.h || 0).toFixed(4),
+      low: +Number(t.min.l || 0).toFixed(4),
+      close: +Number(t.min.c || 0).toFixed(4),
+      volume: Math.round(Number(t.min.v || 0)),
+      vw: t.min.vw != null && Number(t.min.vw) > 0 ? +Number(t.min.vw).toFixed(4) : undefined,
+    } : null;
+
+    quotes[sym] = {
+      symbol: sym,
+      price: +price.toFixed(4),
+      chg_pct: chgPct,
+      open: day.o ? +Number(day.o).toFixed(4) : 0,
+      high: day.h ? +Number(day.h).toFixed(4) : 0,
+      low: day.l ? +Number(day.l).toFixed(4) : 0,
+      prev_close: prevClose ? +prevClose.toFixed(4) : 0,
+      volume: Math.round(Number(day.v || 0)),
+      vwap: day.vw ? +Number(day.vw).toFixed(4) : 0,
+      updated_ms: updatedMs,
+      min_bar: minBar,
+      source: "MASSIVE",
+    };
+  }
+
+  return jsonResp({
+    ok: true,
+    et_time: etTimeStr,
+    is_regular_open: etInfo.isRegularOpen,
+    is_trading_hours: etInfo.isTradingHours,
+    quotes,
+  }, 200, 0);
+}
+
+async function handleAppDrawingsRoute(request, url, env) {
+  let rawSegment;
+  try {
+    rawSegment = decodeURIComponent(url.pathname.slice("/drawings/".length));
+  } catch (_) {
+    return jsonResp({ ok: false, error: "Invalid symbol encoding" }, 400, 0);
+  }
+  if (!rawSegment || rawSegment.includes("/")) {
+    return jsonResp({ ok: false, error: "Invalid symbol" }, 400, 0);
+  }
+  const sym = rawSegment.trim().toUpperCase();
+  if (!SYM_RE.test(sym)) {
+    return jsonResp({ ok: false, error: "Invalid symbol" }, 400, 0);
+  }
+  if (!env || !env.WARROOM_KV) {
+    return jsonResp({ ok: false, error: "Missing WARROOM_KV binding" }, 500, 0);
+  }
+  const kvKey = `drawings:${sym}`;
+
+  if (request.method === "GET") {
+    const raw = await env.WARROOM_KV.get(kvKey, { type: "text" });
+    if (!raw) {
+      return jsonResp({
+        ok: true,
+        symbol: sym,
+        exists: false,
+        data: {
+          symbol: sym,
+          version: 1,
+          updated_at: "",
+          items: [],
+          avwap_anchors: [],
+        },
+      }, 200, 0);
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      return jsonResp({ ok: false, error: "Corrupted drawing bundle" }, 500, 0);
+    }
+    return jsonResp({
+      ok: true,
+      symbol: sym,
+      exists: true,
+      data: {
+        symbol: sym,
+        version: Number.isFinite(Number(parsed.version)) ? Number(parsed.version) : 1,
+        updated_at: typeof parsed.updated_at === "string" ? parsed.updated_at : "",
+        items: Array.isArray(parsed.items) ? parsed.items : [],
+        avwap_anchors: Array.isArray(parsed.avwap_anchors) ? parsed.avwap_anchors : [],
+      },
+    }, 200, 0);
+  }
+
+  if (request.method === "PUT") {
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    if (contentLength > MAX_DRAWING_BODY_BYTES) {
+      return jsonResp({ ok: false, error: "Payload too large (max 256 KB)" }, 413, 0);
+    }
+    const bodyText = await request.text();
+    const byteLen = new TextEncoder().encode(bodyText).byteLength;
+    if (byteLen > MAX_DRAWING_BODY_BYTES) {
+      return jsonResp({ ok: false, error: "Payload too large (max 256 KB)" }, 413, 0);
+    }
+    let payload;
+    try {
+      payload = JSON.parse(bodyText);
+    } catch (_) {
+      return jsonResp({ ok: false, error: "Invalid JSON body" }, 400, 0);
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return jsonResp({ ok: false, error: "Body must be a JSON object" }, 400, 0);
+    }
+    if (!Array.isArray(payload.items) || !Array.isArray(payload.avwap_anchors)) {
+      return jsonResp({ ok: false, error: "items and avwap_anchors must be arrays" }, 400, 0);
+    }
+    const updatedAt = new Date().toISOString();
+    const version = Number.isFinite(Number(payload.version)) && Number(payload.version) >= 1
+      ? Math.floor(Number(payload.version))
+      : 1;
+    const bundle = {
+      symbol: sym,
+      version,
+      updated_at: updatedAt,
+      items: payload.items,
+      avwap_anchors: payload.avwap_anchors,
+    };
+    await env.WARROOM_KV.put(kvKey, JSON.stringify(bundle));
+    return jsonResp({
+      ok: true,
+      symbol: sym,
+      updated_at: updatedAt,
+      count: bundle.items.length,
+    }, 200, 0);
+  }
+
+  return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
-    if (request.method !== "GET") {
-      return jsonResp({ error: "Method not allowed" }, 405);
-    }
-
-    const apiKey = env.MASSIVE_API_KEY;
-    if (!apiKey) {
-      return jsonResp({ error: "Missing MASSIVE_API_KEY in Worker Secrets" }, 500);
-    }
 
     const url = new URL(request.url);
-    const mode = (url.searchParams.get("mode") || "").trim().toLowerCase();
+    const pathname = url.pathname;
+    const isDrawingsRoute = pathname.startsWith("/drawings/");
+    const isBarsRoute = pathname === "/bars";
+    const isQuoteRoute = pathname === "/quote";
+
+    if (request.method !== "GET" && request.method !== "PUT") {
+      return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+    }
+    if (request.method === "PUT" && !isDrawingsRoute) {
+      return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+    }
 
     try {
+      // Authenticated War Room App routes (check auth BEFORE any cache lookup or upstream call)
+      if (isDrawingsRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        return await handleAppDrawingsRoute(request, url, env);
+      }
+
+      if (isQuoteRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        if (!env.MASSIVE_API_KEY) {
+          return jsonResp({ ok: false, error: "Missing MASSIVE_API_KEY in Worker Secrets" }, 500, 0);
+        }
+        return await handleAppQuoteRoute(url, env.MASSIVE_API_KEY);
+      }
+
+      if (isBarsRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        if (!env.MASSIVE_API_KEY) {
+          return jsonResp({ ok: false, error: "Missing MASSIVE_API_KEY in Worker Secrets" }, 500, 0);
+        }
+        const barTf = normalizeTf(url.searchParams.get("tf") || "1D");
+        const skipBarCache = barTf === "1m" || barTf === "5m";
+        const cacheKey = new Request(url.toString(), { method: "GET" });
+        let cache = null;
+        if (!skipBarCache) {
+          try {
+            cache = caches.default;
+            const cached = await cache.match(cacheKey);
+            if (cached) return cached;
+          } catch (_) {}
+        }
+        const response = await handleAppBarsRoute(url, env.MASSIVE_API_KEY);
+        if (cache && response.status === 200 && ctx && typeof ctx.waitUntil === "function") {
+          try {
+            ctx.waitUntil(cache.put(cacheKey, response.clone()));
+          } catch (_) {}
+        }
+        return response;
+      }
+
+      // Public GitHub Pages routes (no app token required)
+      const apiKey = env.MASSIVE_API_KEY;
+      if (!apiKey) {
+        return jsonResp({ error: "Missing MASSIVE_API_KEY in Worker Secrets" }, 500);
+      }
+
+      const mode = (url.searchParams.get("mode") || "").trim().toLowerCase();
       const cacheKey = new Request(url.toString(), { method: "GET" });
       let cache = null;
       if (mode !== "reclaim_radar" && mode !== "premarket_guard") {
@@ -816,7 +1313,7 @@ export default {
       }
       return response;
     } catch (err) {
-      return jsonResp({ error: err && err.message ? err.message : "Worker Proxy Error" }, 502);
+      return jsonResp({ ok: false, error: err && err.message ? err.message : "Worker Proxy Error" }, 502, 0);
     }
   },
   async scheduled(event, env, ctx) {

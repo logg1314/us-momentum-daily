@@ -349,7 +349,7 @@
         min-height: 0 !important;
         width: 100% !important;
         display: grid !important;
-        grid-template-columns: minmax(0, 1fr) 320px !important;
+        grid-template-columns: minmax(0, 1fr) 348px !important;
         grid-template-rows: minmax(0, 1fr) !important;
         gap: 12px !important;
         align-items: stretch !important;
@@ -1943,7 +1943,7 @@
         </div>
 
         <!-- Chart Interface 2.5: 2-Column Left Chart + Right Stock Profile Card -->
-        <div id="chart-main-layout" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-3 items-start">
+        <div id="chart-main-layout" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_348px] gap-3 items-start">
           <!-- Left Column: Elevated Multi-Pane v5 Stage + Sub-panes -->
           <div id="chart-left-col" class="min-w-0">
             <div id="chart-hud-strip" class="mb-1 px-2 py-1 rounded-[2px] bg-[#070C09] border border-[#243B2E] space-y-0.5 font-mono-hud">
@@ -2059,23 +2059,23 @@
               <!-- Quantitative Metrics Table -->
               <div class="pt-1 border-t border-[#1e3126] divide-y divide-[#16251d] text-xs font-mono-hud">
                 <div class="py-2 flex items-center justify-between gap-2">
-                  <span class="text-slate-400 text-[11px]">成交額 (20日平均)</span>
-                  <span id="cp-dvol20" class="text-slate-100 font-bold text-right">--</span>
+                  <span class="text-slate-400 text-[11px] whitespace-nowrap shrink-0">成交額 (20日平均)</span>
+                  <span id="cp-dvol20" class="text-slate-100 font-bold text-right flex flex-wrap items-center justify-end gap-1.5">--</span>
                 </div>
                 <div class="py-2 flex items-center justify-between gap-2">
-                  <span class="text-slate-400 text-[11px]">ATR 50 日</span>
+                  <span class="text-slate-400 text-[11px] whitespace-nowrap shrink-0">ATR 50 日</span>
                   <span id="cp-atr50" class="text-slate-100 font-bold text-right">--</span>
                 </div>
                 <div class="py-2 flex items-center justify-between gap-2">
-                  <span class="text-slate-400 text-[11px]">ATR 5 日</span>
+                  <span class="text-slate-400 text-[11px] whitespace-nowrap shrink-0">ATR 5 日</span>
                   <span id="cp-atr5" class="text-slate-100 font-bold text-right flex items-center gap-1.5">--</span>
                 </div>
                 <div class="py-2 flex items-center justify-between gap-2">
-                  <span class="text-slate-400 text-[11px]">3 個月 vs SPY</span>
+                  <span class="text-slate-400 text-[11px] whitespace-nowrap shrink-0">3 個月 vs SPY</span>
                   <span id="cp-rel3m" class="text-slate-100 font-bold text-right">--</span>
                 </div>
                 <div class="py-2 flex items-center justify-between gap-2">
-                  <span class="text-slate-400 text-[11px]">RS 1 / 3 / 6 個月</span>
+                  <span class="text-slate-400 text-[11px] whitespace-nowrap shrink-0">RS 1 / 3 / 6 個月</span>
                   <span id="cp-rs136" class="text-white font-extrabold text-right tracking-wide">--</span>
                 </div>
                 <div class="pt-2.5 grid grid-cols-3 gap-1.5 text-center">
@@ -4645,9 +4645,9 @@ window.renderChartProfileCard = function(symbol, bars, scrRow, ptTrade) {
       var lastV = Number(dailyBars[dailyBars.length - 1].volume || 0);
       var rvolP = (vCntPrev > 0 && vSumPrev > 0) ? (lastV / (vSumPrev / vCntPrev)) : null;
       var rvolBadge = rvolP != null
-        ? (' <span class="px-1 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] ' + (rvolP >= 1.5 ? "text-[#E5C158]" : "text-cyan-300") + '">RVOL ' + rvolP.toFixed(1) + 'x</span>')
+        ? ('<span class="inline-flex items-center whitespace-nowrap shrink-0 px-1 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] ' + (rvolP >= 1.5 ? "text-[#E5C158]" : "text-cyan-300") + '">RVOL ' + rvolP.toFixed(1) + 'x</span>')
         : "";
-      cpDvol.innerHTML = (isFut ? (fmtContracts(avg20Dv) + " 口") : _cpEscHtml(fmtDollarVolBoth(avg20Dv))) + rvolBadge;
+      cpDvol.innerHTML = '<span class="whitespace-nowrap">' + (isFut ? (fmtContracts(avg20Dv) + " 口") : _cpEscHtml(fmtDollarVolBoth(avg20Dv))) + '</span>' + rvolBadge;
     } else {
       cpDvol.textContent = "--";
     }
@@ -4662,9 +4662,9 @@ window.renderChartProfileCard = function(symbol, bars, scrRow, ptTrade) {
     if (atr5 != null) {
       var pill = "";
       if (atr50 != null && atr50 > 0) {
-        if (atr5 < atr50 * 0.85) pill = '<span class="px-1.5 py-0.5 rounded-[2px] bg-emerald-950/60 border border-emerald-500/50 text-[10px] text-emerald-300 font-bold">🟢 收窄</span>';
-        else if (atr5 > atr50 * 1.15) pill = '<span class="px-1.5 py-0.5 rounded-[2px] bg-rose-950/60 border border-rose-500/50 text-[10px] text-rose-300 font-bold">🔥 擴張</span>';
-        else pill = '<span class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] text-slate-300 font-bold">⚪ 平穩</span>';
+        if (atr5 < atr50 * 0.85) pill = '<span class="whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-[2px] bg-emerald-950/60 border border-emerald-500/50 text-[10px] text-emerald-300 font-bold">🟢 收窄</span>';
+        else if (atr5 > atr50 * 1.15) pill = '<span class="whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-[2px] bg-rose-950/60 border border-rose-500/50 text-[10px] text-rose-300 font-bold">🔥 擴張</span>';
+        else pill = '<span class="whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[10px] text-slate-300 font-bold">⚪ 平穩</span>';
       }
       cpAtr5.innerHTML = '<span>' + atr5.toFixed(1) + '%</span>' + pill;
     } else {
@@ -20642,6 +20642,7 @@ bootApp();
     bar.appendChild(left);
     bar.appendChild(right);
     document.body.insertBefore(bar, document.body.firstChild);
+    ensureSoloProChartBtn();
     ensureSoloOsFsBtn();
     renderOfflineBadge();
   }
@@ -20694,6 +20695,61 @@ bootApp();
       right.insertBefore(osFsBtn, showFullBtn);
     } else {
       right.appendChild(osFsBtn);
+    }
+  }
+
+  function launchProChart(sym, newWin) {
+    var cur = getNative();
+    if (!cur) return;
+    var cleanSym = sanitizeSym(sym) || getActiveSym();
+    var failLabel = newWin ? "新增 Pro Chart 視窗失敗" : "開啟 Pro Chart 失敗";
+    try {
+      if (getPlatform() === "android") {
+        var androidRes;
+        if (typeof cur.openProChart === "function") {
+          androidRes = cur.openProChart(cleanSym);
+        } else if (typeof cur.invoke === "function") {
+          androidRes = cur.invoke("go_shell_route", { route: "#/pro-chart?sym=" + encodeURIComponent(cleanSym) });
+        } else {
+          return;
+        }
+        Promise.resolve(androidRes).catch(function(e) {
+          toast(failLabel + "：" + errMsg(e));
+        });
+      } else {
+        if (typeof cur.openWindow !== "function") return;
+        Promise.resolve(cur.openWindow(newWin ? "pro-chart-new" : "pro-chart", cleanSym)).catch(function(e) {
+          toast(failLabel + "：" + errMsg(e));
+        });
+      }
+    } catch (e) {
+      toast(failLabel + "：" + errMsg(e));
+    }
+  }
+
+  function ensureSoloProChartBtn() {
+    if (soloView !== "chart" || !getNative()) return;
+    if (document.getElementById("wr-solo-pro-chart")) return;
+    var right = document.querySelector("#wr-solo-bar .wr-solo-right");
+    if (!right) return;
+    var proBtn = document.createElement("button");
+    proBtn.type = "button";
+    proBtn.id = "wr-solo-pro-chart";
+    proBtn.className = "wr-solo-btn";
+    proBtn.textContent = "📊 Pro Chart";
+    proBtn.title = "於 Pro Chart 專業圖表開啟目前標的";
+    proBtn.addEventListener("click", function() {
+      var curSym = sanitizeSym(typeof window.ACTIVE_SYMBOL === "string" ? window.ACTIVE_SYMBOL : "") || soloSym || "SPY";
+      launchProChart(curSym, false);
+    });
+    var osFsBtn = document.getElementById("wr-solo-os-fs");
+    var showFullBtn = document.getElementById("wr-btn-show-full");
+    if (osFsBtn && osFsBtn.parentNode === right) {
+      right.insertBefore(proBtn, osFsBtn);
+    } else if (showFullBtn && showFullBtn.parentNode === right) {
+      right.insertBefore(proBtn, showFullBtn);
+    } else {
+      right.appendChild(proBtn);
     }
   }
 
@@ -20791,6 +20847,17 @@ bootApp();
       wrap.appendChild(fuBtn);
     }
 
+    var proChartBtn = document.createElement("button");
+    proChartBtn.type = "button";
+    proChartBtn.id = "wr-btn-pro-chart";
+    proChartBtn.className = "wr-hud-btn wr-hud-btn-gold";
+    proChartBtn.textContent = "📊 Pro Chart";
+    proChartBtn.title = "開啟 Pro Chart 專業圖表";
+    proChartBtn.addEventListener("click", function() {
+      launchProChart(getActiveSym(), false);
+    });
+    wrap.appendChild(proChartBtn);
+
     var fsBtn = document.createElement("button");
     fsBtn.type = "button";
     fsBtn.id = "wr-btn-os-fs";
@@ -20852,6 +20919,13 @@ bootApp();
         }
       }
 
+      addItem("📊 開啟 Pro Chart 專業圖表", function() {
+        launchProChart(getActiveSym(), false);
+      });
+      addItem("➕ 新增 Pro Chart 視窗", function() {
+        launchProChart(getActiveSym(), true);
+      });
+      addSep();
       addItem("📈 彈出 K 線圖", function() {
         callOpenWindow("chart", getActiveSym(), "彈出 K 線圖失敗");
       });
@@ -20962,6 +21036,7 @@ bootApp();
     applyDarkShellBg();
     if (soloView) {
       mountSoloBar();
+      ensureSoloProChartBtn();
       ensureSoloOsFsBtn();
     }
     if (soloActive && soloView === "chart") {

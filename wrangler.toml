@@ -1,0 +1,7 @@
+name = "massive-proxy"
+main = "cloudflare_worker.js"
+compatibility_date = "2026-11-28"
+
+[[kv_namespaces]]
+binding = "WARROOM_KV"
+id = "8c31673a065747d3a1baab1e6fa2ed16"
