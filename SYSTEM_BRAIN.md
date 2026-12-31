@@ -273,10 +273,10 @@ flowchart LR
 
 1. **跨模組聯動檢查（單一母本 SSOT）**：
    * 選股、三合一盤中作戰與結算端：`logg1314/qm-screener-auto`（`qm_momentum_screener_v2.4.py` `v2.4.2`、`market_structure.py`、`event_memory.py`、`weekly_stage.py`、`martin_luk.py`、`paper_lab_engine.py` `v3.6`、`combat_session_scan.py`、`replay_backtest_v24.py`、`backtest_gate3_alternatives.py`、`sync_docs_ssot.py`、`daily_qm_screener.yml`、`intraday_combat_sessions.yml`）
-   * 戰情室數據端：`logg1314/us-momentum-daily`（`update_report.py`、`daily_update.yml`、`data/grok_battle_feed.json`、`data/universe_screener.json`、`data/industry_sector_map.json`、`data/report_calls_ledger.json`、`data/gate3_backtest_summary.json`、`data/ticker_cards.json`、`data/signal_ledger.json`、`assets/bgm/playlist.json`）
-   * 戰情室前端：`logg1314/us-momentum-daily/index.html`、`manifest.json`（修改 JS 後須通過 Node `vm.Script` 語法校驗且 0 `alert()` / 0 版權字眼）
+   * 戰情室數據端：`logg1314/us-momentum-daily`（`update_report.py`、`build_universal_wiki.py`、`daily_update.yml`、`wiki_turbo_backfill.yml` 每日 `12:20 HKT` 離峰自動補齊全美股廣東話簡介、`data/grok_battle_feed.json`、`data/universe_screener.json`、`data/ticker_wiki_zh.json`、`data/industry_sector_map.json`、`data/report_calls_ledger.json`、`data/gate3_backtest_summary.json`、`data/ticker_cards.json`、`data/signal_ledger.json`、`assets/bgm/playlist.json`）
+   * 戰情室前端：`logg1314/us-momentum-daily/index.html`、`manifest.json`（Tab 03 自選 Screener 支援廣東話業務關鍵字搜尋＋`📖 粵語簡介`覆蓋率＋滑鼠提示；修改 JS 後須通過 Node `vm.Script` 語法校驗且 0 `alert()` / 0 版權字眼）
    * 即時代理與 ET 分發：`cloudflare_worker.js`（選配：設 `env.GH_DISPATCH_TOKEN` 即可啟用美東準時排程分發）
-   * 傻瓜一鍵版 Colab 研究室（`"cellView": "form"`，全隱藏程式碼）：`notebooks/08_Trader_Coach_Lab.ipynb`（Drive ID：`15d5K0BZApIjo_ZluIzx5Pb6OwWPsoPE_`，含週末真大牛股 vs 假突破盲測 K 線圖卡 PDF 生成器）與 `notebooks/09_Ticker_Cantonese_Wiki_Builder.ipynb`（Drive ID：`1bTdvktxACetW38vBX3AdWWYJ0A7BfUXc`，廣東話公司簡介一鍵補齊器）
+   * 傻瓜一鍵版 Colab 研究室（`"cellView": "form"`，全隱藏程式碼）：`notebooks/08_Trader_Coach_Lab.ipynb`（Drive ID：`15d5K0BZApIjo_ZluIzx5Pb6OwWPsoPE_`，含週末真大牛股 vs 假突破盲測 K 線圖卡 PDF 生成器）與 `notebooks/09_Ticker_Cantonese_Wiki_Builder.ipynb`（Drive ID：`1bTdvktxACetW38vBX3AdWWYJ0A7BfUXc`，已升級 6x 平行批次後備版）
 2. **文件與 Colab 單一真相自動同步**：只修改母本 `qm-screener-auto/SYSTEM_BRAIN.md`，完成後執行 `python3 sync_docs_ssot.py --sync-drive` 自動同步 `us-momentum-daily` 與 Google Drive（保留原 File ID；三份子說明書由正則單一替換 SSOT V6.4.1 提示橫額，並同步原位更新雲端 Colab `08` 與 `09`）。
 3. **雙對話線協作**：系統開發線負責引擎、Actions、前端 UI 與 `SYSTEM_BRAIN.md` 維護；實盤覆盤可直接用網站 Tab 05 `🩺 富途／IB 交割單一鍵體檢艙` 或週末用 Colab `08_Trader_Coach_Lab.ipynb`，避免情緒化改參數。
 4. **V6.0–V6.4.1 戰情升級與系統改動鐵律（審計員準則）**：

@@ -4900,62 +4900,81 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
     if not API_KEY:
         return meta
 
-    # Pass 2: Refresh missing Massive details & queue stub intros (100/run on paid OpenRouter, 45/run on free)
-    intro_cap = 100 if is_paid_openrouter_active() else 45
+    # Pass 2: Refresh missing Massive details concurrently & queue stub intros (150/run on paid OpenRouter, 45/run on free)
+    intro_cap = 150 if is_paid_openrouter_active() else 45
     gemini_queue = []
     sic_fallback = {}
     desc_en_map = {}
-    ref_cnt = 0
+    ref_targets = []
+    for tk in ordered_tickers:
+        if len(ref_targets) >= intro_cap:
+            break
+        entry = meta[tk]
+        is_stub = _is_stub_zh(entry.get("desc_zh"), entry.get("name"), entry.get("desc_src"))
+        wants_gemini = is_stub
+        has_cached_desc = bool(entry.get("desc_en"))
+        needs_ref = (entry.get("mcap_usd") is None) or (not entry.get("domain")) or (wants_gemini and not has_cached_desc)
+        if needs_ref:
+            ref_targets.append(tk)
+
+    ref_results = {}
+    if ref_targets:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _fetch_ref_one(sym):
+            try:
+                url = f"{BASE_URL}/v3/reference/tickers/{urllib.parse.quote(sym)}?apiKey={API_KEY}"
+                return sym, (http_json(url, timeout=15).get("results") or {})
+            except Exception:
+                return sym, {}
+
+        with ThreadPoolExecutor(max_workers=8) as _ref_ex:
+            for sym, res in _ref_ex.map(_fetch_ref_one, ref_targets):
+                if isinstance(res, dict) and res:
+                    ref_results[sym] = res
+
     pe_cnt = 0
     refreshed_syms = set()
     for tk in ordered_tickers:
         entry = meta[tk]
         is_stub = _is_stub_zh(entry.get("desc_zh"), entry.get("name"), entry.get("desc_src"))
         wants_gemini = is_stub and (len(gemini_queue) < intro_cap)
-        has_cached_desc = bool(entry.get("desc_en"))
-        needs_ref = (entry.get("mcap_usd") is None) or (not entry.get("domain")) or (wants_gemini and not has_cached_desc)
-        if needs_ref and ref_cnt < intro_cap:
-            try:
-                url = f"{BASE_URL}/v3/reference/tickers/{urllib.parse.quote(tk)}?apiKey={API_KEY}"
-                res = http_json(url).get("results") or {}
-            except Exception:
-                res = {}
-            if res:
-                ref_cnt += 1
-                refreshed_syms.add(tk)
-                mcap = res.get("market_cap")
-                if mcap is not None:
-                    try:
-                        mv = float(mcap)
-                        if math.isfinite(mv) and mv > 0:
-                            entry["mcap_usd"] = round(mv, 0)
-                    except (TypeError, ValueError):
-                        pass
-                res_name = str(res.get("name") or "").strip()
-                if res_name:
-                    entry["name"] = res_name
-                res_dom = _extract_domain(res.get("homepage_url") or "")
-                if res_dom:
-                    entry["domain"] = res_dom
-                sic = str(res.get("sic_description") or "").strip()
-                desc_en = str(res.get("description") or "").strip()[:360]
-                if desc_en:
-                    desc_en_map[tk] = desc_en[:180]
-                if sic:
-                    sic_fallback[tk] = sic
-                    if not entry.get("industry"):
-                        sec_lbl, _ = map_sic_to_sector_etf(sic.upper())
-                        if sec_lbl != "美股普通股":
-                            entry["industry"] = sec_lbl
-                if wants_gemini and (desc_en or sic or entry.get("name")):
-                    gemini_queue.append({
-                        "ticker": tk,
-                        "name": entry["name"],
-                        "industry": entry.get("industry", ""),
-                        "sub_industry": entry.get("sub_industry", ""),
-                        "sic": sic,
-                        "description": desc_en,
-                    })
+        res = ref_results.get(tk) or {}
+        if res:
+            refreshed_syms.add(tk)
+            mcap = res.get("market_cap")
+            if mcap is not None:
+                try:
+                    mv = float(mcap)
+                    if math.isfinite(mv) and mv > 0:
+                        entry["mcap_usd"] = round(mv, 0)
+                except (TypeError, ValueError):
+                    pass
+            res_name = str(res.get("name") or "").strip()
+            if res_name:
+                entry["name"] = res_name
+            res_dom = _extract_domain(res.get("homepage_url") or "")
+            if res_dom:
+                entry["domain"] = res_dom
+            sic = str(res.get("sic_description") or "").strip()
+            desc_en = str(res.get("description") or "").strip()[:360]
+            if desc_en:
+                desc_en_map[tk] = desc_en[:180]
+            if sic:
+                sic_fallback[tk] = sic
+                if not entry.get("industry"):
+                    sec_lbl, _ = map_sic_to_sector_etf(sic.upper())
+                    if sec_lbl != "美股普通股":
+                        entry["industry"] = sec_lbl
+            if wants_gemini and (desc_en or sic or entry.get("name")):
+                gemini_queue.append({
+                    "ticker": tk,
+                    "name": entry["name"],
+                    "industry": entry.get("industry", ""),
+                    "sub_industry": entry.get("sub_industry", ""),
+                    "sic": sic,
+                    "description": desc_en,
+                })
         elif wants_gemini and (entry.get("name") or entry.get("industry") or entry.get("desc_en")):
             gemini_queue.append({
                 "ticker": tk,
@@ -4975,7 +4994,7 @@ def fetch_and_update_ticker_meta(tickers, existing_meta, screener_data=None, wik
             if pe_dates:
                 entry["past_earnings"] = _merge_iso_dates(entry.get("past_earnings"), pe_dates)
 
-    # Pass 3: Batch generate Cantonese intros (4x25=100 on paid OpenRouter, 3x15=45 on free)
+    # Pass 3: Batch generate Cantonese intros (10x15=150 on paid OpenRouter, 3x15=45 on free)
     if gemini_queue and has_llm_key():
         generated = _batch_generate_cantonese_intros(gemini_queue[:intro_cap])
         for sym, zh in generated.items():
@@ -5763,8 +5782,12 @@ def _v63_enrich_row_meta(row, cand_map, ticker_meta, wiki_tickers, ind_sec_map, 
         row[1] = str(cm_row.get("Company_Name") or tm_row.get("name") or wk_row.get("n") or "")[:36]
     if not row[2] and isinstance(im, list) and len(im) >= 1:
         row[2] = str(im[0] or "")
+    if not row[2]:
+        row[2] = str(tm_row.get("industry") or wk_row.get("s") or "")
     if not row[3] and isinstance(im, list) and len(im) >= 2:
         row[3] = str(im[1] or "")
+    if not row[3]:
+        row[3] = str(tm_row.get("sub_industry") or wk_row.get("sub") or "")
     if not row[37]:
         row[37] = str(cm_row.get("Primary_Track") or cm_row.get("Tight_Pattern") or "")
     if row[38] is None:
@@ -6841,11 +6864,42 @@ def main():
     for t in universe_tickers:
         _push_meta_target(t)
 
+    core_meta_keys = set(meta_seen) | set(existing_meta.keys())
+
+    # 6. Missing-wiki stocks from universe_screener.json (sorted by 20D dollar volume desc, max 150/run)
+    try:
+        _uni_q = load_json_safe(UNIVERSE_SCREENER_FILE, {})
+        if isinstance(_uni_q, dict) and isinstance(_uni_q.get("rows"), list):
+            _u_cols = _uni_q.get("cols") or []
+            _tk_i = _u_cols.index("tk") if "tk" in _u_cols else 0
+            _dv_i = _u_cols.index("dvol") if "dvol" in _u_cols else -1
+            def _u_dv(row):
+                if _dv_i < 0 or not isinstance(row, list) or _dv_i >= len(row) or row[_dv_i] is None:
+                    return 0.0
+                try:
+                    return float(row[_dv_i])
+                except (TypeError, ValueError):
+                    return 0.0
+            _wk_cur = wiki_data["tickers"]
+            _queued_u = 0
+            for _row in sorted(_uni_q["rows"], key=lambda a: -_u_dv(a)):
+                if _queued_u >= 150:
+                    break
+                if not isinstance(_row, list) or _tk_i >= len(_row):
+                    continue
+                _sym = str(_row[_tk_i] or "").strip().upper()
+                if not _sym or _sym in meta_seen or _sym in _FUTURES_SKIP_SET:
+                    continue
+                _w_ent = _wk_cur.get(_sym) if isinstance(_wk_cur.get(_sym), dict) else {}
+                if _is_stub_zh(_w_ent.get("zh"), _w_ent.get("n") or _sym, _w_ent.get("src") or ""):
+                    _push_meta_target(_sym)
+                    _queued_u += 1
+    except Exception as _uq_exc:
+        print(f"WARN [Wiki queue from universe_screener]: {_uq_exc}")
+
     ticker_meta = fetch_and_update_ticker_meta(
         meta_targets, existing_meta, screener_data=screener_data, wiki_data=wiki_data
     )
-    with open(TICKER_META_FILE, "w", encoding="utf-8") as f:
-        json.dump(ticker_meta, f, ensure_ascii=False, separators=(",", ":"))
 
     wiki_tickers_map = wiki_data["tickers"]
     wiki_added = 0
@@ -6876,6 +6930,36 @@ def main():
         with open(TICKER_WIKI_FILE, "w", encoding="utf-8") as f:
             json.dump(wiki_data, f, ensure_ascii=False, separators=(",", ":"))
         print(f"Persisted {wiki_added} AI Cantonese intros into ticker_wiki_zh.json (total={len(wiki_tickers_map)}).")
+        if os.path.exists(UNIVERSE_SCREENER_FILE):
+            try:
+                _uni_enr = load_json_safe(UNIVERSE_SCREENER_FILE, None)
+                if isinstance(_uni_enr, dict) and isinstance(_uni_enr.get("rows"), list):
+                    _enr_cnt = 0
+                    for _row in _uni_enr["rows"]:
+                        if not isinstance(_row, list) or len(_row) < 4:
+                            continue
+                        _wk_e = wiki_tickers_map.get(str(_row[0] or "").strip().upper())
+                        if not isinstance(_wk_e, dict):
+                            continue
+                        _ch = False
+                        if not str(_row[1] or "").strip() and str(_wk_e.get("n") or "").strip():
+                            _row[1] = str(_wk_e["n"]).strip()[:36]; _ch = True
+                        if not str(_row[2] or "").strip() and str(_wk_e.get("s") or "").strip():
+                            _row[2] = str(_wk_e["s"]).strip(); _ch = True
+                        if not str(_row[3] or "").strip() and str(_wk_e.get("sub") or "").strip():
+                            _row[3] = str(_wk_e["sub"]).strip(); _ch = True
+                        if _ch:
+                            _enr_cnt += 1
+                    if _enr_cnt > 0:
+                        with open(UNIVERSE_SCREENER_FILE, "w", encoding="utf-8") as f:
+                            json.dump(_uni_enr, f, ensure_ascii=False, separators=(",", ":"))
+            except Exception as _ue_exc:
+                print(f"WARN [Universe enrich from wiki]: {_ue_exc}")
+
+    # Keep data/ticker_meta.json scoped strictly to core watched tickers (never bloat with 2,500+ rows)
+    core_ticker_meta = {k: v for k, v in ticker_meta.items() if k in core_meta_keys}
+    with open(TICKER_META_FILE, "w", encoding="utf-8") as f:
+        json.dump(core_ticker_meta, f, ensure_ascii=False, separators=(",", ":"))
 
     summary_out["llm_telemetry"] = {
         "provider": _LLM_STATS["provider"],

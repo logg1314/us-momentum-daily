@@ -1,0 +1,89 @@
+name: Universal Cantonese Ticker Wiki Turbo Backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Backfill scope (active_universe = Tab 03 2,454 stocks; all_us = full 5,621 map)"
+        required: false
+        default: active_universe
+        type: choice
+        options:
+          - active_universe
+          - all_us
+      max_tickers:
+        description: "Maximum missing tickers to enrich in this run"
+        required: false
+        default: "2000"
+        type: string
+      max_cost_usd:
+        description: "Safety USD cap for OpenRouter calls in this run"
+        required: false
+        default: "0.35"
+        type: string
+  schedule:
+    - cron: "20 4 * * *" # 每日 12:20 HKT 離峰自動掃尾（補齊剩餘細價股與新上市美股；補完後 2 秒結束、$0）
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-war-room-update
+  cancel-in-progress: false
+
+jobs:
+  turbo-wiki-backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install optional yfinance fallback
+        run: pip install -q yfinance
+
+      - name: Run parallel Cantonese wiki backfill
+        env:
+          PYTHONUNBUFFERED: "1"
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          EVENT_NAME: ${{ github.event_name }}
+          IN_SCOPE: ${{ inputs.scope }}
+          IN_MAX_TICKERS: ${{ inputs.max_tickers }}
+          IN_MAX_COST: ${{ inputs.max_cost_usd }}
+        run: |
+          if [ "${EVENT_NAME}" = "schedule" ]; then
+            SCOPE="all_us"
+            MAX_TICKERS="600"
+            MAX_COST="0.12"
+          else
+            SCOPE="${IN_SCOPE:-active_universe}"
+            MAX_TICKERS="${IN_MAX_TICKERS:-2000}"
+            MAX_COST="${IN_MAX_COST:-0.35}"
+          fi
+          python build_universal_wiki.py \
+            --scope "${SCOPE}" \
+            --max-tickers "${MAX_TICKERS}" \
+            --max-cost-usd "${MAX_COST}" \
+            --out-wiki /tmp/wiki_turbo_out.json
+
+      - name: Conflict-free rebase, merge and push
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -- data/
+          git pull --rebase origin main
+          python build_universal_wiki.py --merge-from /tmp/wiki_turbo_out.json
+          git add data/ticker_wiki_zh.json data/universe_screener.json
+          if git diff --staged --quiet; then
+            echo "No new wiki changes to commit."
+          else
+            git commit -m "data(wiki): turbo backfill Cantonese ticker wiki ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git push origin main
+          fi

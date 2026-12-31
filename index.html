@@ -2820,7 +2820,7 @@
                   <option value="">全部行業</option>
                 </select>
               </div>
-              <input id="v63-f-q" type="text" placeholder="搜尋代號 / 公司 / 行業..." class="hud-input w-full px-2 py-0.5 rounded-[2px] text-[11px]" />
+              <input id="v63-f-q" type="text" placeholder="搜尋代號 / 公司 / 行業 / 廣東話業務（如：核電、防毒、光纖）..." class="hud-input w-full px-2 py-0.5 rounded-[2px] text-[11px]" />
             </div>
           </div>
 
@@ -4311,7 +4311,7 @@ function updateChartRelAndEarningsBadges(symbol, bars, scrRow, ptTrade) {
     }
   }
   var tMeta = TICKER_META[symbol] || {};
-  var rawMcap = tMeta.mcap_usd || (scrRow && (scrRow.Market_Cap || scrRow.MarketCap || (scrRow.Market_Cap_B ? Number(scrRow.Market_Cap_B) * 1e9 : (scrRow.MarketCap_B ? Number(scrRow.MarketCap_B) * 1e9 : 0)))) || 0;
+  var rawMcap = tMeta.mcap_usd || (typeof getTickerProfile === "function" ? getTickerProfile(symbol).mcap_usd : 0) || (scrRow && (scrRow.Market_Cap || scrRow.MarketCap || (scrRow.Market_Cap_B ? Number(scrRow.Market_Cap_B) * 1e9 : (scrRow.MarketCap_B ? Number(scrRow.MarketCap_B) * 1e9 : 0)))) || 0;
   var mcapInfo = fmtMarketCapInfo(rawMcap);
   var tMcapV = document.getElementById("tile-mcap-val"), tMcapS = document.getElementById("tile-mcap-sub");
   if (tMcapV) {
@@ -12691,7 +12691,7 @@ function finalizeBoot(dataObj, isLive) {
   fetch("./data/paper_trade.json?t=" + Date.now(), { cache: "no-store" }).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){PAPER_DATA=j;renderVerdict30sCard();if(window.g08RefreshAsyncData)window.g08RefreshAsyncData();}}).catch(function(){});
   fetch("./data/screener.json?t=" + Date.now(), { cache: "no-store" }).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){SCREENER_DATA=j;renderWatchlist();renderVerdict30sCard();if(window.g08RefreshAsyncData)window.g08RefreshAsyncData();}}).catch(function(){});
   fetch("./data/ticker_meta.json?t=" + Date.now(), { cache: "no-store" }).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){TICKER_META=j;if(LAST_BARS.length){var _sr=findScreenerCandidate(ACTIVE_SYMBOL),_pt=findPaperTrade(ACTIVE_SYMBOL);updateChartRelAndEarningsBadges(ACTIVE_SYMBOL,LAST_BARS,_sr,_pt);if(window.refreshChartEventMarkers)window.refreshChartEventMarkers(ACTIVE_SYMBOL,LAST_BARS,_sr,_pt);}}}).catch(function(){});
-  fetch("./data/ticker_wiki_zh.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now())).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){window.TICKER_WIKI=(j.tickers&&typeof j.tickers==="object")?j.tickers:j;if(LAST_BARS.length){var _sr=findScreenerCandidate(ACTIVE_SYMBOL),_pt=findPaperTrade(ACTIVE_SYMBOL);updateChartRelAndEarningsBadges(ACTIVE_SYMBOL,LAST_BARS,_sr,_pt);if(window.refreshChartEventMarkers)window.refreshChartEventMarkers(ACTIVE_SYMBOL,LAST_BARS,_sr,_pt);}}}).catch(function(){});
+  fetch("./data/ticker_wiki_zh.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now())).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){window.TICKER_WIKI=(j.tickers&&typeof j.tickers==="object")?j.tickers:j;if(window.v63RefreshUniWiki)window.v63RefreshUniWiki();if(LAST_BARS.length){var _sr=findScreenerCandidate(ACTIVE_SYMBOL),_pt=findPaperTrade(ACTIVE_SYMBOL);updateChartRelAndEarningsBadges(ACTIVE_SYMBOL,LAST_BARS,_sr,_pt);if(window.refreshChartEventMarkers)window.refreshChartEventMarkers(ACTIVE_SYMBOL,LAST_BARS,_sr,_pt);}}}).catch(function(){});
   if (isUsMarketHoursNow()) setLivePolling(true);
   if (savedPrefs && savedPrefs.tab && savedPrefs.tab !== "equities") switchMainTab(savedPrefs.tab);
   renderCandlestick("SPY", ACTIVE_TF || "1D");
@@ -16081,6 +16081,8 @@ bootApp();
     if (typeof TICKER_META !== "undefined" && TICKER_META && TICKER_META[su]) {
       hints.push(TICKER_META[su].industry, TICKER_META[su].sub_industry);
     }
+    var _wkMap = (window.TICKER_WIKI && window.TICKER_WIKI.tickers) ? window.TICKER_WIKI.tickers : window.TICKER_WIKI;
+    if (_wkMap && _wkMap[su]) hints.push(_wkMap[su].s, _wkMap[su].sub);
     var blob = hints.filter(Boolean).join(" ").toLowerCase();
     if (!blob) return "XLK";
     var keys = Object.keys(IND_TO_SECTOR_ETF);
@@ -17352,6 +17354,13 @@ bootApp();
     });
   }
 
+  function _uniWikiEntry(tk) {
+    var root = window.TICKER_WIKI;
+    if (!root || typeof root !== "object") return null;
+    var map = (root.tickers && typeof root.tickers === "object") ? root.tickers : root;
+    return map[tk] || null;
+  }
+
   function applyUniFilters() {
     if (!UNI_ROWS.length) { renderUniTable(); return; }
     var rsMin = parseOptNum("v63-f-rs-min"), rsMax = parseOptNum("v63-f-rs-max");
@@ -17368,7 +17377,7 @@ bootApp();
     var dvmMin = parseOptNum("v63-f-dvm-min");
     var sec = (document.getElementById("v63-f-sec") || {}).value || "";
     var ind = (document.getElementById("v63-f-ind") || {}).value || "";
-    var q = String((document.getElementById("v63-f-q") || {}).value || "").trim().toUpperCase();
+    var q = String((document.getElementById("v63-f-q") || {}).value || "").trim().toLowerCase();
 
     var chkStk = !!(document.getElementById("v63-chk-stk") || {}).checked;
     var chkS2 = !!(document.getElementById("v63-chk-s2") || {}).checked;
@@ -17405,7 +17414,8 @@ bootApp();
       if (sec && r.sec !== sec) return false;
       if (ind && r.ind !== ind) return false;
       if (q) {
-        var hay = (r.tk + " " + (r.name || "") + " " + (r.ind || "") + " " + (r.sec || "")).toUpperCase();
+        var wkQ = _uniWikiEntry(r.tk);
+        var hay = (r.tk + " " + (r.name || "") + " " + ((wkQ && wkQ.n) || "") + " " + (r.ind || "") + " " + (r.sec || "") + " " + ((wkQ && wkQ.zh) || "")).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       var fs = r._flagSet;
@@ -17488,9 +17498,15 @@ bootApp();
 
     if (sumEl && UNI_DATA) {
       var srcMap = { massive_grouped_252d: "Massive 252D 全市場", screener_ssot: "QM SSOT 全市場", local_candles_fallback: "本機 K 線後備" };
+      var wikiCov = 0;
+      for (var wc = 0; wc < UNI_ROWS.length; wc++) {
+        var wkChk = _uniWikiEntry(UNI_ROWS[wc].tk);
+        if (wkChk && wkChk.zh) wikiCov++;
+      }
       sumEl.innerHTML = '符合 <b class="text-[#E5C158]">' + UNI_FILTERED.length + '</b> / ' + UNI_ROWS.length
         + ' 股 <span class="text-slate-500">· 基準日 ' + escHtml(UNI_DATA.trade_date || "--")
-        + ' · ' + escHtml(srcMap[UNI_DATA.source] || UNI_DATA.source || "") + '</span>';
+        + ' · ' + escHtml(srcMap[UNI_DATA.source] || UNI_DATA.source || "") + '</span>'
+        + ' · <span class="text-emerald-300">📖 粵語簡介 <b>' + wikiCov + '</b>/' + UNI_ROWS.length + '</span>';
     }
     if (pageInfo) pageInfo.textContent = UNI_PAGE + " / " + totalPages;
 
@@ -17500,6 +17516,9 @@ bootApp();
       return;
     }
     tbody.innerHTML = slice.map(function(r) {
+      var wk = _uniWikiEntry(r.tk);
+      var dispName = r.name || (wk && wk.n) || "";
+      var hoverTip = (wk && wk.zh) ? (r.tk + (dispName ? " (" + dispName + ")" : "") + "：" + wk.zh) : (dispName || r.tk);
       var locked = r.tk === curSym;
       var d20Cls = r.d_s20 === null ? "text-slate-500" : (Math.abs(r.d_s20) <= 2.5 ? "text-emerald-300 font-bold" : (r.d_s20 > 12 ? "text-rose-300" : "text-slate-200"));
       var mrD5 = r.mrank_d5;
@@ -17507,7 +17526,7 @@ bootApp();
       var rsCls = (r.rs || 0) >= 90 ? "text-[#E5C158] font-extrabold" : ((r.rs || 0) >= 80 ? "text-emerald-300 font-bold" : "text-slate-300");
       var vcpCls = (r.vcp || 0) >= 75 ? "text-purple-200 font-extrabold" : ((r.vcp || 0) >= 60 ? "text-purple-300/90" : "text-slate-400");
       return '<tr class="v63-uni-row target-card cursor-pointer' + (locked ? " target-locked" : "") + '" data-sym="' + escHtml(r.tk) + '" data-card-sym="' + escHtml(r.tk) + '">'
-        + '<td class="v63-sticky-col"><div class="font-extrabold text-white">' + escHtml(r.tk) + '</div><div class="text-[9px] text-slate-400 max-w-[96px] truncate">' + escHtml(r.name || "") + '</div></td>'
+        + '<td class="v63-sticky-col" title="' + escHtml(hoverTip) + '"><div class="font-extrabold text-white">' + escHtml(r.tk) + '</div><div class="text-[9px] text-slate-400 max-w-[96px] truncate">' + escHtml(dispName) + '</div></td>'
         + '<td class="text-slate-300 max-w-[110px] truncate" title="' + escHtml((r.sec || "") + " / " + (r.ind || "")) + '">' + escHtml(r.ind || r.sec || "--") + '</td>'
         + '<td class="text-slate-100 font-bold">$' + fmtNum(r.px, 2) + '</td>'
         + '<td class="' + ((r.r1 || 0) >= 0 ? "text-emerald-400" : "text-rose-400") + ' font-bold">' + fmtSigned(r.r1, 2, "%") + '</td>'
@@ -17543,6 +17562,10 @@ bootApp();
       th.textContent = baseLbl + (k === UNI_SORT_KEY ? (UNI_SORT_DIR < 0 ? " ▼" : " ▲") : "");
     });
   }
+
+  window.v63RefreshUniWiki = function() {
+    if (UNI_DATA) renderUniTable();
+  };
 
   function selectUniSymbol(sym) {
     var r = window.V63_UNI_ROW_MAP[String(sym || "").toUpperCase()];
