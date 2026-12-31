@@ -19830,6 +19830,12 @@ bootApp();
 <!-- P1_WARROOM_APP_HOOKS_START -->
 <style id="wr-app-hooks-style">
   .wr-hidden { display: none !important; }
+  html.wr-solo-html,
+  html.wr-app-html,
+  body.wr-solo-mode,
+  body.wr-app-mode {
+    background-color: #070C09 !important;
+  }
 
   /* Offline / Stale Cache Tactical Pill */
   #warroom-offline-pill,
@@ -19925,6 +19931,14 @@ bootApp();
     border-color: #243B2E;
     color: #E5C158;
   }
+  .wr-menu-item-danger {
+    color: #fca5a5;
+  }
+  .wr-menu-item-danger:hover {
+    background: rgba(127, 29, 29, 0.42);
+    border-color: #FF2A5F;
+    color: #ffd1dc;
+  }
   .wr-menu-sep {
     height: 1px;
     background: #243B2E;
@@ -19995,6 +20009,16 @@ bootApp();
     background: #182920;
     border-color: #C9A24D;
     color: #E5C158;
+  }
+  #wr-btn-close-solo {
+    background: rgba(36, 26, 8, 0.88);
+    border-color: rgba(201, 162, 77, 0.6);
+    color: #E5C158;
+  }
+  #wr-btn-close-solo:hover {
+    background: rgba(64, 16, 28, 0.92);
+    border-color: #FF2A5F;
+    color: #ffd1dc;
   }
   #wr-solo-refull { display: none; }
   body.wr-solo-mode.wr-solo-chart:not(.fs-chart-active) #wr-solo-refull {
@@ -20110,12 +20134,43 @@ bootApp();
   var soloSym = sanitizeSym(params.get("sym"));
   var fromFieldUnit = String(params.get("from") || "").trim().toLowerCase() === "field-unit";
 
-  var native = (window.WarRoomNative && window.WarRoomNative.isApp) ? window.WarRoomNative : null;
-  var isApp = !!native;
-  var platform = isApp ? String(native.platform || "").trim().toLowerCase() : "";
+  function getNative() {
+    return (window.WarRoomNative && window.WarRoomNative.isApp) ? window.WarRoomNative : null;
+  }
+  function getPlatform() {
+    var n = getNative();
+    return n ? String(n.platform || "").trim().toLowerCase() : "";
+  }
+  function errMsg(e) {
+    return (e && e.message) ? e.message : String(e || "未知錯誤");
+  }
+  function applyDarkShellBg() {
+    var n = getNative();
+    if (!soloView && !n) return;
+    if (document.documentElement) {
+      if (soloView) document.documentElement.classList.add("wr-solo-html");
+      if (n) document.documentElement.classList.add("wr-app-html");
+      document.documentElement.style.backgroundColor = "#070C09";
+    }
+    if (document.body) {
+      if (n) document.body.classList.add("wr-app-mode");
+      document.body.style.backgroundColor = "#070C09";
+    }
+  }
+
+  // Apply dark background immediately in solo or native app mode to prevent white flash
+  if (soloView || getNative()) {
+    applyDarkShellBg();
+  }
 
   var soloActive = !!soloView;
   var bootSettled = false;
+  var bootWatcherStarted = false;
+  var symbolSyncSubscribed = false;
+  var osFsKeydownBound = false;
+  var unloadCleanupBound = false;
+  var chartResizeObserver = null;
+  var chartResizeTimer = null;
   var applyingRemote = false;
   var pendingRemoteSym = "";
   var lastBroadcastSym = "";
@@ -20237,8 +20292,67 @@ bootApp();
     if (el) el.textContent = sym || "";
   }
 
+  function disconnectChartResizeObserver() {
+    if (chartResizeTimer !== null) {
+      clearTimeout(chartResizeTimer);
+      chartResizeTimer = null;
+    }
+    if (chartResizeObserver) {
+      try { chartResizeObserver.disconnect(); } catch (e) {}
+      chartResizeObserver = null;
+    }
+  }
+
+  function scheduleChartResize() {
+    if (!soloActive || soloView !== "chart") return;
+    if (chartResizeTimer !== null) clearTimeout(chartResizeTimer);
+    chartResizeTimer = setTimeout(function() {
+      chartResizeTimer = null;
+      if (!soloActive || soloView !== "chart") return;
+      if (typeof window.resizeCharts === "function") {
+        try { window.resizeCharts(); } catch (e) {}
+      }
+    }, 60);
+  }
+
+  function attachChartResizeObserver() {
+    if (!soloActive || soloView !== "chart") return;
+    if (typeof ResizeObserver !== "function") return;
+    if (chartResizeObserver) return;
+    var targets = [];
+    var sec = document.getElementById("shared-chart-section");
+    var stage = document.getElementById("chart-stage");
+    if (sec) targets.push(sec);
+    if (stage && stage !== sec) targets.push(stage);
+    if (!targets.length) return;
+    try {
+      chartResizeObserver = new ResizeObserver(function() {
+        scheduleChartResize();
+      });
+      for (var i = 0; i < targets.length; i++) {
+        chartResizeObserver.observe(targets[i]);
+      }
+      scheduleChartResize();
+    } catch (e) {
+      chartResizeObserver = null;
+    }
+  }
+
+  function ensureUnloadCleanup() {
+    if (unloadCleanupBound) return;
+    unloadCleanupBound = true;
+    window.addEventListener("beforeunload", function() {
+      clearTimeout(broadcastTimer);
+      disconnectChartResizeObserver();
+      if (typeof window._wrUnbindSymbolSelect === "function") {
+        try { window._wrUnbindSymbolSelect(); } catch (e) {}
+      }
+    });
+  }
+
   function applyRemoteSymbol(sym) {
-    var clean = sanitizeSym(sym);
+    var raw = (sym && typeof sym === "object") ? sym.symbol : sym;
+    var clean = sanitizeSym(raw);
     if (!clean) return;
     if (!bootSettled || typeof window.renderCandlestick !== "function") {
       pendingRemoteSym = clean;
@@ -20250,6 +20364,7 @@ bootApp();
     try {
       window.renderCandlestick(clean, tf);
       updateSoloSymLabel(clean);
+      scheduleChartResize();
     } catch (e) {
       toast("切換標的失敗：" + clean);
     } finally {
@@ -20258,25 +20373,28 @@ bootApp();
   }
 
   function scheduleBroadcastSymbol(sym) {
-    if (!isApp || platform === "android" || (soloActive && soloView === "chart")) return;
-    if (!native || typeof native.broadcastSymbol !== "function") return;
+    var n = getNative();
+    if (!n || getPlatform() === "android" || (soloActive && soloView === "chart")) return;
+    if (typeof n.broadcastSymbol !== "function") return;
     if (applyingRemote || !bootSettled) return;
     var clean = sanitizeSym(sym);
     if (!clean) return;
     clearTimeout(broadcastTimer);
     broadcastTimer = setTimeout(function() {
+      var cur = getNative();
+      if (!cur || typeof cur.broadcastSymbol !== "function") return;
       var now = Date.now();
       if (clean === lastBroadcastSym && (now - lastBroadcastAt) < 1200) return;
       lastBroadcastSym = clean;
       lastBroadcastAt = now;
       try {
-        Promise.resolve(native.broadcastSymbol(clean)).catch(function() {});
+        Promise.resolve(cur.broadcastSymbol(clean)).catch(function() {});
       } catch (e) {}
     }, 120);
   }
 
   function wrapRenderCandlestick() {
-    if ((!isApp && soloView !== "chart") || typeof window.renderCandlestick !== "function") return;
+    if ((!getNative() && soloView !== "chart") || typeof window.renderCandlestick !== "function") return;
     if (window.renderCandlestick._wrWrapped) return;
     var origRender = window.renderCandlestick;
     var wrappedRender = function(symbol, tfOverride, silentRefresh) {
@@ -20296,8 +20414,14 @@ bootApp();
 
   function exitSoloMode() {
     soloActive = false;
+    disconnectChartResizeObserver();
+    if (document.documentElement) {
+      document.documentElement.classList.remove("wr-solo-html");
+      if (!getNative()) document.documentElement.style.backgroundColor = "";
+    }
     if (document.body) {
       document.body.classList.remove("wr-solo-mode", "wr-solo-screener", "wr-solo-trade-doctor", "wr-solo-chart");
+      if (!getNative()) document.body.style.backgroundColor = "";
     }
     var bar = document.getElementById("wr-solo-bar");
     if (bar) bar.classList.add("wr-hidden");
@@ -20319,6 +20443,7 @@ bootApp();
 
   function mountSoloBar() {
     if (!soloView || !document.body || document.getElementById("wr-solo-bar")) return;
+    applyDarkShellBg();
     document.body.classList.add("wr-solo-mode", "wr-solo-" + soloView);
     var gate = document.getElementById("blast-gate-overlay");
     if (gate) gate.classList.add("gate-done");
@@ -20360,6 +20485,7 @@ bootApp();
       refullBtn.textContent = "⛶ 填滿圖表";
       refullBtn.addEventListener("click", function() {
         if (typeof window.setChartFullscreen === "function") window.setChartFullscreen(true);
+        scheduleChartResize();
       });
       right.appendChild(refullBtn);
     }
@@ -20371,6 +20497,28 @@ bootApp();
     fullBtn.textContent = "顯示完整介面";
     fullBtn.addEventListener("click", exitSoloMode);
     right.appendChild(fullBtn);
+
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.id = "wr-btn-close-solo";
+    closeBtn.className = "wr-solo-btn";
+    closeBtn.textContent = "✕ 關閉視窗";
+    closeBtn.title = "關閉此獨立視窗";
+    closeBtn.addEventListener("click", function() {
+      var cur = getNative();
+      if (cur && typeof cur.closeWindow === "function") {
+        try {
+          Promise.resolve(cur.closeWindow()).catch(function(e) {
+            toast("關閉視窗失敗：" + errMsg(e));
+          });
+        } catch (e) {
+          toast("關閉視窗失敗：" + errMsg(e));
+        }
+        return;
+      }
+      try { window.close(); } catch (e) {}
+    });
+    right.appendChild(closeBtn);
 
     bar.appendChild(left);
     bar.appendChild(right);
@@ -20385,13 +20533,16 @@ bootApp();
     } else if (soloView === "trade-doctor") {
       if (typeof window.switchMainTab === "function") window.switchMainTab("combat");
     } else if (soloView === "chart") {
+      attachChartResizeObserver();
       var targetSym = pendingRemoteSym || soloSym || getActiveSym();
-      pendingRemoteSym = "";
+      var rendered = false;
       applyingRemote = true;
       try {
         if (typeof window.renderCandlestick === "function") {
+          pendingRemoteSym = "";
           window.renderCandlestick(targetSym, "1D");
           updateSoloSymLabel(targetSym);
+          rendered = true;
         }
         if (typeof window.setChartFullscreen === "function") {
           window.setChartFullscreen(true);
@@ -20399,6 +20550,10 @@ bootApp();
       } finally {
         applyingRemote = false;
       }
+      if (!rendered && targetSym) {
+        pendingRemoteSym = targetSym;
+      }
+      scheduleChartResize();
       if (typeof window.resizeCharts === "function") {
         setTimeout(window.resizeCharts, 180);
       }
@@ -20406,6 +20561,8 @@ bootApp();
   }
 
   function waitForBootComplete() {
+    if (bootWatcherStarted || bootSettled) return;
+    bootWatcherStarted = true;
     var attempts = 0;
     var maxAttempts = 250; // ~20s
     function tick() {
@@ -20417,6 +20574,7 @@ bootApp();
         && typeof window.switchMainTab === "function";
       if (ready || attempts >= maxAttempts) {
         setTimeout(function() {
+          wrapRenderCandlestick();
           if (soloActive) applySoloAfterBoot();
           setTimeout(function() {
             bootSettled = true;
@@ -20435,15 +20593,17 @@ bootApp();
   }
 
   function mountNativeControls() {
-    if (!isApp) return;
+    var n = getNative();
+    if (!n) return;
     var moreBtn = document.getElementById("btn-more-menu");
     if (!moreBtn || !moreBtn.parentNode || document.getElementById("wr-native-controls")) return;
 
+    var plat = getPlatform();
     var wrap = document.createElement("span");
     wrap.id = "wr-native-controls";
 
-    var showFieldUnit = (platform === "android" || fromFieldUnit);
-    if (showFieldUnit && typeof native.goFieldUnit === "function") {
+    var showFieldUnit = (plat === "android" || fromFieldUnit);
+    if (showFieldUnit && typeof n.goFieldUnit === "function") {
       var fuBtn = document.createElement("button");
       fuBtn.type = "button";
       fuBtn.id = "wr-btn-field-unit";
@@ -20451,8 +20611,10 @@ bootApp();
       fuBtn.textContent = "📱 Field Unit";
       fuBtn.title = "返回 08 Field Unit 手機指揮介面";
       fuBtn.addEventListener("click", function() {
+        var cur = getNative();
+        if (!cur || typeof cur.goFieldUnit !== "function") return;
         try {
-          Promise.resolve(native.goFieldUnit()).catch(function() {});
+          Promise.resolve(cur.goFieldUnit()).catch(function() {});
         } catch (e) {}
       });
       wrap.appendChild(fuBtn);
@@ -20463,22 +20625,24 @@ bootApp();
     fsBtn.id = "wr-btn-os-fs";
     fsBtn.className = "wr-hud-btn";
     fsBtn.textContent = "⛶ 全屏";
-    fsBtn.title = (platform === "android") ? "切換全屏沉浸模式" : "切換視窗無邊框全屏 (F11)";
+    fsBtn.title = (plat === "android") ? "切換全屏沉浸模式" : "切換視窗無邊框全屏 (F11)";
     function triggerOsFullscreen() {
-      if (platform === "android") {
+      var cur = getNative();
+      if (!cur) return;
+      if (getPlatform() === "android") {
         immersiveOn = !immersiveOn;
         try {
-          if (typeof native.setImmersive === "function") native.setImmersive(immersiveOn);
+          if (typeof cur.setImmersive === "function") cur.setImmersive(immersiveOn);
         } catch (e) {}
         try {
-          if (typeof native.toggleFullscreen === "function") {
-            Promise.resolve(native.toggleFullscreen()).catch(function() {});
+          if (typeof cur.toggleFullscreen === "function") {
+            Promise.resolve(cur.toggleFullscreen()).catch(function() {});
           }
         } catch (e) {}
         fsBtn.textContent = immersiveOn ? "⛶ 退出" : "⛶ 全屏";
-      } else if (typeof native.toggleFullscreen === "function") {
+      } else if (typeof cur.toggleFullscreen === "function") {
         try {
-          Promise.resolve(native.toggleFullscreen()).then(function(isFs) {
+          Promise.resolve(cur.toggleFullscreen()).then(function(isFs) {
             if (typeof isFs === "boolean") fsBtn.textContent = isFs ? "⛶ 退出" : "⛶ 全屏";
           }).catch(function() {});
         } catch (e) {}
@@ -20487,13 +20651,16 @@ bootApp();
     fsBtn.addEventListener("click", triggerOsFullscreen);
     wrap.appendChild(fsBtn);
 
-    if (platform !== "android") {
-      document.addEventListener("keydown", function(ev) {
-        if (ev.key === "F11") {
-          ev.preventDefault();
-          triggerOsFullscreen();
-        }
-      });
+    if (plat !== "android") {
+      if (!osFsKeydownBound) {
+        osFsKeydownBound = true;
+        document.addEventListener("keydown", function(ev) {
+          if (ev.key === "F11") {
+            ev.preventDefault();
+            triggerOsFullscreen();
+          }
+        });
+      }
 
       var mwBtn = document.createElement("button");
       mwBtn.type = "button";
@@ -20512,75 +20679,93 @@ bootApp();
         sep.className = "wr-menu-sep";
         menu.appendChild(sep);
       }
-      function addItem(label, onClick) {
+      function addItem(label, onClick, extraClass) {
         var item = document.createElement("button");
         item.type = "button";
-        item.className = "wr-menu-item";
+        item.className = extraClass ? ("wr-menu-item " + extraClass) : "wr-menu-item";
         item.textContent = label;
         item.addEventListener("click", function() {
           closeMenu();
-          try { onClick(); } catch (e) {}
+          try { onClick(); } catch (e) { toast(label + "失敗：" + errMsg(e)); }
         });
         menu.appendChild(item);
       }
+      function callOpenWindow(kind, sym, failLabel) {
+        var cur = getNative();
+        if (!cur || typeof cur.openWindow !== "function") return;
+        try {
+          var p = (typeof sym === "string") ? cur.openWindow(kind, sym) : cur.openWindow(kind);
+          Promise.resolve(p).catch(function(e) {
+            toast(failLabel + "：" + errMsg(e));
+          });
+        } catch (e) {
+          toast(failLabel + "：" + errMsg(e));
+        }
+      }
 
       addItem("📈 彈出 K 線圖", function() {
-        if (typeof native.openWindow === "function") {
-          Promise.resolve(native.openWindow("chart", getActiveSym())).catch(function(e) {
-            toast("彈出 K 線圖失敗：" + (e && e.message ? e.message : e));
-          });
-        }
+        callOpenWindow("chart", getActiveSym(), "彈出 K 線圖失敗");
+      });
+      addItem("➕ 新增獨立 K 線視窗", function() {
+        callOpenWindow("chart-new", getActiveSym(), "新增獨立 K 線視窗失敗");
       });
       addItem("🎯 彈出選股器", function() {
-        if (typeof native.openWindow === "function") {
-          Promise.resolve(native.openWindow("screener")).catch(function(e) {
-            toast("彈出選股器失敗：" + (e && e.message ? e.message : e));
-          });
-        }
+        callOpenWindow("screener", null, "彈出選股器失敗");
       });
       addItem("⚔️ 彈出實戰台", function() {
-        if (typeof native.openWindow === "function") {
-          Promise.resolve(native.openWindow("trade-doctor")).catch(function(e) {
-            toast("彈出實戰台失敗：" + (e && e.message ? e.message : e));
-          });
-        }
+        callOpenWindow("trade-doctor", null, "彈出實戰台失敗");
       });
       addItem("📊 迷你報價列", function() {
-        if (typeof native.openWindow === "function") {
-          Promise.resolve(native.openWindow("mini-ticker")).catch(function(e) {
-            toast("開啟迷你報價列失敗：" + (e && e.message ? e.message : e));
-          });
-        }
+        callOpenWindow("mini-ticker", null, "開啟迷你報價列失敗");
       });
       addSep();
       addItem("💾 儲存螢幕佈局", function() {
-        if (typeof native.saveLayout === "function") {
-          Promise.resolve(native.saveLayout()).then(function(res) {
+        var cur = getNative();
+        if (!cur || typeof cur.saveLayout !== "function") return;
+        try {
+          Promise.resolve(cur.saveLayout()).then(function(res) {
             var cnt = (res && typeof res.window_count === "number") ? res.window_count : 0;
             toast("已儲存螢幕佈局（" + cnt + " 個視窗）");
           }).catch(function(e) {
-            toast("儲存佈局失敗：" + (e && e.message ? e.message : e));
+            toast("儲存佈局失敗：" + errMsg(e));
           });
+        } catch (e) {
+          toast("儲存佈局失敗：" + errMsg(e));
         }
       });
       addItem("↩ 還原螢幕佈局", function() {
-        if (typeof native.restoreLayout === "function") {
-          Promise.resolve(native.restoreLayout()).then(function(res) {
+        var cur = getNative();
+        if (!cur || typeof cur.restoreLayout !== "function") return;
+        try {
+          Promise.resolve(cur.restoreLayout()).then(function(res) {
             var cnt = (res && typeof res.restored === "number") ? res.restored : 0;
             toast("已還原 " + cnt + " 個視窗佈局");
           }).catch(function(e) {
-            toast("還原佈局失敗：" + (e && e.message ? e.message : e));
+            toast("還原佈局失敗：" + errMsg(e));
           });
+        } catch (e) {
+          toast("還原佈局失敗：" + errMsg(e));
         }
       });
       addSep();
       addItem("⚙️ App 設定", function() {
-        if (typeof native.openWindow === "function") {
-          Promise.resolve(native.openWindow("settings")).catch(function(e) {
-            toast("開啟設定失敗：" + (e && e.message ? e.message : e));
-          });
-        }
+        callOpenWindow("settings", null, "開啟設定失敗");
       });
+      addSep();
+      addItem("🚪 完全退出程式", function() {
+        var cur = getNative();
+        if (!cur || typeof cur.quitApp !== "function") {
+          toast("目前視窗不支援完全退出程式");
+          return;
+        }
+        try {
+          Promise.resolve(cur.quitApp()).catch(function(e) {
+            toast("完全退出程式失敗：" + errMsg(e));
+          });
+        } catch (e) {
+          toast("完全退出程式失敗：" + errMsg(e));
+        }
+      }, "wr-menu-item-danger");
 
       mwBtn.addEventListener("click", function(ev) {
         ev.stopPropagation();
@@ -20607,30 +20792,65 @@ bootApp();
   }
 
   function subscribeSymbolSync() {
-    if (!isApp || !soloView || soloView !== "chart") return;
-    if (typeof native.onSymbolSelect !== "function") return;
+    if (symbolSyncSubscribed) return;
+    var n = getNative();
+    if (!n || !soloView || soloView !== "chart") return;
+    if (typeof n.onSymbolSelect !== "function") return;
     try {
-      var unbind = native.onSymbolSelect(function(sym) {
+      var unbind = n.onSymbolSelect(function(sym) {
         if (soloActive && soloView === "chart") applyRemoteSymbol(sym);
       });
+      symbolSyncSubscribed = true;
       if (typeof unbind === "function") {
         window._wrUnbindSymbolSelect = unbind;
-        window.addEventListener("beforeunload", function() {
-          clearTimeout(broadcastTimer);
-          try { unbind(); } catch (e) {}
-        });
       }
+      ensureUnloadCleanup();
     } catch (e) {}
   }
 
+  function attachNativeHooks() {
+    if (!getNative()) return;
+    applyDarkShellBg();
+    if (soloView) mountSoloBar();
+    if (soloActive && soloView === "chart") {
+      attachChartResizeObserver();
+      ensureUnloadCleanup();
+    }
+    mountNativeControls();
+    wrapRenderCandlestick();
+    subscribeSymbolSync();
+    if (offlineState.stale) renderOfflineBadge();
+    waitForBootComplete();
+  }
+
+  function onNativeReady() {
+    if (!getNative()) return;
+    applyDarkShellBg();
+    if (document.readyState === "loading") return;
+    attachNativeHooks();
+  }
+
+  window.addEventListener("warroom:native-ready", onNativeReady);
+
   function init() {
+    var n = getNative();
     // Normal browser zero-diff guard
-    if (!isApp && !soloView) {
+    if (!n && !soloView) {
       if (offlineState.stale) renderOfflineBadge();
       return;
     }
-    if (soloView) mountSoloBar();
-    if (isApp) mountNativeControls();
+    if (soloView) {
+      applyDarkShellBg();
+      mountSoloBar();
+      if (soloActive && soloView === "chart") {
+        attachChartResizeObserver();
+        ensureUnloadCleanup();
+      }
+    }
+    if (n) {
+      applyDarkShellBg();
+      mountNativeControls();
+    }
     wrapRenderCandlestick();
     subscribeSymbolSync();
     if (offlineState.stale) renderOfflineBadge();
