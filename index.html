@@ -19827,5 +19827,823 @@ bootApp();
   else bindV641();
 })();
 </script>
+<!-- P1_WARROOM_APP_HOOKS_START -->
+<style id="wr-app-hooks-style">
+  .wr-hidden { display: none !important; }
+
+  /* Offline / Stale Cache Tactical Pill */
+  #warroom-offline-pill,
+  .wr-offline-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 2px;
+    background: #241a08;
+    border: 1px solid #C9A24D;
+    color: #E5C158;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+    line-height: 1.25;
+    box-shadow: 0 0 8px rgba(201, 162, 77, 0.25);
+  }
+
+  /* Native Header Controls (Desktop / Android inside Tauri shell) */
+  #wr-native-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+  .wr-hud-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    background: #132019;
+    border: 1px solid #243B2E;
+    border-radius: 3px;
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .wr-hud-btn:hover {
+    background: #182920;
+    border-color: #C9A24D;
+    color: #E5C158;
+  }
+  .wr-hud-btn-gold {
+    background: rgba(201, 162, 77, 0.18);
+    border-color: #C9A24D;
+    color: #E5C158;
+  }
+  .wr-hud-btn-gold:hover {
+    background: rgba(201, 162, 77, 0.28);
+    color: #fff3c4;
+  }
+  #wr-multiwin-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 60;
+    min-width: 196px;
+    padding: 6px;
+    background: #0B140F;
+    border: 1.5px solid #C9A24D;
+    border-radius: 4px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .wr-menu-item {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .wr-menu-item:hover {
+    background: #132019;
+    border-color: #243B2E;
+    color: #E5C158;
+  }
+  .wr-menu-sep {
+    height: 1px;
+    background: #243B2E;
+    margin: 4px 2px;
+  }
+
+  /* Solo Pop-Out Compact Bar (no Tailwind .fixed class so fs-chart-active won't hide it) */
+  #wr-solo-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 34px;
+    z-index: 10001;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 10px;
+    background: rgba(7, 12, 9, 0.96);
+    border-bottom: 1px solid #C9A24D;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  body.wr-solo-mode #wr-solo-bar {
+    display: flex !important;
+  }
+  .wr-solo-left,
+  .wr-solo-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .wr-solo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    background: rgba(201, 162, 77, 0.16);
+    border: 1px solid rgba(201, 162, 77, 0.65);
+    color: #E5C158;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  #wr-solo-sym {
+    color: #10B981;
+    font-weight: 800;
+  }
+  .wr-solo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    background: #132019;
+    border: 1px solid #243B2E;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .wr-solo-btn:hover {
+    background: #182920;
+    border-color: #C9A24D;
+    color: #E5C158;
+  }
+  #wr-solo-refull { display: none; }
+  body.wr-solo-mode.wr-solo-chart:not(.fs-chart-active) #wr-solo-refull {
+    display: inline-flex !important;
+  }
+
+  /* Solo Mode Shared Chrome Suppression */
+  body.wr-solo-mode #blast-gate-overlay,
+  body.wr-solo-mode #v62-left-rail,
+  body.wr-solo-mode #mobile-bottom-nav,
+  body.wr-solo-mode #mobile-chart-fab,
+  body.wr-solo-mode a[href="#top-anchor"],
+  body.wr-solo-mode footer,
+  body.wr-solo-mode #v63-split-resizer {
+    display: none !important;
+  }
+  body.wr-solo-mode #load-alert-bar,
+  body.wr-solo-mode #skeleton-loader,
+  body.wr-solo-mode #main-content {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  body.wr-solo-mode #skeleton-loader,
+  body.wr-solo-mode #load-alert-bar {
+    padding-top: 42px !important;
+  }
+
+  /* Solo Mode: Screener & Trade Doctor */
+  body.wr-solo-mode.wr-solo-screener,
+  body.wr-solo-mode.wr-solo-trade-doctor {
+    padding-top: 34px !important;
+  }
+  body.wr-solo-mode.wr-solo-screener header,
+  body.wr-solo-mode.wr-solo-trade-doctor header,
+  body.wr-solo-mode.wr-solo-screener #shared-chart-section,
+  body.wr-solo-mode.wr-solo-trade-doctor #shared-chart-section,
+  body.wr-solo-mode.wr-solo-screener #mod-4,
+  body.wr-solo-mode.wr-solo-trade-doctor #mod-4,
+  body.wr-solo-mode.wr-solo-screener #verdict-30s-card,
+  body.wr-solo-mode.wr-solo-trade-doctor #verdict-30s-card,
+  body.wr-solo-mode.wr-solo-screener #v60-timemachine-bar,
+  body.wr-solo-mode.wr-solo-trade-doctor #v60-timemachine-bar,
+  body.wr-solo-mode.wr-solo-screener #view-equities,
+  body.wr-solo-mode.wr-solo-trade-doctor #view-equities,
+  body.wr-solo-mode.wr-solo-screener #view-futures,
+  body.wr-solo-mode.wr-solo-trade-doctor #view-futures,
+  body.wr-solo-mode.wr-solo-screener #view-paper,
+  body.wr-solo-mode.wr-solo-trade-doctor #view-paper {
+    display: none !important;
+  }
+  body.wr-solo-mode.wr-solo-screener #view-combat,
+  body.wr-solo-mode.wr-solo-trade-doctor #view-screener {
+    display: none !important;
+  }
+  body.wr-solo-mode.wr-solo-screener #main-content,
+  body.wr-solo-mode.wr-solo-screener #main-content.cockpit-split,
+  body.wr-solo-mode.wr-solo-trade-doctor #main-content,
+  body.wr-solo-mode.wr-solo-trade-doctor #main-content.cockpit-split {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 10px 12px 20px 12px !important;
+  }
+  @media (min-width: 1024px) {
+    body.wr-solo-mode.wr-solo-screener #main-content.cockpit-split #screener-cards-grid {
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
+    }
+  }
+
+  /* Solo Mode: Chart */
+  body.wr-solo-mode.wr-solo-chart header {
+    display: none !important;
+  }
+  body.wr-solo-mode.wr-solo-chart:not(.fs-chart-active) #main-content,
+  body.wr-solo-mode.wr-solo-chart:not(.fs-chart-active) #main-content.cockpit-split {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 42px 10px 14px 10px !important;
+  }
+  body.wr-solo-mode.wr-solo-chart #shared-chart-section.chart-fullscreen,
+  body.wr-solo-mode.wr-solo-chart #main-content.cockpit-split #shared-chart-section.chart-fullscreen {
+    top: 34px !important;
+    height: calc(100vh - 34px) !important;
+    height: calc(100dvh - 34px) !important;
+    max-height: calc(100dvh - 34px) !important;
+  }
+  body.wr-solo-mode.wr-solo-chart #btn-exit-chart-fs {
+    display: none !important;
+  }
+</style>
+<script id="wr-app-hooks-script">
+(function() {
+  "use strict";
+  if (window.__WR_HOOKS_INIT__) return;
+  window.__WR_HOOKS_INIT__ = true;
+
+  var VALID_VIEWS = { "screener": true, "trade-doctor": true, "chart": true };
+  var CORE_DATA_RE = /\/data\/(summary|paper_trade|screener|grok_battle_feed|futures)\.json(\?|$)/i;
+
+  function sanitizeSym(raw) {
+    var s = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, "");
+    return /^[A-Z0-9.\-]{1,12}$/.test(s) ? s : "";
+  }
+
+  var params;
+  try {
+    params = new URLSearchParams(window.location.search || "");
+  } catch (e) {
+    params = { get: function() { return null; } };
+  }
+
+  var rawView = String(params.get("view") || "").trim().toLowerCase();
+  var soloView = VALID_VIEWS[rawView] ? rawView : "";
+  var soloSym = sanitizeSym(params.get("sym"));
+  var fromFieldUnit = String(params.get("from") || "").trim().toLowerCase() === "field-unit";
+
+  var native = (window.WarRoomNative && window.WarRoomNative.isApp) ? window.WarRoomNative : null;
+  var isApp = !!native;
+  var platform = isApp ? String(native.platform || "").trim().toLowerCase() : "";
+
+  var soloActive = !!soloView;
+  var bootSettled = false;
+  var applyingRemote = false;
+  var pendingRemoteSym = "";
+  var lastBroadcastSym = "";
+  var lastBroadcastAt = 0;
+  var broadcastTimer = null;
+  var offlineState = { stale: false, cachedAt: "" };
+  var immersiveOn = false;
+
+  function getActiveSym() {
+    var s = (typeof window.ACTIVE_SYMBOL === "string") ? window.ACTIVE_SYMBOL : "";
+    return sanitizeSym(s) || "SPY";
+  }
+
+  function toast(msg) {
+    if (typeof window.showToast === "function") {
+      try { window.showToast(msg); return; } catch (e) {}
+    }
+    try { console.info("[WarRoom]", msg); } catch (e) {}
+  }
+
+  function isDataFetch(urlStr) {
+    if (!urlStr) return false;
+    if (/^(\.\/|\/)?data\//i.test(urlStr)) return true;
+    try {
+      var u = new URL(urlStr, window.location.href);
+      var sameOrigin = (u.origin && u.origin !== "null" && u.origin === window.location.origin)
+        || (u.protocol === window.location.protocol && u.host === window.location.host);
+      return sameOrigin && /^\/data\//i.test(u.pathname);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isCoreDataFetch(urlStr) {
+    if (!urlStr) return false;
+    if (/^(\.\/)?data\/(summary|paper_trade|screener|grok_battle_feed|futures)\.json(\?|$)/i.test(urlStr)) {
+      return true;
+    }
+    try {
+      var u = new URL(urlStr, window.location.href);
+      return CORE_DATA_RE.test(u.pathname + (u.search || ""));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function ensureHeaderOfflinePill() {
+    var existing = document.getElementById("warroom-offline-pill");
+    if (existing) return existing;
+    var anchor = document.getElementById("v64-freshness-pill");
+    if (!anchor || !anchor.parentNode) return null;
+    var pill = document.createElement("span");
+    pill.id = "warroom-offline-pill";
+    pill.className = "wr-hidden";
+    pill.setAttribute("role", "status");
+    anchor.insertAdjacentElement("afterend", pill);
+    return pill;
+  }
+
+  function renderOfflineBadge() {
+    var label = offlineState.cachedAt
+      ? ("⚡ 離線快取 · " + offlineState.cachedAt)
+      : "⚡ 離線快取";
+    var soloPill = document.getElementById("wr-solo-offline-pill");
+    if (soloPill) {
+      soloPill.textContent = label;
+      soloPill.classList.toggle("wr-hidden", !offlineState.stale);
+    }
+    if (!offlineState.stale) {
+      var hidePill = document.getElementById("warroom-offline-pill");
+      if (hidePill) hidePill.classList.add("wr-hidden");
+      return;
+    }
+    var pill = ensureHeaderOfflinePill();
+    if (pill) {
+      pill.textContent = label;
+      pill.classList.remove("wr-hidden");
+    }
+  }
+
+  function setOfflineBadge(stale, cachedAt) {
+    offlineState.stale = !!stale;
+    offlineState.cachedAt = stale ? String(cachedAt || "").trim() : "";
+    renderOfflineBadge();
+  }
+
+  // Passive window.fetch wrapper (zero diff in normal browsers unless X-WarRoom-Stale: 1 is returned)
+  if (typeof window.fetch === "function" && !window.fetch._wrWrapped) {
+    var origFetch = window.fetch;
+    var wrappedFetch = function(input, init) {
+      var urlStr = "";
+      try {
+        if (typeof input === "string") urlStr = input;
+        else if (input && typeof input.url === "string") urlStr = input.url;
+      } catch (e) {}
+      var p = origFetch.apply(this, arguments);
+      if (isDataFetch(urlStr) && p && typeof p.then === "function") {
+        p.then(function(res) {
+          try {
+            if (!res || !res.headers || typeof res.headers.get !== "function") return;
+            var staleHdr = res.headers.get("X-WarRoom-Stale");
+            if (staleHdr === "1") {
+              var cachedAt = res.headers.get("X-WarRoom-Cached-At") || "";
+              setOfflineBadge(true, cachedAt);
+            } else if (res.ok && isCoreDataFetch(urlStr)) {
+              setOfflineBadge(false, "");
+            }
+          } catch (e) {}
+        }, function() {});
+      }
+      return p;
+    };
+    wrappedFetch._wrWrapped = true;
+    window.fetch = wrappedFetch;
+  }
+
+  function updateSoloSymLabel(sym) {
+    var el = document.getElementById("wr-solo-sym");
+    if (el) el.textContent = sym || "";
+  }
+
+  function applyRemoteSymbol(sym) {
+    var clean = sanitizeSym(sym);
+    if (!clean) return;
+    if (!bootSettled || typeof window.renderCandlestick !== "function") {
+      pendingRemoteSym = clean;
+      updateSoloSymLabel(clean);
+      return;
+    }
+    var tf = (typeof window.ACTIVE_TF === "string" && window.ACTIVE_TF) ? window.ACTIVE_TF : "1D";
+    applyingRemote = true;
+    try {
+      window.renderCandlestick(clean, tf);
+      updateSoloSymLabel(clean);
+    } catch (e) {
+      toast("切換標的失敗：" + clean);
+    } finally {
+      applyingRemote = false;
+    }
+  }
+
+  function scheduleBroadcastSymbol(sym) {
+    if (!isApp || platform === "android" || (soloActive && soloView === "chart")) return;
+    if (!native || typeof native.broadcastSymbol !== "function") return;
+    if (applyingRemote || !bootSettled) return;
+    var clean = sanitizeSym(sym);
+    if (!clean) return;
+    clearTimeout(broadcastTimer);
+    broadcastTimer = setTimeout(function() {
+      var now = Date.now();
+      if (clean === lastBroadcastSym && (now - lastBroadcastAt) < 1200) return;
+      lastBroadcastSym = clean;
+      lastBroadcastAt = now;
+      try {
+        Promise.resolve(native.broadcastSymbol(clean)).catch(function() {});
+      } catch (e) {}
+    }, 120);
+  }
+
+  function wrapRenderCandlestick() {
+    if ((!isApp && soloView !== "chart") || typeof window.renderCandlestick !== "function") return;
+    if (window.renderCandlestick._wrWrapped) return;
+    var origRender = window.renderCandlestick;
+    var wrappedRender = function(symbol, tfOverride, silentRefresh) {
+      var ret = origRender.apply(this, arguments);
+      var clean = sanitizeSym(symbol || getActiveSym());
+      if (soloActive && soloView === "chart" && clean) {
+        updateSoloSymLabel(clean);
+      }
+      if (!silentRefresh && clean) {
+        scheduleBroadcastSymbol(clean);
+      }
+      return ret;
+    };
+    wrappedRender._wrWrapped = true;
+    window.renderCandlestick = wrappedRender;
+  }
+
+  function exitSoloMode() {
+    soloActive = false;
+    if (document.body) {
+      document.body.classList.remove("wr-solo-mode", "wr-solo-screener", "wr-solo-trade-doctor", "wr-solo-chart");
+    }
+    var bar = document.getElementById("wr-solo-bar");
+    if (bar) bar.classList.add("wr-hidden");
+    if (soloView === "chart" && typeof window.setChartFullscreen === "function") {
+      window.setChartFullscreen(false);
+    }
+    if (typeof window.applyCockpitLayout === "function") {
+      window.applyCockpitLayout();
+    }
+    if (typeof window.v63SyncHeaderHeight === "function") {
+      window.v63SyncHeaderHeight();
+    }
+    if (typeof window.resizeCharts === "function") {
+      setTimeout(window.resizeCharts, 80);
+      setTimeout(window.resizeCharts, 240);
+    }
+    renderOfflineBadge();
+  }
+
+  function mountSoloBar() {
+    if (!soloView || !document.body || document.getElementById("wr-solo-bar")) return;
+    document.body.classList.add("wr-solo-mode", "wr-solo-" + soloView);
+    var gate = document.getElementById("blast-gate-overlay");
+    if (gate) gate.classList.add("gate-done");
+
+    var bar = document.createElement("div");
+    bar.id = "wr-solo-bar";
+
+    var left = document.createElement("div");
+    left.className = "wr-solo-left";
+    var badge = document.createElement("span");
+    badge.className = "wr-solo-badge";
+    if (soloView === "screener") {
+      badge.textContent = "🎯 選股器";
+    } else if (soloView === "trade-doctor") {
+      badge.textContent = "⚔️ 實戰作戰台 / 診斷";
+    } else {
+      var lbl = document.createElement("span");
+      lbl.textContent = "📈 K 線圖";
+      var symSpan = document.createElement("span");
+      symSpan.id = "wr-solo-sym";
+      symSpan.textContent = soloSym || getActiveSym();
+      badge.appendChild(lbl);
+      badge.appendChild(symSpan);
+    }
+    left.appendChild(badge);
+
+    var soloOffline = document.createElement("span");
+    soloOffline.id = "wr-solo-offline-pill";
+    soloOffline.className = "wr-offline-pill wr-hidden";
+    left.appendChild(soloOffline);
+
+    var right = document.createElement("div");
+    right.className = "wr-solo-right";
+    if (soloView === "chart") {
+      var refullBtn = document.createElement("button");
+      refullBtn.type = "button";
+      refullBtn.id = "wr-solo-refull";
+      refullBtn.className = "wr-solo-btn";
+      refullBtn.textContent = "⛶ 填滿圖表";
+      refullBtn.addEventListener("click", function() {
+        if (typeof window.setChartFullscreen === "function") window.setChartFullscreen(true);
+      });
+      right.appendChild(refullBtn);
+    }
+
+    var fullBtn = document.createElement("button");
+    fullBtn.type = "button";
+    fullBtn.id = "wr-btn-show-full";
+    fullBtn.className = "wr-solo-btn";
+    fullBtn.textContent = "顯示完整介面";
+    fullBtn.addEventListener("click", exitSoloMode);
+    right.appendChild(fullBtn);
+
+    bar.appendChild(left);
+    bar.appendChild(right);
+    document.body.insertBefore(bar, document.body.firstChild);
+    renderOfflineBadge();
+  }
+
+  function applySoloAfterBoot() {
+    if (!soloActive || !soloView) return;
+    if (soloView === "screener") {
+      if (typeof window.switchMainTab === "function") window.switchMainTab("screener");
+    } else if (soloView === "trade-doctor") {
+      if (typeof window.switchMainTab === "function") window.switchMainTab("combat");
+    } else if (soloView === "chart") {
+      var targetSym = pendingRemoteSym || soloSym || getActiveSym();
+      pendingRemoteSym = "";
+      applyingRemote = true;
+      try {
+        if (typeof window.renderCandlestick === "function") {
+          window.renderCandlestick(targetSym, "1D");
+          updateSoloSymLabel(targetSym);
+        }
+        if (typeof window.setChartFullscreen === "function") {
+          window.setChartFullscreen(true);
+        }
+      } finally {
+        applyingRemote = false;
+      }
+      if (typeof window.resizeCharts === "function") {
+        setTimeout(window.resizeCharts, 180);
+      }
+    }
+  }
+
+  function waitForBootComplete() {
+    var attempts = 0;
+    var maxAttempts = 250; // ~20s
+    function tick() {
+      attempts += 1;
+      var skel = document.getElementById("skeleton-loader");
+      var main = document.getElementById("main-content");
+      var ready = !!main && !main.classList.contains("hidden")
+        && (!skel || skel.classList.contains("hidden"))
+        && typeof window.switchMainTab === "function";
+      if (ready || attempts >= maxAttempts) {
+        setTimeout(function() {
+          if (soloActive) applySoloAfterBoot();
+          setTimeout(function() {
+            bootSettled = true;
+            if (soloActive && soloView === "chart" && pendingRemoteSym) {
+              var nextSym = pendingRemoteSym;
+              pendingRemoteSym = "";
+              applyRemoteSymbol(nextSym);
+            }
+          }, 400);
+        }, 70);
+        return;
+      }
+      setTimeout(tick, 80);
+    }
+    tick();
+  }
+
+  function mountNativeControls() {
+    if (!isApp) return;
+    var moreBtn = document.getElementById("btn-more-menu");
+    if (!moreBtn || !moreBtn.parentNode || document.getElementById("wr-native-controls")) return;
+
+    var wrap = document.createElement("span");
+    wrap.id = "wr-native-controls";
+
+    var showFieldUnit = (platform === "android" || fromFieldUnit);
+    if (showFieldUnit && typeof native.goFieldUnit === "function") {
+      var fuBtn = document.createElement("button");
+      fuBtn.type = "button";
+      fuBtn.id = "wr-btn-field-unit";
+      fuBtn.className = "wr-hud-btn wr-hud-btn-gold";
+      fuBtn.textContent = "📱 Field Unit";
+      fuBtn.title = "返回 08 Field Unit 手機指揮介面";
+      fuBtn.addEventListener("click", function() {
+        try {
+          Promise.resolve(native.goFieldUnit()).catch(function() {});
+        } catch (e) {}
+      });
+      wrap.appendChild(fuBtn);
+    }
+
+    var fsBtn = document.createElement("button");
+    fsBtn.type = "button";
+    fsBtn.id = "wr-btn-os-fs";
+    fsBtn.className = "wr-hud-btn";
+    fsBtn.textContent = "⛶ 全屏";
+    fsBtn.title = (platform === "android") ? "切換全屏沉浸模式" : "切換視窗無邊框全屏 (F11)";
+    function triggerOsFullscreen() {
+      if (platform === "android") {
+        immersiveOn = !immersiveOn;
+        try {
+          if (typeof native.setImmersive === "function") native.setImmersive(immersiveOn);
+        } catch (e) {}
+        try {
+          if (typeof native.toggleFullscreen === "function") {
+            Promise.resolve(native.toggleFullscreen()).catch(function() {});
+          }
+        } catch (e) {}
+        fsBtn.textContent = immersiveOn ? "⛶ 退出" : "⛶ 全屏";
+      } else if (typeof native.toggleFullscreen === "function") {
+        try {
+          Promise.resolve(native.toggleFullscreen()).then(function(isFs) {
+            if (typeof isFs === "boolean") fsBtn.textContent = isFs ? "⛶ 退出" : "⛶ 全屏";
+          }).catch(function() {});
+        } catch (e) {}
+      }
+    }
+    fsBtn.addEventListener("click", triggerOsFullscreen);
+    wrap.appendChild(fsBtn);
+
+    if (platform !== "android") {
+      document.addEventListener("keydown", function(ev) {
+        if (ev.key === "F11") {
+          ev.preventDefault();
+          triggerOsFullscreen();
+        }
+      });
+
+      var mwBtn = document.createElement("button");
+      mwBtn.type = "button";
+      mwBtn.id = "wr-btn-multiwin";
+      mwBtn.className = "wr-hud-btn";
+      mwBtn.textContent = "⧉ 多視窗";
+      mwBtn.title = "彈出獨立視窗、螢幕佈局與 App 設定";
+
+      var menu = document.createElement("div");
+      menu.id = "wr-multiwin-menu";
+      menu.className = "wr-hidden";
+
+      function closeMenu() { menu.classList.add("wr-hidden"); }
+      function addSep() {
+        var sep = document.createElement("div");
+        sep.className = "wr-menu-sep";
+        menu.appendChild(sep);
+      }
+      function addItem(label, onClick) {
+        var item = document.createElement("button");
+        item.type = "button";
+        item.className = "wr-menu-item";
+        item.textContent = label;
+        item.addEventListener("click", function() {
+          closeMenu();
+          try { onClick(); } catch (e) {}
+        });
+        menu.appendChild(item);
+      }
+
+      addItem("📈 彈出 K 線圖", function() {
+        if (typeof native.openWindow === "function") {
+          Promise.resolve(native.openWindow("chart", getActiveSym())).catch(function(e) {
+            toast("彈出 K 線圖失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+      addItem("🎯 彈出選股器", function() {
+        if (typeof native.openWindow === "function") {
+          Promise.resolve(native.openWindow("screener")).catch(function(e) {
+            toast("彈出選股器失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+      addItem("⚔️ 彈出實戰台", function() {
+        if (typeof native.openWindow === "function") {
+          Promise.resolve(native.openWindow("trade-doctor")).catch(function(e) {
+            toast("彈出實戰台失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+      addItem("📊 迷你報價列", function() {
+        if (typeof native.openWindow === "function") {
+          Promise.resolve(native.openWindow("mini-ticker")).catch(function(e) {
+            toast("開啟迷你報價列失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+      addSep();
+      addItem("💾 儲存螢幕佈局", function() {
+        if (typeof native.saveLayout === "function") {
+          Promise.resolve(native.saveLayout()).then(function(res) {
+            var cnt = (res && typeof res.window_count === "number") ? res.window_count : 0;
+            toast("已儲存螢幕佈局（" + cnt + " 個視窗）");
+          }).catch(function(e) {
+            toast("儲存佈局失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+      addItem("↩ 還原螢幕佈局", function() {
+        if (typeof native.restoreLayout === "function") {
+          Promise.resolve(native.restoreLayout()).then(function(res) {
+            var cnt = (res && typeof res.restored === "number") ? res.restored : 0;
+            toast("已還原 " + cnt + " 個視窗佈局");
+          }).catch(function(e) {
+            toast("還原佈局失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+      addSep();
+      addItem("⚙️ App 設定", function() {
+        if (typeof native.openWindow === "function") {
+          Promise.resolve(native.openWindow("settings")).catch(function(e) {
+            toast("開啟設定失敗：" + (e && e.message ? e.message : e));
+          });
+        }
+      });
+
+      mwBtn.addEventListener("click", function(ev) {
+        ev.stopPropagation();
+        var morePanel = document.getElementById("more-menu-panel");
+        if (morePanel) morePanel.classList.add("hidden");
+        menu.classList.toggle("wr-hidden");
+      });
+      document.addEventListener("click", function(ev) {
+        if (!menu.classList.contains("wr-hidden") && !menu.contains(ev.target) && ev.target !== mwBtn) {
+          closeMenu();
+        }
+      });
+      document.addEventListener("keydown", function(ev) {
+        if (ev.key === "Escape" && !menu.classList.contains("wr-hidden")) {
+          closeMenu();
+        }
+      });
+
+      wrap.appendChild(mwBtn);
+      wrap.appendChild(menu);
+    }
+
+    moreBtn.parentNode.insertBefore(wrap, moreBtn);
+  }
+
+  function subscribeSymbolSync() {
+    if (!isApp || !soloView || soloView !== "chart") return;
+    if (typeof native.onSymbolSelect !== "function") return;
+    try {
+      var unbind = native.onSymbolSelect(function(sym) {
+        if (soloActive && soloView === "chart") applyRemoteSymbol(sym);
+      });
+      if (typeof unbind === "function") {
+        window._wrUnbindSymbolSelect = unbind;
+        window.addEventListener("beforeunload", function() {
+          clearTimeout(broadcastTimer);
+          try { unbind(); } catch (e) {}
+        });
+      }
+    } catch (e) {}
+  }
+
+  function init() {
+    // Normal browser zero-diff guard
+    if (!isApp && !soloView) {
+      if (offlineState.stale) renderOfflineBadge();
+      return;
+    }
+    if (soloView) mountSoloBar();
+    if (isApp) mountNativeControls();
+    wrapRenderCandlestick();
+    subscribeSymbolSync();
+    if (offlineState.stale) renderOfflineBadge();
+    waitForBootComplete();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+<!-- P1_WARROOM_APP_HOOKS_END -->
 </body>
 </html>
