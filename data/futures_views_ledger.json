@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-01",
   "views": [
     {
       "id": "ES-TRAP-WATCH",
@@ -11,11 +11,11 @@
       "trigger_level": 7335.0,
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 7480.0,
-      "status": "WATCH",
-      "status_reason": "價近觸發位，盤後見真新空壓湧入，短線沽壓重，嚴守止損等跌穿確認。",
+      "status": "TRIGGERED",
+      "status_reason": "跌穿七三三五觸發做空，盤後見真新空單壓住個市，唔使等反抽直接跟短。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-31",
-      "last_price": 7386.5
+      "last_checked": "2027-01-01",
+      "last_price": 7306.0
     },
     {
       "id": "NQ-COVER-FADE",
@@ -28,10 +28,10 @@
       "invalidation_type": "CLOSE_ABOVE",
       "invalidation_level": 26500.0,
       "status": "INVALIDATED",
-      "status_reason": "升穿失效位劇本作廢，多頭斬倉離場無新買盤支撐，假突破跡象明顯勿追。",
+      "status_reason": "升穿二萬六五劇本作廢，雖然有真新空單但勢頭太弱，唔好再估淡倉回補。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-31",
-      "last_price": 27825.5
+      "last_checked": "2027-01-01",
+      "last_price": 27471.0
     },
     {
       "id": "GC-LONG-MOM",
@@ -43,11 +43,11 @@
       "trigger_level": 3700.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 3500.0,
-      "status": "WITHDRAWN",
-      "status_reason": "OI急增伴隨真新空單壓頂，對手盤強勢主動撤單避險，暫不接飛刀觀望。",
+      "status": "WATCH",
+      "status_reason": "金價迫近三七零零待命區，盤後見真新多單入場，準備突破就追長倉。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-31",
-      "last_price": 3521.6
+      "last_checked": "2027-01-01",
+      "last_price": 3588.9
     },
     {
       "id": "CL-COT-BOTTOM",
@@ -59,11 +59,11 @@
       "trigger_level": 85.0,
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 75.0,
-      "status": "WITHDRAWN",
-      "status_reason": "OI暴漲見真新空單砸盤，蟹貨燃料不足難撐反彈，果斷撤回長倉劇本避險。",
+      "status": "WATCH",
+      "status_reason": "油價八零點六四迫近八五觸發位，真新買盤開始湧入，留意能否企穩做多。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-31",
-      "last_price": 77.74
+      "last_checked": "2027-01-01",
+      "last_price": 80.64
     },
     {
       "id": "ZN-RATES-ROLL",
@@ -76,10 +76,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 106.0,
       "status": "INVALIDATED",
-      "status_reason": "收市破位劇本失效，轉倉失真致流動性差，無實質買盤承接，暫時離場觀望。",
+      "status_reason": "債息升穿一零六劇本失效，多頭斬倉離場令轉倉失真，暫時冇資格睇長。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-31",
-      "last_price": 105.594
+      "last_checked": "2027-01-01",
+      "last_price": 104.797
     },
     {
       "id": "MBT-CROWD-FEAR",
@@ -92,10 +92,10 @@
       "invalidation_type": "CLOSE_BELOW",
       "invalidation_level": 46500.0,
       "status": "WATCH",
-      "status_reason": "價近觸發區且見真新多單進場，恐慌情緒消退轉為實買，留意放量突破機會。",
+      "status_reason": "比特幣四萬九迫近五萬五觸發位，盤後見假挾淡倉回補，小心蟹貨燃料燒完即瀉。",
       "created_at": "2026-12-06",
-      "last_checked": "2026-12-31",
-      "last_price": 51865.0
+      "last_checked": "2027-01-01",
+      "last_price": 49365.0
     }
   ]
 }
