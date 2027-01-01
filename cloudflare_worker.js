@@ -17,7 +17,7 @@
  *   8) Ticker X-Ray:   ?mode=xray&ticker=NVDA
  *
  * Authenticated War Room App Routes (require Authorization: Bearer <token> or X-WarRoom-Token):
- *   - GET  /bars?sym=<SYM>&tf=<1m|5m|15m|1H|1D|1W>&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>
+ *   - GET  /bars?sym=<SYM>&tf=<1m|5m|15m|1H|4H|1D|1W>&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>
  *   - GET  /quote?syms=NVDA,SPY,...
  *   - GET  /drawings/:sym
  *   - PUT  /drawings/:sym
@@ -35,12 +35,13 @@ const CORS_HEADERS = {
 };
 
 const BAR_TF_CONFIG = {
-  "1m": { mult: 1, span: "minute", defaultDays: 5, intraday: true, limit: 50000 },
-  "5m": { mult: 5, span: "minute", defaultDays: 14, intraday: true, limit: 50000 },
-  "15m": { mult: 15, span: "minute", defaultDays: 30, intraday: true, limit: 50000 },
-  "1H": { mult: 1, span: "hour", defaultDays: 90, intraday: true, limit: 50000 },
-  "1D": { mult: 1, span: "day", defaultDays: 1825, intraday: false, limit: 5000 },
-  "1W": { mult: 1, span: "day", defaultDays: 1825, intraday: false, resampleWeekly: true, limit: 5000 },
+  "1m": { mult: 1, span: "minute", defaultDays: 5, intraday: true, limit: 50000, maxPages: 2 },
+  "5m": { mult: 5, span: "minute", defaultDays: 14, intraday: true, limit: 50000, maxPages: 2 },
+  "15m": { mult: 15, span: "minute", defaultDays: 30, intraday: true, limit: 50000, maxPages: 2 },
+  "1H": { mult: 1, span: "hour", defaultDays: 180, intraday: true, limit: 50000, maxPages: 4 },
+  "4H": { mult: 4, span: "hour", defaultDays: 365, intraday: true, limit: 50000, maxPages: 6 },
+  "1D": { mult: 1, span: "day", defaultDays: 1825, intraday: false, limit: 5000, maxPages: 1 },
+  "1W": { mult: 1, span: "day", defaultDays: 1825, intraday: false, resampleWeekly: true, limit: 5000, maxPages: 1 },
 };
 
 const KNOWN_ETFS = new Set([
@@ -158,6 +159,7 @@ function normalizeTf(raw) {
   if (u === "5M") return "5m";
   if (u === "15M") return "15m";
   if (u === "1H" || u === "60M") return "1H";
+  if (u === "4H" || u === "240M") return "4H";
   if (u === "1D" || u === "D" || u === "DAY") return "1D";
   if (u === "1W" || u === "W" || u === "WEEK") return "1W";
   return null;
@@ -306,10 +308,11 @@ async function handleDefaultBars(url, apiKey) {
     return jsonResp({ ticker: sym, tf, bars }, 200, 15);
   }
 
-  if (tf === "1H") {
-    const fromD = isoDateDaysAgo(75);
+  if (tf === "1H" || tf === "4H") {
+    const is4h = tf === "4H";
+    const fromD = isoDateDaysAgo(is4h ? 365 : 180);
     const data = await fetchMassive(
-      `/v2/aggs/ticker/${encodeURIComponent(sym)}/range/1/hour/${fromD}/${today}?adjusted=true&sort=desc&limit=50000`,
+      `/v2/aggs/ticker/${encodeURIComponent(sym)}/range/${is4h ? 4 : 1}/hour/${fromD}/${today}?adjusted=true&sort=desc&limit=50000`,
       apiKey
     );
     const bars = (data.results || []).slice().reverse().map((b) => ({
@@ -322,7 +325,9 @@ async function handleDefaultBars(url, apiKey) {
       vw: b.vw ? +Number(b.vw).toFixed(4) : undefined,
       n: b.n ? Math.round(Number(b.n)) : undefined,
     }));
-    return jsonResp({ ticker: sym, tf: "1H", "1H": bars }, 200, 20);
+    const payload = { ticker: sym, tf };
+    payload[tf] = bars;
+    return jsonResp(payload, 200, 20);
   }
 
   // Default 1D (5Y daily + live session day-bar merge when market open)
@@ -940,15 +945,21 @@ async function handleAppBarsRoute(url, apiKey) {
 
   let rawResults = Array.isArray(aggRes.results) ? aggRes.results.slice() : [];
   if (cfg.intraday && aggRes.next_url) {
-    try {
-      const nextUrl = new URL(aggRes.next_url);
-      if (nextUrl.origin === MASSIVE_BASE) {
+    let currentNextUrl = aggRes.next_url;
+    const maxExtraPages = Math.max(1, (cfg.maxPages || 2) - 1);
+    for (let page = 0; page < maxExtraPages && currentNextUrl; page++) {
+      try {
+        const nextUrl = new URL(currentNextUrl);
+        if (nextUrl.origin !== MASSIVE_BASE) break;
         const nextRes = await fetchMassive(`${nextUrl.pathname}${nextUrl.search}`, apiKey);
         if (nextRes && Array.isArray(nextRes.results) && nextRes.results.length) {
           rawResults = rawResults.concat(nextRes.results);
         }
+        currentNextUrl = (nextRes && nextRes.next_url) || null;
+      } catch (_) {
+        break;
       }
-    } catch (_) {}
+    }
   }
 
   let bars;
@@ -1024,7 +1035,7 @@ async function handleAppBarsRoute(url, apiKey) {
   let maxAgeSec = 0;
   if (tf === "1m" || tf === "5m") {
     maxAgeSec = etInfo.isTradingHours ? 0 : 10;
-  } else if (tf === "15m" || tf === "1H") {
+  } else if (tf === "15m" || tf === "1H" || tf === "4H") {
     maxAgeSec = etInfo.isTradingHours ? 10 : 60;
   } else {
     maxAgeSec = etInfo.isTradingHours ? 15 : 120;
