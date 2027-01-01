@@ -238,6 +238,11 @@ flowchart LR
   * **V6.4.2 香港繁體強制鎖 ＋ 同業板塊探索器 (`#v642-peer-modal`)**：
     * **三層純正香港繁體中文鎖**：`update_report.py` 與 `build_universal_wiki.py` 透過 hardened Prompt ＋ 後台 `OpenCC('s2hk')`（加 `戶` 及港式股市用語修正：`細價股`、`大市`、`市場寬度`、`重磅股`、`沽壓`）＋ 前端 `window.v642ForceHkTrad` 安全網，徹底杜絕紅隊挑戰、大市簡報及廣東話百科出現簡體字；`copyRedTeamPrompt` 亦已加入「100% 香港繁體＋嚴禁簡體字」鐵律。
     * **可點擊板塊／行業標籤與同業強弱榜**：全面復用既有 `data/universe_screener.json`（`2,454` 隻活躍股）與 `data/industry_sector_map.json`（`5,621` 隻美股），補齊 `11` 大板塊＋`59` 個行業中文映射。點擊 K 線圖標題、Profile 卡、觀察清單、X-Ray 抽屜或 Tab 03 篩股表嘅板塊／行業標籤，即彈出 `#v642-peer-modal`（手機底拉抽屜／桌面置中視窗），支援 RS/升跌/VCP/成交額排序、活躍池↔全市場 `5,621` 池切換及一鍵跳轉個股 K 線圖。
+  * **V6.5 第一批升級（實戰離場驗證＋鎖倉影子單＋準時排程＋自動安全網）**：
+    * **#1 管倉賣法實驗室 (`backtest_exit_rules_v65.py` → `data/exit_lab_summary.json`)**：零未來函數 70/30 樣本內外 OOS 實測 `1,224` 單（源自 `3,083` 候選訊號 / `844` 交易日）。結果證明舊版 A（`2R 減半 + 10EMA`）OOS 有 `50.5%` 曾賺 `≥1R` 嘅單嘔突（OOS `+27.5R`）；**方案 `D`（常態 `9/21EMA` 收市止損 ＋ 拋物線 `One-Bar / Two-Bar Low` 貼身止損）**喺 IS（`+86.9R`）與 OOS（`+64.0R`）雙雙奪冠，全期 **`+150.8R`**。按「最多只改 1 條規則」鐵律，已將 `paper_lab_engine.py` 預設離場升級為 **Profile `D`**（保留 Launchpad 為 `B`，`trade_ledger.csv` 維持 **49 欄**不變），Tab 04 亦同步顯示 4 張影子離場卡＋完整 OOS 成績表。
+    * **#2 鎖倉期 `$0` 影子觀察簿 (`lockout_shadow_book`)**：從 `data/paper_ledger.csv` 每日抽取防守／鎖倉期前 3 隻訊號獨立計分，於 Tab 04 顯示累計影子 R、避開虧損 R、今日 `$0` 影子掛單及最近 12 單觸發結果，鎖倉期間數據照樣累積。
+    * **#3 Cloudflare Worker 準時觸發排程 (`wrangler.toml` + `deploy_worker.yml`)**：已補齊 4 條冬夏令兼容 UTC cron（涵蓋 `09:00`、`09:45`、`15:40` 及 `16:36 ET` / 半日市），加上 `scheduled()` `else` 防誤觸鎖與 `deploy_worker.yml`（待安全保存 `CLOUDFLARE_API_TOKEN` 及 `GH_DISPATCH_TOKEN` 後即自動部署）。
+    * **#9 自動化無頭瀏覽器安全網 (`tests/war_room_smoke_test.py` + `smoke_guard.yml`)**：每次 `daily_update.yml` 推送前及 PR／Push 改動網站或數據時，自動檢查內嵌 JS／Worker 語法、JSON 結構、合規紅線、香港繁體鎖，並以 headless Chrome 實測 Desktop `1440×900` Tab 01–05 與 Mobile `360×800` 零橫向爆框、`0` JS 錯誤。
 
 ---
 

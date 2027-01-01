@@ -3326,6 +3326,16 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
             action_list.append({"severity": "GREEN", "ticker": tk, "rule": "TARGET_2R", "msg": f"浮盈 {ur:+.2f}R (≥2R)，建議減半倉並將止損移至保本"})
         if ema10 > 0 and last_c > 0 and last_c < ema10 and ur >= 1.0:
             action_list.append({"severity": "AMBER", "ticker": tk, "rule": "TRAIL_EMA10", "msg": f"收市 ${last_c:.2f} 跌穿 EMA10 ${ema10:.2f}，留意移動止損"})
+        if len(c_bars) >= 12 and last_c > 0:
+            _cls_p = [float(x["close"]) for x in c_bars if x.get("close", 0) > 0]
+            _ema9_p = calc_ema_list(_cls_p, 9)[-1] if _cls_p else 0.0
+            _adr_vals = [((float(x["high"]) - float(x["low"])) / float(x["low"])) * 100.0 for x in c_bars[-20:] if float(x.get("low") or 0) > 0]
+            _adr_pct_p = (sum(_adr_vals) / len(_adr_vals)) if _adr_vals else 4.5
+            _adr_d_p = max(last_c * _adr_pct_p / 100.0, 0.01)
+            if _ema9_p > 0 and (last_c - _ema9_p) / _adr_d_p >= 2.5:
+                _lo1 = float(c_bars[-1]["low"])
+                _lo2 = min(_lo1, float(c_bars[-2]["low"])) if len(c_bars) >= 2 else _lo1
+                action_list.append({"severity": "GREEN", "ticker": tk, "rule": "PARABOLIC_1OR2BAR", "msg": f"急升拋離 9EMA ≥2.5×ADR，建議收緊止損至 1-Bar低 ${_lo1:.2f} / 2-Bar低 ${_lo2:.2f}"})
         if hdays >= 5 and ur < 0.5:
             action_list.append({"severity": "AMBER", "ticker": tk, "rule": "TIME_STOP", "msg": f"持倉 {hdays} 日仍 {ur:+.2f}R (<0.5R)，檢視是否時間止損"})
 
@@ -3547,7 +3557,171 @@ def build_war_room_decision_intel(paper_data, breadth_out, spy_m, screener_data,
             paper_data["shadow_exit_comparison"] = {}
     else:
         paper_data["shadow_exit_comparison"] = paper_data.get("shadow_exit_comparison") or {}
+
+    # V6.5 #2: Attach Lockout Shadow Book (top-3/day defensive/locked signals from paper_ledger.csv)
+    _ai_lsb = ai_ctx.get("lockout_shadow_book") if isinstance(locals().get("ai_ctx"), dict) else None
+    if isinstance(_ai_lsb, dict) and _ai_lsb.get("total_shadow_orders", 0) > 0:
+        paper_data["lockout_shadow_book"] = _ai_lsb
+    else:
+        paper_data["lockout_shadow_book"] = build_lockout_shadow_book(paper_data, trade_date)
+
+    # V6.5 #1: Attach Exit-Rule Lab 70/30 OOS summary into single paper_trade.json payload
+    _exit_lab_path = os.path.join(DATA_DIR, "exit_lab_summary.json")
+    _exit_lab = load_json_safe(_exit_lab_path, {})
+    if isinstance(_exit_lab, dict) and _exit_lab.get("results"):
+        paper_data["exit_lab_summary"] = _exit_lab
+
     return paper_data
+
+
+def build_lockout_shadow_book(paper_data, latest_date):
+    """Parse data/paper_ledger.csv from screener repo (or local sibling) for $0 defensive/locked shadow tracking."""
+    import io, csv as _csv
+    funnel_l1 = ((paper_data or {}).get("decision_funnel_v59") or {}).get("layer1_gate08") or {}
+    verdict = str(funnel_l1.get("verdict") or "OPEN").upper()
+    cap_pct = safe_float(funnel_l1.get("cap_risk_pct"), 0.0)
+    is_locked = bool(verdict == "HARD_LOCK" or cap_pct <= 0.0)
+    empty = {
+        "is_locked_now": is_locked,
+        "gate_verdict": verdict,
+        "as_of_date": latest_date,
+        "total_shadow_orders": 0,
+        "triggered_count": 0,
+        "closed_count": 0,
+        "open_count": 0,
+        "no_fill_count": 0,
+        "win_rate_pct": None,
+        "avg_r": None,
+        "cum_shadow_r": 0.0,
+        "saved_loss_r": 0.0,
+        "recent5_avg_r": None,
+        "recent5_win_pct": None,
+        "thaw_watch": False,
+        "verdict_zh": "暫無防守／鎖倉期影子單記錄。",
+        "today_orders": [],
+        "recent_triggered": [],
+    }
+    raw_csv = _fetch_screener_raw_text("data/paper_ledger.csv")
+    if not raw_csv:
+        return empty
+    rows = list(_csv.DictReader(io.StringIO(raw_csv)))
+    if not rows:
+        return empty
+
+    def _row_sort_key(r):
+        return (1 if str(r.get("Tier") or "").upper() == "S" else 0, safe_float(r.get("Score"), 0.0))
+
+    by_date_def = {}
+    by_date_all = {}
+    for r in rows:
+        sd = str(r.get("Signal_Date") or "")[:10]
+        if not sd:
+            continue
+        by_date_all.setdefault(sd, []).append(r)
+        reg_u = str(r.get("Market_Regime") or "").upper()
+        if (cap_pct <= 0.0) or any(k in reg_u for k in ("DEFENSIVE", "BEAR", "LOCK", "CAUTION")):
+            by_date_def.setdefault(sd, []).append(r)
+
+    if not by_date_def:
+        return empty
+
+    top3 = []
+    for sd in sorted(by_date_def.keys()):
+        day_sorted = sorted(by_date_def[sd], key=_row_sort_key, reverse=True)[:3]
+        top3.extend(day_sorted)
+
+    closed_r = []
+    trig_rows = []
+    open_cnt = 0
+    no_fill_cnt = 0
+    for r in top3:
+        st_u = str(r.get("Status") or "").upper()
+        is_tr = str(r.get("Triggered") or "").strip().lower() in ("true", "1", "yes")
+        if is_tr:
+            trig_rows.append(r)
+        if st_u == "CLOSED":
+            rm = r.get("R_Multiple")
+            if rm is not None and str(rm).strip() != "":
+                closed_r.append(safe_float(rm, 0.0))
+        elif st_u == "OPEN":
+            open_cnt += 1
+        elif st_u == "NO_FILL":
+            no_fill_cnt += 1
+
+    cl_n = len(closed_r)
+    cum_r = round(sum(closed_r), 2) if cl_n else 0.0
+    avg_r = round(cum_r / cl_n, 2) if cl_n else None
+    wr = round(sum(1 for x in closed_r if x > 0) / cl_n * 100.0, 1) if cl_n else None
+    saved_r = round(max(0.0, -cum_r), 2)
+    rec5 = closed_r[-5:]
+    rec5_avg = round(sum(rec5) / len(rec5), 2) if rec5 else None
+    rec5_wr = round(sum(1 for x in rec5 if x > 0) / len(rec5) * 100.0, 1) if rec5 else None
+    thaw_watch = bool(len(rec5) >= 5 and rec5_avg is not None and rec5_avg >= 0.35 and rec5_wr is not None and rec5_wr >= 60.0)
+
+    if cum_r < 0:
+        verdict_zh = f"🛡️ 鎖倉功勞驗證：防守／鎖倉期影子單累計 {cum_r:+.2f}R（勝率 {wr}%，已平 {cl_n} 單），成功幫真倉避開 {saved_r:.2f}R 虧損。"
+    elif cl_n > 0:
+        verdict_zh = f"🌱 影子單累計轉正（{cum_r:+.2f}R · 勝率 {wr}%，已平 {cl_n} 單），留意大市寬度解鎖訊號。"
+    else:
+        verdict_zh = "👻 影子觀察簿已啟動，等待首批防守期影子單結算。"
+
+    dates_all = sorted(by_date_all.keys())
+    latest_sig_dt = latest_date if latest_date in by_date_all else (dates_all[-1] if dates_all else latest_date)
+    today_sorted = sorted(by_date_all.get(latest_sig_dt, []), key=_row_sort_key, reverse=True)[:5]
+    today_orders = [
+        {
+            "signal_date": str(r.get("Signal_Date") or "")[:10],
+            "ticker": str(r.get("Ticker") or "").upper(),
+            "track": str(r.get("Primary_Track") or ""),
+            "tier": str(r.get("Tier") or ""),
+            "score": int(safe_float(r.get("Score"), 0)),
+            "order_type": str(r.get("Entry_Order_Type") or "BUY_STOP"),
+            "trigger_price": round(safe_float(r.get("Buy_Stop_Price"), 0.0), 2),
+            "zone_low": round(safe_float(r.get("Zone_Low"), 0.0), 2) if str(r.get("Zone_Low") or "").strip() != "" else None,
+            "zone_high": round(safe_float(r.get("Zone_High"), 0.0), 2) if str(r.get("Zone_High") or "").strip() != "" else None,
+            "hard_stop": round(safe_float(r.get("Hard_Stop_Price"), 0.0), 2),
+            "status": str(r.get("Status") or "OPEN"),
+        }
+        for r in today_sorted
+    ]
+
+    trig_sorted = sorted(trig_rows, key=lambda r: (str(r.get("Signal_Date") or ""), safe_float(r.get("Score"), 0.0)), reverse=True)[:12]
+    recent_triggered = [
+        {
+            "signal_date": str(r.get("Signal_Date") or "")[:10],
+            "ticker": str(r.get("Ticker") or "").upper(),
+            "track": str(r.get("Primary_Track") or ""),
+            "tier": str(r.get("Tier") or ""),
+            "status": str(r.get("Status") or ""),
+            "entry_price": round(safe_float(r.get("Entry_Price"), safe_float(r.get("Buy_Stop_Price"), 0.0)), 2),
+            "hard_stop": round(safe_float(r.get("Hard_Stop_Price"), 0.0), 2),
+            "r_multiple": round(safe_float(r.get("R_Multiple"), 0.0), 2) if str(r.get("R_Multiple") or "").strip() != "" else None,
+            "mfe_r": round(safe_float(r.get("MFE_R"), 0.0), 2) if str(r.get("MFE_R") or "").strip() != "" else None,
+            "exit_reason": str(r.get("Exit_Reason") or ""),
+        }
+        for r in trig_sorted
+    ]
+
+    return {
+        "is_locked_now": is_locked,
+        "gate_verdict": verdict,
+        "as_of_date": latest_sig_dt,
+        "total_shadow_orders": len(top3),
+        "triggered_count": len(trig_rows),
+        "closed_count": cl_n,
+        "open_count": open_cnt,
+        "no_fill_count": no_fill_cnt,
+        "win_rate_pct": wr,
+        "avg_r": avg_r,
+        "cum_shadow_r": cum_r,
+        "saved_loss_r": saved_r,
+        "recent5_avg_r": rec5_avg,
+        "recent5_win_pct": rec5_wr,
+        "thaw_watch": thaw_watch,
+        "verdict_zh": verdict_zh,
+        "today_orders": today_orders,
+        "recent_triggered": recent_triggered,
+    }
 
 
 def _fetch_screener_raw_text(rel_path):

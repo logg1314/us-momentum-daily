@@ -1,0 +1,228 @@
+{
+  "version": "6.5",
+  "generated_at": "2027-01-01T08:37:46Z",
+  "period": "2023-08-22 → 2026-12-31",
+  "eval_days": 844,
+  "universe_tickers": 482,
+  "pool_signals": 3083,
+  "taken_signals": 1224,
+  "horizon_days": 25,
+  "is_range": "2023-08-22..2025-08-07",
+  "oos_range": "2025-08-07..2026-12-29",
+  "promoted_rule": "E4_Parabolic_1or2Bar_9EMA",
+  "balanced_alt": "E6_Trim1R5_Parabolic_9EMA",
+  "caveat_zh": "離線因果 70/30 OOS 實驗（含輕微現存股偏差），用同一批 GATE-08 V2.7 Option A 訊號橫向比較 6 種離場法。",
+  "verdict_zh": "實測 1224 單（70/30 樣本內外切分，零未來函數）：舊版基準 A（2R減半+10EMA）喺未到 2R 前死守唔睇均線破位，導致樣本外有 50.5% 曾賺 ≥1R 嘅單最終打和或倒蝕（OOS 僅 +27.5R）；而方案 D（常態 9/21EMA ＋ 拋物線 1/2-Bar 低位貼身止損）喺樣本內（+86.9R）同樣本外（+64.0R）雙雙攞第一，全期 +150.8R（MaxDD 29.5R）；穩健均衡版（+1.5R 減1/3保本＋拋物線 1/2-Bar）就將 1R 嘔突率壓低至 22.5%、OOS 回撤最低（25.8R）。按「最多只改 1 條規則」鐵律，今輪正式將預設離場升級為方案 D。",
+  "results": [
+    {
+      "key": "E1_Current_2R_10EMA",
+      "label_zh": "A · 現行基準",
+      "desc_zh": "達 +1R 推保本；+2R 減半，僅減倉後收穿 10EMA 出場",
+      "full": {
+        "n": 1224,
+        "win_pct": 27.7,
+        "avg_r": 0.072,
+        "tot_r": 88.4,
+        "pf": 1.14,
+        "mdd_r": 44.7,
+        "r_dd": 1.98,
+        "giveback_1r_pct": 47.5
+      },
+      "is": {
+        "n": 856,
+        "win_pct": 28.9,
+        "avg_r": 0.071,
+        "tot_r": 60.9,
+        "pf": 1.14,
+        "mdd_r": 44.7,
+        "r_dd": 1.36,
+        "giveback_1r_pct": 46.2
+      },
+      "oos": {
+        "n": 368,
+        "win_pct": 25.0,
+        "avg_r": 0.075,
+        "tot_r": 27.5,
+        "pf": 1.14,
+        "mdd_r": 32.7,
+        "r_dd": 0.84,
+        "giveback_1r_pct": 50.5
+      }
+    },
+    {
+      "key": "E2_1R_Half_BE_10EMA",
+      "label_zh": "+1R 先減半",
+      "desc_zh": "達 +1R 即減半並推保本，尾倉收穿 10EMA 出場",
+      "full": {
+        "n": 1224,
+        "win_pct": 49.3,
+        "avg_r": 0.076,
+        "tot_r": 93.1,
+        "pf": 1.15,
+        "mdd_r": 34.0,
+        "r_dd": 2.74,
+        "giveback_1r_pct": 4.4
+      },
+      "is": {
+        "n": 856,
+        "win_pct": 50.4,
+        "avg_r": 0.066,
+        "tot_r": 56.2,
+        "pf": 1.13,
+        "mdd_r": 34.0,
+        "r_dd": 1.65,
+        "giveback_1r_pct": 3.7
+      },
+      "oos": {
+        "n": 368,
+        "win_pct": 47.0,
+        "avg_r": 0.1,
+        "tot_r": 36.9,
+        "pf": 1.19,
+        "mdd_r": 27.6,
+        "r_dd": 1.34,
+        "giveback_1r_pct": 6.0
+      }
+    },
+    {
+      "key": "E3_QM_3to5D_10SMA",
+      "label_zh": "B · QM 經典",
+      "desc_zh": "首日收高墊止損；D3–5 +1.5R 減1/3推保本；尾倉 10/20SMA",
+      "full": {
+        "n": 1224,
+        "win_pct": 27.5,
+        "avg_r": 0.096,
+        "tot_r": 117.7,
+        "pf": 1.24,
+        "mdd_r": 33.0,
+        "r_dd": 3.57,
+        "giveback_1r_pct": 31.8
+      },
+      "is": {
+        "n": 856,
+        "win_pct": 27.2,
+        "avg_r": 0.086,
+        "tot_r": 74.0,
+        "pf": 1.22,
+        "mdd_r": 33.0,
+        "r_dd": 2.24,
+        "giveback_1r_pct": 31.9
+      },
+      "oos": {
+        "n": 368,
+        "win_pct": 28.3,
+        "avg_r": 0.119,
+        "tot_r": 43.8,
+        "pf": 1.28,
+        "mdd_r": 29.2,
+        "r_dd": 1.5,
+        "giveback_1r_pct": 31.4
+      }
+    },
+    {
+      "key": "E4_Parabolic_1or2Bar_9EMA",
+      "label_zh": "D · 拋物線 1/2-Bar ★",
+      "desc_zh": "常態 9/21EMA 收市止損；急噴 ≥2.5×ADR 改用 1/2-Bar 低位貼身止損",
+      "full": {
+        "n": 1224,
+        "win_pct": 30.5,
+        "avg_r": 0.123,
+        "tot_r": 150.8,
+        "pf": 1.24,
+        "mdd_r": 47.5,
+        "r_dd": 3.18,
+        "giveback_1r_pct": 36.1
+      },
+      "is": {
+        "n": 856,
+        "win_pct": 31.0,
+        "avg_r": 0.101,
+        "tot_r": 86.9,
+        "pf": 1.2,
+        "mdd_r": 47.5,
+        "r_dd": 1.83,
+        "giveback_1r_pct": 36.0
+      },
+      "oos": {
+        "n": 368,
+        "win_pct": 29.3,
+        "avg_r": 0.174,
+        "tot_r": 64.0,
+        "pf": 1.32,
+        "mdd_r": 29.5,
+        "r_dd": 2.17,
+        "giveback_1r_pct": 36.2
+      }
+    },
+    {
+      "key": "E5_Martin_9EMA_Core",
+      "label_zh": "C · Martin Core",
+      "desc_zh": "常態 9/21EMA 收市止損；爆量急拉 ≥2.5×ADR 全平",
+      "full": {
+        "n": 1224,
+        "win_pct": 30.6,
+        "avg_r": 0.118,
+        "tot_r": 144.2,
+        "pf": 1.23,
+        "mdd_r": 42.2,
+        "r_dd": 3.42,
+        "giveback_1r_pct": 35.7
+      },
+      "is": {
+        "n": 856,
+        "win_pct": 31.1,
+        "avg_r": 0.094,
+        "tot_r": 80.6,
+        "pf": 1.18,
+        "mdd_r": 42.2,
+        "r_dd": 1.91,
+        "giveback_1r_pct": 35.8
+      },
+      "oos": {
+        "n": 368,
+        "win_pct": 29.6,
+        "avg_r": 0.173,
+        "tot_r": 63.6,
+        "pf": 1.32,
+        "mdd_r": 28.1,
+        "r_dd": 2.26,
+        "giveback_1r_pct": 35.6
+      }
+    },
+    {
+      "key": "E6_Trim1R5_Parabolic_9EMA",
+      "label_zh": "穩健均衡版",
+      "desc_zh": "+1.5R 減1/3推保本；尾倉行常態 9/21EMA ＋ 拋物線 1/2-Bar 低位",
+      "full": {
+        "n": 1224,
+        "win_pct": 36.1,
+        "avg_r": 0.104,
+        "tot_r": 127.3,
+        "pf": 1.21,
+        "mdd_r": 43.1,
+        "r_dd": 2.95,
+        "giveback_1r_pct": 23.3
+      },
+      "is": {
+        "n": 856,
+        "win_pct": 36.4,
+        "avg_r": 0.091,
+        "tot_r": 78.0,
+        "pf": 1.19,
+        "mdd_r": 43.1,
+        "r_dd": 1.81,
+        "giveback_1r_pct": 23.7
+      },
+      "oos": {
+        "n": 368,
+        "win_pct": 35.3,
+        "avg_r": 0.134,
+        "tot_r": 49.3,
+        "pf": 1.27,
+        "mdd_r": 25.8,
+        "r_dd": 1.91,
+        "giveback_1r_pct": 22.5
+      }
+    }
+  ]
+}

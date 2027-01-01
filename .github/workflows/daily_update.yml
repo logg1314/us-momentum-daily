@@ -140,7 +140,7 @@ jobs:
         if: github.event.action != 'combat_feed_updated' && steps.guard.outputs.skip != 'true'
         run: |
           python -m pip install --upgrade pip
-          pip install yfinance pillow numpy pandas opencc-python-reimplemented
+          pip install yfinance pillow numpy pandas opencc-python-reimplemented playwright
 
       - name: Run V6.4 War Room update script
         if: github.event.action != 'combat_feed_updated' && steps.guard.outputs.skip != 'true'
@@ -157,6 +157,10 @@ jobs:
           SCREENER_REPO_TOKEN: ${{ secrets.SCREENER_REPO_TOKEN }}
           SCREENER_REPO: logg1314/qm-screener-auto
         run: python update_report.py
+
+      - name: Run V6.5 headless smoke guard before commit
+        if: github.event.action != 'combat_feed_updated' && steps.guard.outputs.skip != 'true'
+        run: python tests/war_room_smoke_test.py
 
       - name: Commit and push updated data
         if: github.event.action != 'combat_feed_updated' && steps.guard.outputs.skip != 'true'

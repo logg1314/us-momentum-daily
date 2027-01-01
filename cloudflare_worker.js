@@ -1365,9 +1365,13 @@ export default {
       // 16:36 ET (or 13:36 ET on US half-days)
       tasks.push(dispatchGithubWorkflow(env, screenerRepo, "daily_qm_screener.yml", { setup_style: "qm_default", run_mode: "live" }));
     } else {
-      // Fallback: if Worker cron only fires once daily, preserve reclaim radar behavior
-      const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
-      tasks.push(handleReclaimRadarMode(dummyUrl, env));
+      const cronExpr = String((event && event.cron) || "");
+      const isMultiHourDstCron = cronExpr.includes(",");
+      if (!isMultiHourDstCron) {
+        // Legacy single-cron fallback only
+        const dummyUrl = new URL("https://massive-proxy.local/?mode=reclaim_radar");
+        tasks.push(handleReclaimRadarMode(dummyUrl, env));
+      }
     }
 
     const runAll = Promise.allSettled(tasks);

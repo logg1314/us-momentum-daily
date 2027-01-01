@@ -3074,6 +3074,23 @@
             </div>
             <div id="pt-pending-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
           </div>
+          <!-- V6.5 #2: Lockout Shadow Book ($0 zero-risk learning tracker) -->
+          <div id="pt-lockout-shadow-box" class="hidden rounded-[3px] bg-[#09120e] border border-[#243B2E] p-3 sm:p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm font-extrabold text-[#E5C158]">👻 鎖倉期影子觀察簿（$0 零風險 · 不斷數據學習）</div>
+              <span id="pt-lockout-shadow-badge" class="px-2 py-0.5 rounded bg-amber-950/80 border border-[#C9A24D]/60 text-[#E5C158] text-[10px] font-bold font-mono-hud">--</span>
+            </div>
+            <div id="pt-lockout-shadow-verdict" class="p-2 rounded-[3px] bg-[#0d1812] border border-[#243B2E] text-[11px] text-slate-200 leading-relaxed">--</div>
+            <div id="pt-lockout-shadow-kpis" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-300">最新一批 $0 影子掛單（每日最多前 3 隻計分，點擊即睇圖）</div>
+              <div id="pt-lockout-shadow-today" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-300">最近 12 單已觸發影子戰績</div>
+              <div id="pt-lockout-shadow-recent" class="overflow-x-auto"></div>
+            </div>
+          </div>
         </div>
 
         <!-- V5.2 四軌成績表 (Setup Scorecard v2 + Control 對比) -->
@@ -3085,16 +3102,17 @@
           <div id="pt-scorecard-v2" class="overflow-x-auto"></div>
         </div>
 
-        <!-- Phase G: Shadow Exit A/B/C Comparison Card (Parallel Simulation Only) -->
-        <div class="glass-card p-4 border border-[#243B2E] bg-[#0A120E]">
+        <!-- Phase G + V6.5 #1: Shadow Exit A/B/C/D Comparison + 70/30 OOS Exit-Rule Lab -->
+        <div class="glass-card p-3 sm:p-4 border border-[#243B2E] bg-[#0A120E]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div>
-              <h3 class="text-sm font-extrabold text-[#E5C158]">離場系統影子對照實驗 (Shadow Exit A / B / C Comparison)</h3>
-              <p class="text-[11px] text-slate-400">平行模擬不干擾主帳：A 現行 2R+10EMA · B QM經典 3-5D部分平倉+10SMA · C Martin 9EMA/Day21EMA</p>
+              <h3 class="text-sm font-extrabold text-[#E5C158]">離場系統影子對照實驗 &amp; 管倉賣法實驗室 (Shadow Exit A / B / C / D)</h3>
+              <p class="text-[11px] text-slate-400">平行模擬不干擾主帳 · V6.5 預設升級為 <b>D · 拋物線 1/2-Bar + 9/21EMA</b>（70/30 樣本外冠軍）</p>
             </div>
-            <span id="pt-shadow-meta" class="text-[10px] font-mono-hud text-slate-400">Paper Lab v3.4 Parallel Track</span>
+            <span id="pt-shadow-meta" class="text-[10px] font-mono-hud text-slate-400">Paper Lab v3.6 Parallel Track</span>
           </div>
-          <div id="pt-shadow-exit-box" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+          <div id="pt-shadow-exit-box" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+          <div id="pt-exit-lab-box"></div>
         </div>
 
         <!-- 市寬環境戰績歸因卡 (Stockbee r5d < 1.0 鎖倉期 vs >= 1.0 解鎖期) -->
@@ -10715,18 +10733,95 @@ function renderPaperTab() {
 
   fetchLivePendingOrders();
 
-  // Phase G: Shadow Exit A/B/C Comparison Box
+  // V6.5 #2: Lockout Shadow Book ($0 Risk Learning Tracker)
+  var lsbBox = document.getElementById("pt-lockout-shadow-box");
+  if (lsbBox) {
+    var lsb = d.lockout_shadow_book || null;
+    var lsbBadge = document.getElementById("pt-lockout-shadow-badge");
+    var lsbVerdict = document.getElementById("pt-lockout-shadow-verdict");
+    var lsbKpis = document.getElementById("pt-lockout-shadow-kpis");
+    var lsbToday = document.getElementById("pt-lockout-shadow-today");
+    var lsbRecent = document.getElementById("pt-lockout-shadow-recent");
+    var _hkL = function(s) { return (typeof window.v642ForceHkTrad === "function") ? window.v642ForceHkTrad(s) : String(s == null ? "" : s); };
+    var _escL = function(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
+    if (lsb && (lsb.total_shadow_orders > 0 || (lsb.today_orders && lsb.today_orders.length))) {
+      lsbBox.classList.remove("hidden");
+      if (lsbBadge) {
+        if (lsb.thaw_watch) {
+          lsbBadge.textContent = "🌱 影子近5單轉強";
+          lsbBadge.className = "px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/60 text-emerald-200 text-[10px] font-bold font-mono-hud";
+        } else if (lsb.is_locked_now) {
+          lsbBadge.textContent = "🔒 HARD_LOCK · $0 影子記錄中 (" + _escL(lsb.as_of_date || "") + ")";
+          lsbBadge.className = "px-2 py-0.5 rounded bg-amber-950/80 border border-[#C9A24D]/60 text-[#E5C158] text-[10px] font-bold font-mono-hud";
+        } else {
+          lsbBadge.textContent = _escL(lsb.gate_verdict || "OPEN") + " · 歷史防守期統計";
+          lsbBadge.className = "px-2 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-slate-300 text-[10px] font-bold font-mono-hud";
+        }
+      }
+      if (lsbVerdict) {
+        lsbVerdict.textContent = _hkL(lsb.verdict_zh || "影子觀察簿已啟動。");
+      }
+      if (lsbKpis) {
+        var cumR = Number(lsb.cum_shadow_r || 0);
+        var savedR = Number(lsb.saved_loss_r || 0);
+        var kItems = [
+          { lbl: "影子單總數", val: String(lsb.total_shadow_orders || 0) + " 單", cls: "text-white" },
+          { lbl: "已觸發 / 已平", val: (lsb.triggered_count || 0) + " / " + (lsb.closed_count || 0), cls: "text-sky-200" },
+          { lbl: "影子勝率", val: lsb.win_rate_pct != null ? (Number(lsb.win_rate_pct).toFixed(1) + "%") : "--", cls: "text-slate-100" },
+          { lbl: "累計影子 R", val: (cumR >= 0 ? "+" : "") + cumR.toFixed(2) + "R", cls: pctClass(cumR) },
+          { lbl: "鎖倉避開虧損", val: savedR > 0 ? ("+" + savedR.toFixed(2) + "R") : "0.00R", cls: savedR > 0 ? "text-emerald-300" : "text-slate-400" }
+        ];
+        lsbKpis.innerHTML = kItems.map(function(k) {
+          return '<div class="p-2 rounded-[3px] bg-[#0c1611] border border-[#243B2E] font-mono-hud"><span class="text-[9px] text-slate-400 block">' + k.lbl + '</span><b class="text-xs sm:text-sm ' + k.cls + '">' + k.val + '</b></div>';
+        }).join("");
+      }
+      if (lsbToday) {
+        var tRows = Array.isArray(lsb.today_orders) ? lsb.today_orders : [];
+        lsbToday.innerHTML = tRows.length ? tRows.map(function(r) {
+          var zTxt = (r.zone_low != null && r.zone_high != null && r.zone_low > 0)
+            ? ("$" + Number(r.zone_low).toFixed(2) + "–" + Number(r.zone_high).toFixed(2))
+            : ("$" + Number(r.trigger_price || 0).toFixed(2));
+          var tk = _escL(r.ticker);
+          return '<button type="button" data-sym="' + tk + '" class="view-candle-btn target-card text-left p-2 rounded-[3px] bg-[#0c1510] border border-[#243B2E] hover:border-[#C9A24D] font-mono-hud w-full">'
+            + '<div class="flex items-center justify-between gap-1"><span class="text-xs font-extrabold text-white">' + tk + ' <span class="text-[9px] text-[#E5C158]">[' + _escL(r.tier || "A") + '·' + (r.score || 0) + ']</span></span><span class="px-1 py-0.5 rounded bg-[#132019] border border-[#243B2E] text-[9px] text-sky-300">$0 影子</span></div>'
+            + '<div class="text-[10px] text-slate-300 mt-0.5 truncate">' + _escL(r.order_type || "BUY_STOP") + ' ' + zTxt + ' · 止損 $' + Number(r.hard_stop || 0).toFixed(2) + '</div>'
+            + '</button>';
+        }).join("") : '<p class="text-[11px] text-slate-400 col-span-full">今日暫無影子單。</p>';
+      }
+      if (lsbRecent) {
+        var rRows = Array.isArray(lsb.recent_triggered) ? lsb.recent_triggered : [];
+        lsbRecent.innerHTML = rRows.length ? ('<table class="w-full text-[10px] font-mono-hud text-left whitespace-nowrap"><thead><tr class="text-slate-400 border-b border-[#243B2E]"><th class="py-1 pr-2">日期</th><th class="py-1 pr-2">代號</th><th class="py-1 pr-2">狀態</th><th class="py-1 pr-2">入場</th><th class="py-1 pr-2">結果 R</th><th class="py-1">最高 MFE</th></tr></thead><tbody>'
+          + rRows.map(function(r) {
+            var tk = _escL(r.ticker);
+            var rv = r.r_multiple != null ? ((Number(r.r_multiple) >= 0 ? "+" : "") + Number(r.r_multiple).toFixed(2) + "R") : "--";
+            var rCls = r.r_multiple != null ? pctClass(Number(r.r_multiple)) : "text-slate-400";
+            var mv = r.mfe_r != null ? ((Number(r.mfe_r) >= 0 ? "+" : "") + Number(r.mfe_r).toFixed(2) + "R") : "--";
+            return '<tr class="border-b border-[#182620] hover:bg-[#111f18]"><td class="py-1 pr-2 text-slate-400">' + _escL((r.signal_date || "").slice(5)) + '</td>'
+              + '<td class="py-1 pr-2"><button type="button" data-sym="' + tk + '" class="view-candle-btn font-extrabold text-white hover:text-[#E5C158] hover:underline">' + tk + '</button></td>'
+              + '<td class="py-1 pr-2 text-slate-300">' + _escL(r.status || "--") + '</td>'
+              + '<td class="py-1 pr-2 text-slate-200">$' + Number(r.entry_price || 0).toFixed(2) + '</td>'
+              + '<td class="py-1 pr-2 font-bold ' + rCls + '">' + rv + '</td>'
+              + '<td class="py-1 text-emerald-300">' + mv + '</td></tr>';
+          }).join("") + '</tbody></table>') : '<p class="text-[11px] text-slate-400">暫無已觸發影子單。</p>';
+      }
+    } else {
+      lsbBox.classList.add("hidden");
+    }
+  }
+
+  // Phase G + V6.5 #1: Shadow Exit A/B/C/D Comparison Box + 70/30 OOS Exit-Rule Lab
   var shBox = document.getElementById("pt-shadow-exit-box");
   if (shBox) {
     var shData = d.shadow_exit_comparison || {};
     var shVars = shData.variants || {};
     var shSpecs = [
-      { key: "A_Current_2R_10EMA", title: "A · 現行基準", sub: "2R 半倉 + 10EMA", cls: "border-[#243B2E] bg-[#0d1714]" },
-      { key: "B_QM_Classic_3to5D_10SMA", title: "B · QM 經典", sub: "3-5D 半倉 + 10SMA", cls: "border-sky-500/40 bg-[#0c161d]" },
-      { key: "C_Martin_9EMA_Core", title: "C · Martin Core", sub: "9EMA + Day1-21 EMA", cls: "border-emerald-500/40 bg-[#0b1812]" }
+      { key: "A_Current_2R_10EMA", title: "A · 舊版基準", sub: "2R 半倉 + 10EMA", cls: "border-[#243B2E] bg-[#0d1714]" },
+      { key: "B_QM_Classic_3to5D_10SMA", title: "B · QM 經典", sub: "3-5D 1/3 + 10/20SMA", cls: "border-sky-500/40 bg-[#0c161d]" },
+      { key: "C_Martin_9EMA_Core", title: "C · Martin Core", sub: "9/21EMA + 高潮全平", cls: "border-emerald-500/40 bg-[#0b1812]" },
+      { key: "D_Parabolic_1or2Bar_9EMA", title: "D · 拋物線 1/2-Bar ★", sub: "常態 9/21EMA + 急噴低位", cls: "border-[#C9A24D]/75 bg-[#121c14]" }
     ];
     var shMetaEl = document.getElementById("pt-shadow-meta");
-    if (shMetaEl && shData.as_of_us_date) shMetaEl.textContent = "As of " + shData.as_of_us_date + " · Parallel Track";
+    if (shMetaEl && shData.as_of_us_date) shMetaEl.textContent = "As of " + shData.as_of_us_date + " · V6.5 預設: D";
     shBox.innerHTML = shSpecs.map(function(sp) {
       var st = shVars[sp.key] || {};
       var cl = Number(st.closed || 0);
@@ -10742,6 +10837,51 @@ function renderPaperTab() {
         + '<div><span class="text-[9px] text-slate-400 block">累計 R</span><b class="' + pctClass(Number(st.total_r || 0)) + '">' + totR + '</b></div>'
         + '</div></div>';
     }).join("");
+  }
+
+  function _renderExitLab(elData) {
+    var elBox = document.getElementById("pt-exit-lab-box");
+    if (!elBox || !elData || !Array.isArray(elData.results) || !elData.results.length) return;
+    var _hkE = function(s) { return (typeof window.v642ForceHkTrad === "function") ? window.v642ForceHkTrad(s) : String(s == null ? "" : s); };
+    var _escE = function(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
+    var rowsHtml = elData.results.map(function(r) {
+      var isChamp = r.key === elData.promoted_rule;
+      var isAlt = r.key === elData.balanced_alt;
+      var isBase = r.key === "E1_Current_2R_10EMA";
+      var trCls = isChamp ? "bg-[#152216] border-l-2 border-[#C9A24D]" : (isAlt ? "bg-[#0d181a]" : "");
+      var tag = isChamp ? ' <span class="px-1 py-0.5 rounded bg-[#C9A24D]/25 border border-[#C9A24D]/70 text-[#E5C158] text-[9px] font-bold">預設冠軍</span>'
+        : (isAlt ? ' <span class="px-1 py-0.5 rounded bg-sky-950/80 border border-sky-500/50 text-sky-200 text-[9px] font-bold">最低回撤</span>'
+        : (isBase ? ' <span class="px-1 py-0.5 rounded bg-[#1a1a1a] border border-slate-600/50 text-slate-300 text-[9px]">舊版</span>' : ""));
+      var oos = r.oos || {};
+      var isS = r.is || {};
+      var full = r.full || {};
+      var gbCls = Number(oos.giveback_1r_pct || 0) >= 45 ? "text-rose-300 font-bold" : (Number(oos.giveback_1r_pct || 0) <= 25 ? "text-emerald-300 font-bold" : "text-slate-200");
+      return '<tr class="border-b border-[#182620] ' + trCls + '">'
+        + '<td class="py-1.5 pr-2"><div class="font-bold text-white whitespace-nowrap">' + _escE(_hkE(r.label_zh)) + tag + '</div><div class="text-[9px] text-slate-400 max-w-[210px] whitespace-normal leading-tight">' + _escE(_hkE(r.desc_zh)) + '</div></td>'
+        + '<td class="py-1.5 pr-2 text-right font-mono-hud text-slate-200">' + Number(full.win_pct || 0).toFixed(1) + '%</td>'
+        + '<td class="py-1.5 pr-2 text-right font-mono-hud ' + pctClass(Number(isS.tot_r || 0)) + '">' + (Number(isS.tot_r || 0) >= 0 ? "+" : "") + Number(isS.tot_r || 0).toFixed(1) + 'R</td>'
+        + '<td class="py-1.5 pr-2 text-right font-mono-hud font-extrabold ' + pctClass(Number(oos.tot_r || 0)) + '">' + (Number(oos.tot_r || 0) >= 0 ? "+" : "") + Number(oos.tot_r || 0).toFixed(1) + 'R</td>'
+        + '<td class="py-1.5 pr-2 text-right font-mono-hud text-slate-200">' + Number(oos.mdd_r || 0).toFixed(1) + 'R</td>'
+        + '<td class="py-1.5 pr-2 text-right font-mono-hud text-[#E5C158]">' + Number(oos.r_dd || 0).toFixed(2) + '</td>'
+        + '<td class="py-1.5 text-right font-mono-hud ' + gbCls + '">' + Number(oos.giveback_1r_pct || 0).toFixed(1) + '%</td></tr>';
+    }).join("");
+    elBox.innerHTML = '<div class="mt-3 pt-3 border-t border-[#243B2E] space-y-2">'
+      + '<div class="flex flex-wrap items-center justify-between gap-1.5">'
+      + '<div class="text-xs font-extrabold text-[#E5C158]">🧪 歷史管倉賣法實驗室（' + (elData.taken_signals || 0) + ' 單 · 70/30 樣本內外 OOS · 零未來函數）</div>'
+      + '<span class="text-[10px] font-mono-hud text-slate-400">OOS 區間：' + _escE(elData.oos_range || "") + '</span></div>'
+      + '<div class="p-2 rounded-[3px] bg-[#0d1812] border border-[#C9A24D]/40 text-[11px] text-slate-200 leading-relaxed">' + _escE(_hkE(elData.verdict_zh || "")) + '</div>'
+      + '<div class="overflow-x-auto"><table class="w-full text-[11px] text-left whitespace-nowrap"><thead><tr class="text-[10px] text-slate-400 border-b border-[#243B2E]">'
+      + '<th class="py-1 pr-2">離場方案</th><th class="py-1 pr-2 text-right">全期勝率</th><th class="py-1 pr-2 text-right">IS 累計R</th><th class="py-1 pr-2 text-right">OOS 累計R</th><th class="py-1 pr-2 text-right">OOS 回撤</th><th class="py-1 pr-2 text-right">OOS R/DD</th><th class="py-1 text-right">≥1R 嘔突率</th>'
+      + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+      + '<div class="text-[10px] text-slate-500">' + _escE(_hkE(elData.caveat_zh || "")) + '</div></div>';
+  }
+  if (d.exit_lab_summary && Array.isArray(d.exit_lab_summary.results)) {
+    _renderExitLab(d.exit_lab_summary);
+  } else {
+    fetch("./data/exit_lab_summary.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now()))
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(j) { if (j) _renderExitLab(j); })
+      .catch(function() {});
   }
 
   // Control Group (PASS / WATCH)

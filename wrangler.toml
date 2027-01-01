@@ -5,3 +5,11 @@ compatibility_date = "2026-11-28"
 [[kv_namespaces]]
 binding = "WARROOM_KV"
 id = "8c31673a065747d3a1baab1e6fa2ed16"
+
+[triggers]
+crons = [
+  "0 13,14 * * 1-5",
+  "45 13,14 * * 1-5",
+  "40 16,17,19,20 * * 1-5",
+  "36 17,18,20,21 * * 1-5"
+]

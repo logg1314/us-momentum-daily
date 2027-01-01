@@ -1,0 +1,50 @@
+name: War Room Smoke Guard (V6.5)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "*.py"
+      - "cloudflare_worker.js"
+      - "wrangler.toml"
+      - "tests/**"
+      - "data/*.json"
+  pull_request:
+    paths:
+      - "index.html"
+      - "*.py"
+      - "cloudflare_worker.js"
+      - "wrangler.toml"
+      - "tests/**"
+      - "data/*.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install playwright (reuses pre-installed Google Chrome)
+        run: |
+          pip install --quiet playwright
+          if [ ! -x /usr/bin/google-chrome ]; then
+            playwright install chromium
+          fi
+
+      - name: Run V6.5 headless smoke guard
+        run: python tests/war_room_smoke_test.py
