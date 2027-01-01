@@ -20769,9 +20769,9 @@ bootApp();
       if (getPlatform() === "android") {
         var androidRes;
         if (typeof cur.openProChart === "function") {
-          androidRes = cur.openProChart(cleanSym);
+          androidRes = cur.openProChart(cleanSym, "warroom");
         } else if (typeof cur.invoke === "function") {
-          androidRes = cur.invoke("go_shell_route", { route: "#/pro-chart?sym=" + encodeURIComponent(cleanSym) });
+          androidRes = cur.invoke("go_shell_route", { route: "#/pro-chart?sym=" + encodeURIComponent(cleanSym) + "&from=warroom" });
         } else {
           return;
         }
@@ -20897,8 +20897,8 @@ bootApp();
       fuBtn.type = "button";
       fuBtn.id = "wr-btn-field-unit";
       fuBtn.className = "wr-hud-btn wr-hud-btn-gold";
-      fuBtn.textContent = "📱 Field Unit";
-      fuBtn.title = "返回 08 Field Unit 手機指揮介面";
+      fuBtn.textContent = "✕ 返回主頁";
+      fuBtn.title = "返回 08 Field Unit 手機主頁";
       fuBtn.addEventListener("click", function() {
         var cur = getNative();
         if (!cur || typeof cur.goFieldUnit !== "function") return;
