@@ -235,6 +235,9 @@ flowchart LR
   * **十大 UI/UX 強化 (`U-A` 至 `U-J`)**：**U-A** `#btn-any-xray`（`Shift+Enter`）技術 X-Ray 抽屜（優先打 Worker `?mode=xray`，失敗自動退回本機快照）；**U-B** 頂欄 `#v64-freshness-pill` 數據新鮮度膠囊；**U-C/D/E** `#v64-focus-strip`（焦點股 / `NEW` / `DROPPED` / 財報）；**U-F** 手機端黏底捷徑列；**U-G** `manifest.json` PWA；**U-H** `?v=<_V64_CACHE_VER>` 防快取版本戳；**U-I** `⌘K / Ctrl+K` 指令面板（`#v64-cmdk-modal`）；**U-J** 每月 R 熱力圖。
   * **Tab 03 & Tab 04 聯動**：Tab 03 新增 **`TIGHT_QM_ML`** 與 **`DYN_LEADER`** 預設按鈕；Tab 04 顯示雙口徑 **`本金開放風險 (主閘)` vs `浮盈敞口 (Profit-at-Risk)`**、持倉卡 `🛡️ FREE ROLL` 徽章、`0.30%` 底線說明、統一 `Max_Chase` 與 `fcalc-risk` 預設 `0.45%`。
   * **Cloudflare Worker (`cloudflare_worker.js`)**：支援 `?mode=reclaim_radar`、`?mode=premarket_guard`、`?mode=xray` 及 `scheduled()` ET 時鐘分發器（`09:00` / `09:45` / `15:40` 或半日 `12:40 ET` `reclaim_close` / `16:36` 或半日 `13:36 ET`，經 `env.GH_DISPATCH_TOKEN` 觸發 GitHub Actions）。
+  * **V6.4.2 香港繁體強制鎖 ＋ 同業板塊探索器 (`#v642-peer-modal`)**：
+    * **三層純正香港繁體中文鎖**：`update_report.py` 與 `build_universal_wiki.py` 透過 hardened Prompt ＋ 後台 `OpenCC('s2hk')`（加 `戶` 及港式股市用語修正：`細價股`、`大市`、`市場寬度`、`重磅股`、`沽壓`）＋ 前端 `window.v642ForceHkTrad` 安全網，徹底杜絕紅隊挑戰、大市簡報及廣東話百科出現簡體字；`copyRedTeamPrompt` 亦已加入「100% 香港繁體＋嚴禁簡體字」鐵律。
+    * **可點擊板塊／行業標籤與同業強弱榜**：全面復用既有 `data/universe_screener.json`（`2,454` 隻活躍股）與 `data/industry_sector_map.json`（`5,621` 隻美股），補齊 `11` 大板塊＋`59` 個行業中文映射。點擊 K 線圖標題、Profile 卡、觀察清單、X-Ray 抽屜或 Tab 03 篩股表嘅板塊／行業標籤，即彈出 `#v642-peer-modal`（手機底拉抽屜／桌面置中視窗），支援 RS/升跌/VCP/成交額排序、活躍池↔全市場 `5,621` 池切換及一鍵跳轉個股 K 線圖。
 
 ---
 

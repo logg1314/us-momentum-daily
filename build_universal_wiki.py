@@ -121,12 +121,46 @@ def _extract_domain(url_str):
         return ""
 
 
+_OPENCC_S2HK = None
+_OPENCC_INIT_DONE = False
+_HK_SIMP_FALLBACK_MAP = str.maketrans(
+    "线盘广动转罗显标强抛恶仅涨净认驱权独讯块调撑带绩评资荡枢纽软业专户订电费疗药单发证险损个价创变后实应张开总战报担拥拟择据数时智极构检气没泽点热营环现画码稳竞筑签筹紧组终经绘统缓编缩网置联胜脑脚脱艺虚融补表见观规解计设许识译详语误说请谈谢负财账质购赛趋势车轮轻输边过运进远适选逻遗重钥镇链锁销错长门闪问间阅队阵限院除随隐难震面项顺预频题风飞首馆验高",
+    "線盤廣動轉羅顯標強拋惡僅漲淨認驅權獨訊塊調撐帶績評資蕩樞紐軟業專戶訂電費療藥單發證險損個價創變後實應張開總戰報擔擁擬擇據數時智極構檢氣沒澤點熱營環現畫碼穩競築簽籌緊組終經繪統緩編縮網置聯勝腦腳脫藝虛融補表見觀規解計設許識譯詳語誤說請談謝負財賬質購賽趨勢車輪輕輸邊過運進遠適選邏遺重鑰鎮鏈鎖銷錯長門閃問間閱隊陣限院除隨隱難震面項順預頻題風飛首館驗高",
+)
+_HK_IDIOM_FIXES = (
+    ("户", "戶"),
+    ("平臺", "平台"), ("臺積電", "台積電"), ("臺灣", "台灣"), ("後臺", "後台"), ("舞臺", "舞台"), ("櫃臺", "櫃台"),
+    ("中小盤股", "中細價股"), ("小盤股", "細價股"), ("大盤股", "大型股"), ("大盤", "大市"),
+    ("市場廣度", "市場寬度"), ("廣度極差", "寬度極差"), ("廣度惡化", "寬度惡化"),
+    ("廣度比率", "寬度比率"), ("廣度回升", "寬度回升"), ("個股上漲", "個股上升"),
+    ("權重股", "重磅股"), ("拋壓", "沽壓"),
+)
+
+
+def to_hk_traditional(text):
+    global _OPENCC_S2HK, _OPENCC_INIT_DONE
+    if not text or not isinstance(text, str):
+        return text
+    if not _OPENCC_INIT_DONE:
+        _OPENCC_INIT_DONE = True
+        try:
+            from opencc import OpenCC  # type: ignore
+            _OPENCC_S2HK = OpenCC("s2hk")
+        except Exception:
+            _OPENCC_S2HK = None
+    out = _OPENCC_S2HK.convert(text) if _OPENCC_S2HK is not None else text.translate(_HK_SIMP_FALLBACK_MAP)
+    for src_t, dst_t in _HK_IDIOM_FIXES:
+        if src_t in out:
+            out = out.replace(src_t, dst_t)
+    return out
+
+
 def _clean_zh_text(val):
     if not isinstance(val, str):
         return ""
     txt = re.sub(r"\s+", " ", val.strip()).strip("\"'「」")
     txt = _FILLER_RE.sub("", txt).strip()
-    return txt[:220]
+    return to_hk_traditional(txt)[:220]
 
 
 def _parse_llm_json_map(raw_text, allowed_syms):
@@ -492,6 +526,7 @@ def _build_cantonese_prompt(compact_rows):
         "2. 必須用普通人都聽得明嘅日常講法交代：(a) 間公司究竟賣咩產品／提供咩服務（唔好淨係拋行內術語）、(b) 佢點樣賺錢同主要客群係邊類人、(c) 市場地位或賣點。\n"
         "3. 好似寫 CRWD 嘅標準例子：「美國大型企業防毒同防黑客軟件龍頭，專門幫公司保護電腦、伺服器同雲端系統，防止中勒索病毒同資料外洩。主力透過單一雲端平台 Falcon 按月收訂閱費，好多美國大企業同政府機構都係佢長客，一用慣就唔會輕易轉會。」\n"
         "4. 禁止引號、編號、廢話開頭（「這是一家」「該公司」等），亦禁止寫任何過時季度營收、股價或目標價。\n"
+        "5. 嚴禁輸出任何簡體字或內地A股術語，必須 100% 使用香港繁體中文及港式粵語（如：細價股、大市、市場寬度、沽壓、支持位）。\n"
         "只回傳一個 JSON object，key 為大寫股票代號，value 為廣東話簡介字串：\n"
         + json.dumps(compact_rows, ensure_ascii=False)
     )

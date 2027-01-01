@@ -1734,7 +1734,7 @@
 
       <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
         <div class="w-full xl:w-auto min-w-0">
-          <div id="chart-sector-eyebrow" class="text-[10px] font-extrabold uppercase tracking-widest text-sky-300 border-b-2 border-sky-400/70 inline-block pb-0.5 mb-0.5">--</div>
+          <div id="chart-sector-eyebrow" class="text-[10px] font-extrabold uppercase tracking-widest text-sky-300 flex flex-wrap items-center gap-1 mb-1">--</div>
           <div class="flex flex-wrap items-center gap-1.5">
             <span id="candle-title" class="text-base sm:text-xl font-extrabold text-white tracking-tight">SPY · 美股</span>
             <span id="chart-hero-price" class="text-sm sm:text-base font-extrabold font-mono-hud text-slate-200"></span>
@@ -3611,7 +3611,15 @@ var INDUSTRY_ZH_MAP = {
   "Professional & Business Services": "專業及商業服務", "Restaurants & Hospitality": "餐飲及酒店",
   "Semiconductor Equipment": "半導體設備", "Semiconductors": "半導體",
   "Software & Cloud": "軟件及雲端", "Telecom Services": "電訊服務",
-  "Transportation & Logistics": "運輸及物流", "Travel & Leisure": "旅遊及消閒"
+  "Transportation & Logistics": "運輸及物流", "Travel & Leisure": "旅遊及消閒",
+  "Airlines & Aviation": "航空及客運", "Coal & Uranium": "煤炭及鈾礦",
+  "Consumer Services": "消費服務", "Electrical & Power Equipment": "電力設備及電網",
+  "Gas & Water Utilities": "燃氣及水務", "Grocery & Discount Retail": "超市及折扣零售",
+  "Homebuilders & Furnishing": "房屋建築及家居", "Household & Personal Care": "家居及個人護理",
+  "Instruments & Sensors": "精密儀器及感測器", "Marine Shipping": "航運及貨櫃",
+  "Paper & Forest Products": "紙業及林木", "Solar & Clean Tech": "太陽能及潔淨能源",
+  "Specialty & Data Center REITs": "數據中心及專項房託", "Steel & Alloys": "鋼鐵及合金",
+  "Waste & Environmental": "環保及廢物處理"
 };
 var SECTOR_ZH_MAP = {
   "Technology": "科技", "Healthcare": "醫療", "Industrials": "工業",
@@ -3636,7 +3644,7 @@ function subIndZh(en) {
 }
 function subIndZhShort(en) {
   if (!en) return "--";
-  return SUB_INDUSTRY_ZH_MAP[en] || en;
+  return SUB_INDUSTRY_ZH_MAP[en] || INDUSTRY_ZH_MAP[en] || SECTOR_ZH_MAP[en] || en;
 }
 function secZh(en) {
   return SECTOR_ZH_MAP[en] || en || "";
@@ -4537,9 +4545,24 @@ window.renderChartProfileCard = function(symbol, bars, scrRow, ptTrade) {
 
   var secLbl = prof.sector ? (secZh(prof.sector) || prof.sector) : (isFut ? "CME / ICE 期貨" : "US EQUITIES");
   var subShort = prof.sub_industry ? (subIndZhShort(prof.sub_industry) || prof.sub_industry) : "";
+  var _txEye = (!isFut && typeof window.v642ResolveTaxonomy === "function") ? window.v642ResolveTaxonomy(sym) : null;
   var eyebrowEl = document.getElementById("chart-sector-eyebrow");
   if (eyebrowEl) {
-    eyebrowEl.textContent = (subShort && subShort !== secLbl) ? (secLbl + " · " + subShort) : (secLbl || "US EQUITIES");
+    if (!isFut && _txEye && (_txEye.sectorEn || _txEye.industryEn)) {
+      var eyeParts = [];
+      if (_txEye.sectorEn) {
+        eyeParts.push('<button type="button" data-peer-sec="' + _cpEscHtml(_txEye.sectorEn) + '" class="px-1.5 py-0.5 rounded-[2px] bg-[#0b1922] hover:bg-[#132a38] border border-sky-400/50 text-sky-200 hover:text-white text-[10px] font-extrabold normal-case tracking-normal cursor-pointer" title="點擊查看同板塊所有美股">🏷️ ' + _cpEscHtml(_txEye.sectorZh || _txEye.sectorEn) + ' ▾</button>');
+      }
+      if (_txEye.industryEn) {
+        eyeParts.push('<button type="button" data-peer-sec="' + _cpEscHtml(_txEye.sectorEn || "") + '" data-peer-ind="' + _cpEscHtml(_txEye.industryEn) + '" class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] hover:bg-[#1c2f24] border border-[#C9A24D]/55 text-[#E5C158] hover:text-white text-[10px] font-extrabold normal-case tracking-normal cursor-pointer" title="點擊查看同行業所有美股">🏭 ' + _cpEscHtml(_txEye.industryZh || _txEye.industryEn) + ' ▾</button>');
+      }
+      if (_txEye.subLabelZh) {
+        eyeParts.push('<span class="text-[10px] text-slate-400 font-semibold normal-case tracking-normal ml-0.5">· ' + _cpEscHtml(_txEye.subLabelZh) + '</span>');
+      }
+      eyebrowEl.innerHTML = eyeParts.join("");
+    } else {
+      eyebrowEl.textContent = (subShort && subShort !== secLbl) ? (secLbl + " · " + subShort) : (secLbl || "US EQUITIES");
+    }
   }
   var titleEl = document.getElementById("candle-title");
   if (titleEl) {
@@ -4578,7 +4601,16 @@ window.renderChartProfileCard = function(symbol, bars, scrRow, ptTrade) {
   if (cpName) cpName.textContent = prof.name || (isFut ? (sym + " 期貨合約") : sym);
   var cpSub = document.getElementById("cp-sub");
   if (cpSub) {
-    if (prof.sub_industry) {
+    if (!isFut && _txEye && (_txEye.sectorEn || _txEye.industryEn)) {
+      var cpParts = [];
+      if (_txEye.sectorEn) {
+        cpParts.push('<button type="button" data-peer-sec="' + _cpEscHtml(_txEye.sectorEn) + '" class="px-1.5 py-0.5 rounded-[2px] bg-[#0b1922] hover:bg-[#132a38] border border-sky-400/50 text-sky-200 hover:text-white text-[10px] font-bold cursor-pointer" title="點擊查看同板塊美股">🏷️ ' + _cpEscHtml(_txEye.sectorZh || _txEye.sectorEn) + ' ▾</button>');
+      }
+      if (_txEye.industryEn) {
+        cpParts.push('<button type="button" data-peer-sec="' + _cpEscHtml(_txEye.sectorEn || "") + '" data-peer-ind="' + _cpEscHtml(_txEye.industryEn) + '" class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] hover:bg-[#1c2f24] border border-[#C9A24D]/55 text-[#E5C158] hover:text-white text-[10px] font-bold cursor-pointer" title="點擊查看同行業美股">🏭 ' + _cpEscHtml(_txEye.industryZh || _txEye.industryEn) + ' ▾</button>');
+      }
+      cpSub.innerHTML = '<span class="inline-flex flex-wrap items-center gap-1">' + cpParts.join("") + '</span>';
+    } else if (prof.sub_industry) {
       cpSub.textContent = (subShort && subShort !== prof.sub_industry) ? (subShort + " · " + prof.sub_industry) : prof.sub_industry;
     } else {
       cpSub.textContent = secLbl || "--";
@@ -9448,7 +9480,7 @@ function renderWatchlist() {
       ? '<div class="flex items-center justify-between gap-1 text-[11px] text-[#E5C158] bg-[#070C09] px-2 py-1 rounded border border-[#243B2E]"><span class="truncate">📝 ' + (w.my_note || "無個人備註") + '</span><button type="button" data-note-sym="' + tk + '" class="note-mywl-btn shrink-0 px-1.5 py-0.5 rounded bg-[#132019] text-slate-200 hover:text-white">改備註</button></div>'
       : '';
     return '<div class="p-3 rounded-[3px] border ' + cardBorder + ' flex flex-col justify-between gap-2">'
-      + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5"><span class="text-base font-extrabold text-white font-mono-hud">' + tk + '</span><span id="wl-px-' + tk + '" class="text-xs font-bold text-slate-300 font-mono-hud">' + pxTxt + '</span>' + (w.is_new ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 text-[10px] font-extrabold">NEW</span>' : '') + (w.qm_tier && w.bucket !== "QM_SA" ? ('<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">QM ' + w.qm_tier + '</span>') : '') + '</div><p class="text-[11px] text-amber-300/90 mt-0.5">' + (w.sector || "") + ' · REL20 ' + fmtPct(w.alpha20) + '</p></div>'
+      + '<div class="flex items-start justify-between gap-1"><div><div class="flex flex-wrap items-center gap-1.5"><span class="text-base font-extrabold text-white font-mono-hud">' + tk + '</span><span id="wl-px-' + tk + '" class="text-xs font-bold text-slate-300 font-mono-hud">' + pxTxt + '</span>' + (w.is_new ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 text-[10px] font-extrabold">NEW</span>' : '') + (w.qm_tier && w.bucket !== "QM_SA" ? ('<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">QM ' + w.qm_tier + '</span>') : '') + '</div><p class="text-[11px] text-amber-300/90 mt-0.5"><button type="button" data-peer-sym="' + tk + '" class="hover:text-[#E5C158] underline decoration-dotted underline-offset-2" title="點擊查看同板塊／同行業美股">' + (w.sector || "同業") + '</button> · REL20 ' + fmtPct(w.alpha20) + '</p></div>'
       + '<div class="flex items-center gap-1 shrink-0"><button type="button" data-star="' + tk + '" class="star-mywl-btn px-1.5 py-0.5 rounded text-[11px] font-bold border ' + (isStar ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400 hover:text-white") + '" title="加入/移除本機私密自選">' + (isStar ? "★" : "☆") + '</button><button type="button" data-pin="' + tk + '" class="pin-wl-btn px-1.5 py-0.5 rounded text-[11px] font-bold border ' + (isPin ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-400 hover:text-white") + '" title="釘選置頂 / Stick">' + (isPin ? "📌 已釘" : "📌") + '</button><span class="px-1.5 py-0.5 rounded bg-[#15221d] text-[10px] font-bold text-amber-300">' + bTxt + '</span></div></div>'
       + '<button type="button" id="wl-mini-' + tk + '" data-sym="' + tk + '" class="compact-hide view-candle-btn block w-full" title="白:10E · 青:21E · 金:50E">' + buildMiniCandleSvg(miniRows, 0, 0, WL_MINI_BARS) + '</button>'
       + '<div id="wl-chips-' + tk + '" class="flex flex-wrap gap-1 text-[10px] font-mono-hud">' + buildSafetyChipsHtml(w) + '</div>'
@@ -11582,8 +11614,8 @@ function applyDateReport(dateKey) {
   document.getElementById("sim-dn4").value = br.dn4 || 0;
   renderRegime(br.ratio5d || 0, br.ratio10d || 0, br.t2108 != null ? br.t2108 : 50, br.idx_ma_pass || 0, br.spy_atr_pct || 1.5, br.up4 || 0, br.dn4 || 0, br.score_ema5, br.score_sma10);
 
-  document.getElementById("ai-tldr").textContent = (CURRENT_REPORT.ai_brief && CURRENT_REPORT.ai_brief.tldr) || "--";
-  document.getElementById("ai-bullets").innerHTML = ((CURRENT_REPORT.ai_brief && CURRENT_REPORT.ai_brief.bullets) || []).map(function(b) { return "<li>" + b + "</li>"; }).join("");
+  document.getElementById("ai-tldr").textContent = (CURRENT_REPORT.ai_brief && CURRENT_REPORT.ai_brief.tldr) ? (window.v642ForceHkTrad ? window.v642ForceHkTrad(CURRENT_REPORT.ai_brief.tldr) : CURRENT_REPORT.ai_brief.tldr) : "--";
+  document.getElementById("ai-bullets").innerHTML = ((CURRENT_REPORT.ai_brief && CURRENT_REPORT.ai_brief.bullets) || []).map(function(b) { return "<li>" + (window.v642ForceHkTrad ? window.v642ForceHkTrad(b) : b) + "</li>"; }).join("");
   renderBreadthChart(); renderYieldCurve(); renderSectorViews(); renderIndustryAndThemes(); renderWatchlist();
 }
 
@@ -15308,7 +15340,7 @@ window.v60CopyRedTeamPrompt = function(kind, ctx) {
     "3. 再做【樣本盲點審計】：倖存者偏差、樣本窗太短、過擬合或相關唔等於因果。",
     "4. 做【數據分層】：分開 (a) 數據已直接顯示嘅事實、(b) 合理推論、(c) 缺乏證據嘅猜測；冇喺上面出現嘅數字唔准作。",
     "5. 最後畀出【最小可驗證測試】：計邊個指標、用咩 out-of-sample 切分、咩情況先算通過？",
-    "輸出請用繁體中文（廣東話口語可適度保留），每點標註信心等級（高／中／低）。"
+    "6. 【語言強制鐵律】輸出必須 100% 使用香港繁體中文（Traditional Chinese HK）及地道香港廣東話白話（如：細價股、大市、市場寬度、支持位、沽壓），嚴禁出現任何簡體字！每點標註信心等級（高／中／低）。"
   ].join("\n");
   copyTextSafe(prompt, "🔴 已複製紅隊挑戰 Prompt（已自動填入今日數據，直接貼去 Gemini！）");
 };
@@ -16278,23 +16310,24 @@ bootApp();
     var t2 = (typeof SUMMARY !== "undefined" && SUMMARY && SUMMARY.t2_ai_reviews && SUMMARY.t2_ai_reviews.items) ? SUMMARY.t2_ai_reviews.items[su] : null;
     if (!t2 || (!t2.council_tally && !t2.bear_case_zh && !t2.vision_grade && !(t2.sec_preview_bullets && t2.sec_preview_bullets.length))) return "";
     var ct = t2.council_tally;
-    var votesTip = (t2.council_votes || []).map(function(v) { return v.seat + ":" + v.vote + "(" + (v.reason_zh || "") + ")"; }).join(" | ");
+    var _hk = function(s) { return (typeof window.v642ForceHkTrad === "function") ? window.v642ForceHkTrad(s) : s; };
+    var votesTip = _hk((t2.council_votes || []).map(function(v) { return v.seat + ":" + v.vote + "(" + (v.reason_zh || "") + ")"; }).join(" | "));
     var h = '<div class="compact-hide p-2 rounded-[3px] bg-[#0b1310] border border-[#C9A24D]/45 text-[11px] space-y-1">';
     h += '<div class="flex flex-wrap items-center gap-1.5 font-mono-hud">';
     h += '<span class="text-[#E5C158] font-extrabold text-[10px]">🧠 T2審議</span>';
     if (ct) {
       var cCls = ct.bull >= 2 ? "bg-emerald-950/80 border-emerald-500/60 text-emerald-200" : (ct.pass >= 2 ? "bg-rose-950/80 border-rose-500/60 text-rose-200" : "bg-amber-950/80 border-amber-500/60 text-amber-200");
-      h += '<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ' + cCls + '" title="' + escV62(votesTip) + '">⚖️ ' + escV62(ct.verdict_zh) + '</span>';
+      h += '<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ' + cCls + '" title="' + escV62(votesTip) + '">⚖️ ' + escV62(_hk(ct.verdict_zh)) + '</span>';
     }
     if (t2.vision_grade) {
       var crCol = t2.chase_risk === "HIGH" ? "text-rose-300" : (t2.chase_risk === "LOW" ? "text-emerald-300" : "text-amber-300");
-      h += '<span class="px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[10px] font-bold" title="' + escV62(t2.vision_comment_zh || "") + '">👁️ Base ' + escV62(t2.vision_grade) + ' · 追高:<span class="' + crCol + '">' + escV62(t2.chase_risk || "--") + '</span></span>';
+      h += '<span class="px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[10px] font-bold" title="' + escV62(_hk(t2.vision_comment_zh || "")) + '">👁️ Base ' + escV62(t2.vision_grade) + ' · 追高:<span class="' + crCol + '">' + escV62(t2.chase_risk || "--") + '</span></span>';
     }
     h += '</div>';
-    if (t2.bear_case_zh) h += '<div class="text-rose-200/95 leading-snug"><b class="text-rose-400">🔴 紅隊：</b>' + escV62(t2.bear_case_zh) + (t2.invalidation_zh ? (' <span class="text-slate-400">｜失效條件：' + escV62(t2.invalidation_zh) + '</span>') : '') + '</div>';
-    if (t2.vision_comment_zh) h += '<div class="text-cyan-200/90 leading-snug"><b>👁️ 睇圖：</b>' + escV62(t2.vision_comment_zh) + '</div>';
+    if (t2.bear_case_zh) h += '<div class="text-rose-200/95 leading-snug"><b class="text-rose-400">🔴 紅隊：</b>' + escV62(_hk(t2.bear_case_zh)) + (t2.invalidation_zh ? (' <span class="text-slate-400">｜失效條件：' + escV62(_hk(t2.invalidation_zh)) + '</span>') : '') + '</div>';
+    if (t2.vision_comment_zh) h += '<div class="text-cyan-200/90 leading-snug"><b>👁️ 睇圖：</b>' + escV62(_hk(t2.vision_comment_zh)) + '</div>';
     if (Array.isArray(t2.sec_preview_bullets) && t2.sec_preview_bullets.length) {
-      h += '<div class="text-amber-200/90 leading-snug"><b>📄 SEC/財報預覽：</b>' + t2.sec_preview_bullets.map(escV62).join(" · ") + '</div>';
+      h += '<div class="text-amber-200/90 leading-snug"><b>📄 SEC/財報預覽：</b>' + t2.sec_preview_bullets.map(function(b) { return escV62(_hk(b)); }).join(" · ") + '</div>';
     }
     h += '</div>';
     return h;
@@ -17405,6 +17438,24 @@ bootApp();
     });
   }
 
+  window.v642FetchUniversePayload = function(force) {
+    if (!force && window._V64_UNI_RAW_PAYLOAD && Array.isArray(window._V64_UNI_RAW_PAYLOAD.rows)) {
+      return Promise.resolve(window._V64_UNI_RAW_PAYLOAD);
+    }
+    if (!force && window._V64_UNI_RAW_PROMISE) return window._V64_UNI_RAW_PROMISE;
+    window._V64_UNI_RAW_PROMISE = fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now()))
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(j) {
+        if (j && Array.isArray(j.rows)) window._V64_UNI_RAW_PAYLOAD = j;
+        return j;
+      })
+      .catch(function(err) {
+        window._V64_UNI_RAW_PROMISE = null;
+        throw err;
+      });
+    return window._V64_UNI_RAW_PROMISE;
+  };
+
   function loadUniverseData(force) {
     if (UNI_LOADING) return;
     if (UNI_DATA && !force) { applyUniFilters(); return; }
@@ -17413,8 +17464,7 @@ bootApp();
     if (tbody && !UNI_DATA) {
       tbody.innerHTML = '<tr><td colspan="17" class="text-center text-amber-200 py-6">正在載入全市場 universe_screener.json ...</td></tr>';
     }
-    fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now()))
-      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    window.v642FetchUniversePayload(!!force)
       .then(function(j) {
         UNI_DATA = j;
         UNI_ROWS = buildObjRows(j);
@@ -17646,7 +17696,7 @@ bootApp();
       var vcpCls = (r.vcp || 0) >= 75 ? "text-purple-200 font-extrabold" : ((r.vcp || 0) >= 60 ? "text-purple-300/90" : "text-slate-400");
       return '<tr class="v63-uni-row target-card cursor-pointer' + (locked ? " target-locked" : "") + '" data-sym="' + escHtml(r.tk) + '" data-card-sym="' + escHtml(r.tk) + '">'
         + '<td class="v63-sticky-col" title="' + escHtml(hoverTip) + '"><div class="font-extrabold text-white">' + escHtml(r.tk) + '</div><div class="text-[9px] text-slate-400 max-w-[96px] truncate">' + escHtml(dispName) + '</div></td>'
-        + '<td class="text-slate-300 max-w-[110px] truncate" title="' + escHtml((r.sec || "") + " / " + (r.ind || "")) + '">' + escHtml(r.ind || r.sec || "--") + '</td>'
+        + '<td class="text-slate-300 max-w-[120px] truncate" title="點擊查看同業美股：' + escHtml((r.sec || "") + " / " + (r.ind || "")) + '">' + ((r.ind || r.sec) ? ('<button type="button" data-peer-sec="' + escHtml(r.sec || "") + '" data-peer-ind="' + escHtml(r.ind || "") + '" class="hover:text-[#E5C158] hover:underline text-left truncate max-w-full">' + escHtml((typeof INDUSTRY_ZH_MAP === "object" && INDUSTRY_ZH_MAP[r.ind]) || (typeof SECTOR_ZH_MAP === "object" && SECTOR_ZH_MAP[r.sec]) || r.ind || r.sec || "--") + '</button>') : "--") + '</td>'
         + '<td class="text-slate-100 font-bold">$' + fmtNum(r.px, 2) + '</td>'
         + '<td class="' + ((r.r1 || 0) >= 0 ? "text-emerald-400" : "text-rose-400") + ' font-bold">' + fmtSigned(r.r1, 2, "%") + '</td>'
         + '<td class="' + rsCls + '">' + (r.rs != null ? r.rs : "--") + '</td>'
@@ -17666,7 +17716,8 @@ bootApp();
     }).join("");
 
     tbody.querySelectorAll(".v63-uni-row").forEach(function(tr) {
-      tr.addEventListener("click", function() {
+      tr.addEventListener("click", function(ev) {
+        if (ev && ev.target && ev.target.closest && ev.target.closest("[data-peer-sec], [data-peer-ind], [data-peer-sym]")) return;
         var sym = tr.getAttribute("data-sym");
         selectUniSymbol(sym);
       });
@@ -17992,8 +18043,9 @@ bootApp();
     });
 
     // Silently pre-populate count pill so badge shows total even before switching mode
-    fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now()))
-      .then(function(r) { return r.ok ? r.json() : null; })
+    (window.v642FetchUniversePayload
+      ? window.v642FetchUniversePayload(false)
+      : fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now())).then(function(r) { return r.ok ? r.json() : null; }))
       .then(function(j) {
         if (j && Array.isArray(j.rows)) {
           var pill = document.getElementById("v63-uni-count-pill");
@@ -18455,6 +18507,14 @@ bootApp();
     if (typeof renderCandlestick === "function") renderCandlestick(sym, ACTIVE_TF || "1D");
 
     function renderCard(x, srcLabel) {
+      var _tx = (typeof window.v642ResolveTaxonomy === "function") ? window.v642ResolveTaxonomy(x.ticker) : null;
+      var _txHtml = "";
+      if (_tx && _tx.sectorEn) {
+        _txHtml += '<button type="button" data-peer-sec="' + esc(_tx.sectorEn) + '" class="px-1.5 py-0.5 rounded bg-[#0b1922] hover:bg-[#132a38] border border-sky-400/50 text-sky-200 hover:text-white text-[10px] font-bold" title="點擊查看同板塊美股">🏷️ ' + esc(_tx.sectorZh || _tx.sectorEn) + ' ▾</button>';
+      }
+      if (_tx && _tx.industryEn) {
+        _txHtml += '<button type="button" data-peer-sec="' + esc(_tx.sectorEn || "") + '" data-peer-ind="' + esc(_tx.industryEn) + '" class="px-1.5 py-0.5 rounded bg-[#132019] hover:bg-[#1c2f24] border border-[#C9A24D]/55 text-[#E5C158] hover:text-white text-[10px] font-bold" title="點擊查看同行業美股">🏭 ' + esc(_tx.industryZh || _tx.industryEn) + ' ▾</button>';
+      }
       var dilBadge = x.dilution_flag
         ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/30 border border-rose-400 text-rose-200 font-bold">⚠️ 攤薄警號: ' + esc(x.dilution_headline || "Dilution") + '</span>'
         : '<span class="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">✅ 無近期攤薄</span>';
@@ -18463,6 +18523,7 @@ bootApp();
         + '<span class="text-cyan-200 font-bold">$' + num(x.price).toFixed(2) + ' (' + (num(x.chg_1d_pct) >= 0 ? "+" : "") + num(x.chg_1d_pct).toFixed(2) + '%)</span>'
         + '<span class="px-1.5 py-0.5 rounded bg-[#0e1f17] border border-[#243B2E] text-emerald-300">VCP ' + num(x.vcp_score) + '</span>'
         + '<span class="px-1.5 py-0.5 rounded bg-[#132019] text-[#E5C158]">' + esc(x.tight_pattern || "Normal") + '</span>'
+        + _txHtml
         + '<span class="text-[10px] text-slate-400">' + esc(srcLabel) + '</span></div>'
         + '<div class="flex items-center gap-1.5">'
         + '<button type="button" id="v64-xray-add-stage" class="px-2 py-0.5 rounded bg-[#C9A24D]/25 border border-[#C9A24D] text-[#E5C158] font-bold">+ 加入今晚落單台</button>'
@@ -18539,8 +18600,9 @@ bootApp();
       return Promise.resolve(window.V63_UNI_ROW_MAP);
     }
     if (_v64UniPromise) return _v64UniPromise;
-    _v64UniPromise = fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now()))
-      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    _v64UniPromise = (window.v642FetchUniversePayload
+      ? window.v642FetchUniversePayload(false)
+      : fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now())).then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }))
       .then(function(payload) {
         var cols = (payload && Array.isArray(payload.cols)) ? payload.cols : [];
         var rows = (payload && Array.isArray(payload.rows)) ? payload.rows : [];
@@ -21092,5 +21154,513 @@ bootApp();
 })();
 </script>
 <!-- P1_WARROOM_APP_HOOKS_END -->
+<!-- V6.4.2 Interactive Sector & Industry Peer Stock Explorer Modal / Bottom Sheet -->
+<div id="v642-peer-modal" class="hidden fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-[2px] p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="v642-peer-title">
+  <div id="v642-peer-sheet" class="w-full sm:max-w-3xl max-h-[90vh] flex flex-col rounded-t-xl sm:rounded-md bg-[#0C1510] border border-[#C9A24D]/70 shadow-2xl overflow-hidden">
+    <div class="flex flex-wrap items-start justify-between gap-2 px-3.5 py-2.5 bg-[#070C09] border-b border-[#243B2E]">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="v642-peer-sec-pill" class="px-1.5 py-0.5 rounded-[2px] bg-[#132019] border border-[#C9A24D]/60 text-[10px] font-extrabold text-[#E5C158]">🏷️ 板塊</span>
+          <span id="v642-peer-count" class="text-[11px] font-mono-hud text-emerald-300 font-bold">-- 隻</span>
+        </div>
+        <h3 id="v642-peer-title" class="text-sm sm:text-base font-extrabold text-white mt-0.5 truncate">同板塊／同行業股票</h3>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="v642-peer-goto-scr" class="px-2 py-1 rounded-[3px] bg-[#132019] hover:bg-[#1b2e23] border border-[#C9A24D]/60 text-[#E5C158] text-[11px] font-bold whitespace-nowrap">🎯 去自選篩股</button>
+        <button type="button" id="v642-peer-close" class="px-2 py-1 rounded-[3px] bg-[#1a0d12] hover:bg-[#2a131c] border border-[#FF2A5F]/60 text-[#ffd1dc] text-xs font-extrabold">✕</button>
+      </div>
+    </div>
+
+    <div id="v642-peer-ind-pills" class="flex items-center gap-1.5 px-3 py-2 bg-[#09110d] border-b border-[#1f3328] overflow-x-auto no-scrollbar"></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#080f0b] border-b border-[#1f3328]">
+      <div class="flex flex-wrap items-center gap-1 text-[11px]">
+        <button type="button" data-peer-sort="rs" class="v642-sort-btn px-2 py-0.5 rounded-[2px] border border-[#C9A24D] bg-[#C9A24D]/20 text-[#E5C158] font-bold">🔥 RS最強</button>
+        <button type="button" data-peer-sort="r1" class="v642-sort-btn px-2 py-0.5 rounded-[2px] border border-[#243B2E] bg-[#0e1913] text-slate-300 font-bold">📈 今日升跌</button>
+        <button type="button" data-peer-sort="vcp" class="v642-sort-btn px-2 py-0.5 rounded-[2px] border border-[#243B2E] bg-[#0e1913] text-slate-300 font-bold">🧬 VCP</button>
+        <button type="button" data-peer-sort="dv_m" class="v642-sort-btn px-2 py-0.5 rounded-[2px] border border-[#243B2E] bg-[#0e1913] text-slate-300 font-bold">💰 成交額</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+        <button type="button" id="v642-peer-pool-toggle" class="px-2 py-1 rounded-[2px] border border-emerald-500/60 bg-emerald-950/60 text-emerald-200 text-[10px] font-bold whitespace-nowrap" title="切換：只睇活躍流動美股（有即時價錢及RS）或顯示全市場5,621隻冷門細價股">⚡ 活躍美股池</button>
+        <input id="v642-peer-search" type="text" placeholder="搵代號 / 公司 / 業務..." class="hud-input flex-1 sm:w-44 px-2 py-1 rounded-[2px] text-base sm:text-xs" />
+      </div>
+    </div>
+
+    <div id="v642-peer-list" class="flex-1 overflow-y-auto p-2.5 space-y-1.5 max-h-[60vh]"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ---- 1. Lightweight Client-Side HK Traditional Chinese Safety Net ----
+  var _SIMP_CHARS = "线盘广动转罗显标强抛恶仅涨净认驱权独讯块调撑带绩评资荡枢纽软业专户订电费疗药单发证险损个价创国变后实应张开总战报担拥拟择据数时智极构检气没泽点热营环现画码稳竞筑签筹紧组终经绘统缓编缩网置联胜脑脚脱艺虚融补表见观规解计设许识译详语误说请谈谢负财账质购赛趋势车轮轻输边过运进远适选逻遗重钥镇链锁销错长门闪问间阅队阵限院除随隐难震面项顺预频题风飞首馆验高";
+  var _TRAD_CHARS = "線盤廣動轉羅顯標強拋惡僅漲淨認驅權獨訊塊調撐帶績評資蕩樞紐軟業專戶訂電費療藥單發證險損個價創國變後實應張開總戰報擔擁擬擇據數時智極構檢氣沒澤點熱營環現畫碼穩競築簽籌緊組終經繪統緩編縮網置聯勝腦腳脫藝虛融補表見觀規解計設許識譯詳語誤說請談謝負財賬質購賽趨勢車輪輕輸邊過運進遠適選邏遺重鑰鎮鏈鎖銷錯長門閃問間閱隊陣限院除隨隱難震面項順預頻題風飛首館驗高";
+  var _CHAR_MAP = {};
+  for (var _ci = 0; _ci < _SIMP_CHARS.length; _ci++) _CHAR_MAP[_SIMP_CHARS[_ci]] = _TRAD_CHARS[_ci];
+  var _IDIOM_PAIRS = [
+    ["户", "戶"], ["中小盤股", "中細價股"], ["小盤股", "細價股"], ["大盤股", "大型股"], ["大盤", "大市"],
+    ["市場廣度", "市場寬度"], ["廣度極差", "寬度極差"], ["廣度惡化", "寬度惡化"],
+    ["廣度比率", "寬度比率"], ["廣度回升", "寬度回升"], ["個股上漲", "個股上升"],
+    ["權重股", "重磅股"], ["拋壓", "沽壓"], ["平臺", "平台"]
+  ];
+  window.v642ForceHkTrad = function(str) {
+    if (str == null) return "";
+    var s = String(str);
+    if (!s || !/[^\x00-\x7f]/.test(s)) return s;
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      out += _CHAR_MAP[ch] || ch;
+    }
+    for (var j = 0; j < _IDIOM_PAIRS.length; j++) {
+      if (out.indexOf(_IDIOM_PAIRS[j][0]) !== -1) {
+        out = out.split(_IDIOM_PAIRS[j][0]).join(_IDIOM_PAIRS[j][1]);
+      }
+    }
+    return out;
+  };
+
+  // ---- 2. Taxonomy Data Loader (reuses universe_screener.json + industry_sector_map.json) ----
+  window._V642_IND_SEC_MAP = window._V642_IND_SEC_MAP || null;
+  var _indMapPromise = null;
+  var _uniMapPromise = null;
+
+  function ensureIndSecMap() {
+    if (window._V642_IND_SEC_MAP && Object.keys(window._V642_IND_SEC_MAP).length > 100) {
+      return Promise.resolve(window._V642_IND_SEC_MAP);
+    }
+    if (_indMapPromise) return _indMapPromise;
+    _indMapPromise = fetch("./data/industry_sector_map.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now()))
+      .then(function(r) { return r.ok ? r.json() : {}; })
+      .then(function(j) {
+        window._V642_IND_SEC_MAP = (j && typeof j === "object") ? j : {};
+        return window._V642_IND_SEC_MAP;
+      })
+      .catch(function() { return {}; });
+    return _indMapPromise;
+  }
+
+  function ensureUniRowMap() {
+    if (window.V63_UNI_ROW_MAP && Object.keys(window.V63_UNI_ROW_MAP).length > 100) {
+      return Promise.resolve(window.V63_UNI_ROW_MAP);
+    }
+    if (_uniMapPromise) return _uniMapPromise;
+    _uniMapPromise = (window.v642FetchUniversePayload
+      ? window.v642FetchUniversePayload(false)
+      : fetch("./data/universe_screener.json?v=" + encodeURIComponent(window._V64_CACHE_VER || Date.now())).then(function(r) { return r.ok ? r.json() : null; }))
+      .then(function(j) {
+        if (!j || !Array.isArray(j.cols) || !Array.isArray(j.rows)) return {};
+        if (!window.V63_UNI_ROW_MAP || Object.keys(window.V63_UNI_ROW_MAP).length < 100) {
+          var map = {}, cols = j.cols;
+          for (var i = 0; i < j.rows.length; i++) {
+            var arr = j.rows[i], o = {};
+            for (var c = 0; c < cols.length; c++) o[cols[c]] = arr[c];
+            o.tk = String(o.tk || "").toUpperCase();
+            o._flagSet = {};
+            String(o.flags || "").split(",").forEach(function(f) { if (f) o._flagSet[f] = true; });
+            if (o.tk) map[o.tk] = o;
+          }
+          window.V63_UNI_ROW_MAP = map;
+        }
+        return window.V63_UNI_ROW_MAP;
+      })
+      .catch(function() { return {}; });
+    return _uniMapPromise;
+  }
+
+  function _esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function _getWikiMap() {
+    var root = window.TICKER_WIKI;
+    if (!root || typeof root !== "object") return {};
+    return (root.tickers && typeof root.tickers === "object") ? root.tickers : root;
+  }
+  function _secZhLabel(en) {
+    if (!en) return "";
+    return (typeof SECTOR_ZH_MAP === "object" && SECTOR_ZH_MAP[en]) ? SECTOR_ZH_MAP[en] : en;
+  }
+  function _indZhLabel(en) {
+    if (!en) return "";
+    return (typeof INDUSTRY_ZH_MAP === "object" && INDUSTRY_ZH_MAP[en]) ? INDUSTRY_ZH_MAP[en] : ((typeof subIndZhShort === "function") ? subIndZhShort(en) : en);
+  }
+
+  window.v642ResolveTaxonomy = function(sym) {
+    var su = String(sym || "").trim().toUpperCase();
+    var uniRow = (window.V63_UNI_ROW_MAP && window.V63_UNI_ROW_MAP[su]) || null;
+    var indPair = (window._V642_IND_SEC_MAP && window._V642_IND_SEC_MAP[su]) || null;
+    var prof = (typeof getTickerProfile === "function") ? getTickerProfile(su) : {};
+    var secEn = "";
+    var indEn = "";
+    if (uniRow) {
+      secEn = String(uniRow.sec || "").trim();
+      indEn = String(uniRow.ind || "").trim();
+    }
+    if (indPair && Array.isArray(indPair)) {
+      if (!secEn) secEn = String(indPair[0] || "").trim();
+      if (!indEn) indEn = String(indPair[1] || "").trim();
+    }
+    if (!secEn && prof.sector) {
+      if (typeof INDUSTRY_ZH_MAP === "object" && INDUSTRY_ZH_MAP[prof.sector]) {
+        if (!indEn) indEn = prof.sector;
+      } else if (typeof SECTOR_ZH_MAP === "object" && SECTOR_ZH_MAP[prof.sector]) {
+        secEn = prof.sector;
+      }
+    }
+    if (!indEn && prof.sub_industry) {
+      if (typeof INDUSTRY_ZH_MAP === "object" && INDUSTRY_ZH_MAP[prof.sub_industry]) {
+        indEn = prof.sub_industry;
+      }
+    }
+    var subShort = prof.sub_industry ? ((typeof subIndZhShort === "function" ? subIndZhShort(prof.sub_industry) : prof.sub_industry) || "") : "";
+    return {
+      ticker: su,
+      sectorEn: secEn,
+      sectorZh: _secZhLabel(secEn),
+      industryEn: indEn,
+      industryZh: _indZhLabel(indEn),
+      subLabelZh: (subShort && subShort !== _indZhLabel(indEn) && subShort !== _secZhLabel(secEn) && subShort !== prof.sub_industry) ? subShort : ""
+    };
+  };
+
+  // ---- 3. Peer Stock Explorer State & Rendering ----
+  var PEER_STATE = {
+    sectorEn: "",
+    industryEn: "",
+    sortKey: "rs",
+    activeOnly: true,
+    query: ""
+  };
+
+  function getPeerDataRows(secEn, indEn, activeOnly) {
+    var uniMap = window.V63_UNI_ROW_MAP || {};
+    var indMap = window._V642_IND_SEC_MAP || {};
+    var wikiMap = _getWikiMap();
+    var seen = {};
+    var out = [];
+
+    // 1. Always collect liquid active universe rows first
+    Object.keys(uniMap).forEach(function(tk) {
+      var u = uniMap[tk];
+      if (!u) return;
+      var s = String(u.sec || "").trim();
+      var ind = String(u.ind || "").trim();
+      if (secEn && s !== secEn) return;
+      if (indEn && ind !== indEn) return;
+      seen[tk] = true;
+      var wk = wikiMap[tk] || null;
+      out.push({
+        tk: tk,
+        name: String(u.name || (wk && wk.n) || "").trim(),
+        sec: s,
+        ind: ind,
+        px: u.px,
+        r1: u.r1,
+        rs: u.rs,
+        vcp: u.vcp,
+        dv_m: u.dv_m,
+        flags: String(u.flags || ""),
+        zh: String((wk && wk.zh) || "").trim(),
+        isActive: true
+      });
+    });
+
+    // 2. Optionally include all 5,621 industry_sector_map entries (micro-cap / lower liquidity)
+    if (!activeOnly) {
+      Object.keys(indMap).forEach(function(tk) {
+        if (seen[tk]) return;
+        var pair = indMap[tk];
+        if (!Array.isArray(pair)) return;
+        var s = String(pair[0] || "").trim();
+        var ind = String(pair[1] || "").trim();
+        if (secEn && s !== secEn) return;
+        if (indEn && ind !== indEn) return;
+        seen[tk] = true;
+        var wk = wikiMap[tk] || null;
+        out.push({
+          tk: tk,
+          name: String((wk && wk.n) || "").trim(),
+          sec: s,
+          ind: ind,
+          px: null,
+          r1: null,
+          rs: null,
+          vcp: null,
+          dv_m: null,
+          flags: "",
+          zh: String((wk && wk.zh) || "").trim(),
+          isActive: false
+        });
+      });
+    }
+    return out;
+  }
+
+  function renderPeerExplorer() {
+    var modal = document.getElementById("v642-peer-modal");
+    if (!modal) return;
+    var secEn = PEER_STATE.sectorEn;
+    var indEn = PEER_STATE.industryEn;
+    var activeOnly = PEER_STATE.activeOnly;
+
+    var secRowsAll = getPeerDataRows(secEn, "", activeOnly);
+    var indCounts = {};
+    secRowsAll.forEach(function(r) {
+      if (r.ind) indCounts[r.ind] = (indCounts[r.ind] || 0) + 1;
+    });
+    var indKeys = Object.keys(indCounts).sort(function(a, b) {
+      return (indCounts[b] || 0) - (indCounts[a] || 0);
+    });
+
+    var secPill = document.getElementById("v642-peer-sec-pill");
+    if (secPill) secPill.textContent = "🏷️ 板塊：" + (secEn ? _secZhLabel(secEn) : "全部美股");
+    var titleEl = document.getElementById("v642-peer-title");
+    if (titleEl) {
+      titleEl.textContent = indEn
+        ? ("🏭 " + _indZhLabel(indEn) + " — 同業股票強弱榜")
+        : ("🏷️ " + (secEn ? _secZhLabel(secEn) : "全市場") + " — 同板塊全部股票");
+    }
+
+    var pillBox = document.getElementById("v642-peer-ind-pills");
+    if (pillBox) {
+      var allActive = !indEn;
+      var html = '<button type="button" data-peer-filter-ind="" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ' + (allActive ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : "bg-[#111c17] border-[#243B2E] text-slate-300 hover:text-white") + '">全部' + _esc(secEn ? _secZhLabel(secEn) : "") + ' (' + secRowsAll.length + ')</button>';
+      indKeys.forEach(function(ik) {
+        var on = ik === indEn;
+        html += '<button type="button" data-peer-filter-ind="' + _esc(ik) + '" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ' + (on ? "bg-sky-500/20 border-sky-400 text-sky-200" : "bg-[#111c17] border-[#243B2E] text-slate-300 hover:text-white") + '">' + _esc(_indZhLabel(ik)) + ' (' + indCounts[ik] + ')</button>';
+      });
+      pillBox.innerHTML = html;
+      pillBox.querySelectorAll("[data-peer-filter-ind]").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+          PEER_STATE.industryEn = btn.getAttribute("data-peer-filter-ind") || "";
+          renderPeerExplorer();
+        });
+      });
+    }
+
+    var poolBtn = document.getElementById("v642-peer-pool-toggle");
+    if (poolBtn) {
+      poolBtn.textContent = activeOnly ? "⚡ 活躍美股池" : "🌐 全市場5,621池";
+      poolBtn.className = activeOnly
+        ? "px-2 py-1 rounded-[2px] border border-emerald-500/60 bg-emerald-950/60 text-emerald-200 text-[10px] font-bold whitespace-nowrap"
+        : "px-2 py-1 rounded-[2px] border border-sky-400/60 bg-sky-950/60 text-sky-200 text-[10px] font-bold whitespace-nowrap";
+    }
+    document.querySelectorAll(".v642-sort-btn").forEach(function(b) {
+      var on = b.getAttribute("data-peer-sort") === PEER_STATE.sortKey;
+      b.className = on
+        ? "v642-sort-btn px-2 py-0.5 rounded-[2px] border border-[#C9A24D] bg-[#C9A24D]/20 text-[#E5C158] font-bold"
+        : "v642-sort-btn px-2 py-0.5 rounded-[2px] border border-[#243B2E] bg-[#0e1913] text-slate-300 font-bold hover:text-white";
+    });
+
+    var rows = indEn ? secRowsAll.filter(function(r) { return r.ind === indEn; }) : secRowsAll.slice();
+    var q = String(PEER_STATE.query || "").trim().toLowerCase();
+    if (q) {
+      rows = rows.filter(function(r) {
+        return (r.tk + " " + r.name + " " + _indZhLabel(r.ind) + " " + r.ind + " " + r.zh).toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    var sk = PEER_STATE.sortKey;
+    rows.sort(function(a, b) {
+      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+      var av = a[sk], bv = b[sk];
+      var aNil = (av === null || av === undefined || !isFinite(Number(av)));
+      var bNil = (bv === null || bv === undefined || !isFinite(Number(bv)));
+      if (aNil && bNil) return a.tk.localeCompare(b.tk);
+      if (aNil) return 1;
+      if (bNil) return -1;
+      return Number(bv) - Number(av);
+    });
+
+    var cntEl = document.getElementById("v642-peer-count");
+    if (cntEl) cntEl.textContent = "共 " + rows.length + " 隻";
+
+    var listEl = document.getElementById("v642-peer-list");
+    if (!listEl) return;
+    if (!rows.length) {
+      listEl.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">搵唔到符合條件嘅股票，可試下放寬搜尋字或切換「🌐 全市場5,621池」。</div>';
+      return;
+    }
+    var curSym = (typeof ACTIVE_SYMBOL !== "undefined" && ACTIVE_SYMBOL) ? String(ACTIVE_SYMBOL).toUpperCase() : "";
+    var limit = Math.min(rows.length, 200);
+    var outHtml = rows.slice(0, limit).map(function(r) {
+      var isCur = r.tk === curSym;
+      var pxStr = (r.px != null && isFinite(Number(r.px))) ? ("$" + Number(r.px).toFixed(2)) : "--";
+      var r1Val = (r.r1 != null && isFinite(Number(r.r1))) ? Number(r.r1) : null;
+      var r1Html = r1Val !== null ? ('<span class="font-bold ' + (r1Val >= 0 ? "text-emerald-400" : "text-rose-400") + '">' + (r1Val >= 0 ? "+" : "") + r1Val.toFixed(2) + '%</span>') : '<span class="text-slate-500">細價</span>';
+      var rsVal = (r.rs != null && isFinite(Number(r.rs))) ? Math.round(Number(r.rs)) : null;
+      var rsCls = rsVal >= 90 ? "bg-[#C9A24D]/25 border-[#C9A24D] text-[#E5C158]" : (rsVal >= 80 ? "bg-emerald-950/80 border-emerald-500/60 text-emerald-300" : "bg-[#111c17] border-[#243B2E] text-slate-300");
+      var flagTags = String(r.flags || "").split(",").filter(function(f) { return f === "S2" || f === "VCP" || f === "SHLF" || f === "PP" || f === "BRK"; }).slice(0, 3);
+      var fHtml = flagTags.map(function(f) {
+        return '<span class="px-1 py-0.2 rounded-[2px] bg-[#132019] border border-[#243B2E] text-[9px] text-amber-200 font-mono-hud">' + _esc(f) + '</span>';
+      }).join("");
+      var descLine = r.zh ? _esc(window.v642ForceHkTrad(r.zh)) : ('<span class="text-slate-500">' + _esc(_indZhLabel(r.ind) || _secZhLabel(r.sec)) + '</span>');
+      return '<button type="button" data-peer-jump="' + _esc(r.tk) + '" class="w-full text-left flex items-center justify-between gap-2.5 p-2.5 rounded-[4px] border transition ' + (isCur ? "bg-[#1b2416] border-[#C9A24D]" : "bg-[#08100c] hover:bg-[#112018] border-[#1f3328] hover:border-[#C9A24D]/60") + '">'
+        + '<div class="min-w-0 flex-1">'
+        +   '<div class="flex flex-wrap items-center gap-1.5">'
+        +     '<span class="text-sm font-extrabold font-mono-hud text-white">' + _esc(r.tk) + '</span>'
+        +     (isCur ? '<span class="px-1 py-0.2 rounded-[2px] bg-[#C9A24D] text-[#070C09] text-[9px] font-black">當前</span>' : '')
+        +     (r.name ? '<span class="text-xs text-slate-300 truncate max-w-[160px] sm:max-w-[240px]">' + _esc(r.name) + '</span>' : '')
+        +     fHtml
+        +   '</div>'
+        +   '<div class="text-[11px] text-slate-400 truncate mt-0.5">' + descLine + '</div>'
+        + '</div>'
+        + '<div class="shrink-0 flex items-center gap-2 text-right font-mono-hud">'
+        +   '<div class="text-[11px] leading-tight">'
+        +     '<div class="font-bold text-slate-100">' + pxStr + '</div>'
+        +     '<div>' + r1Html + '</div>'
+        +   '</div>'
+        +   '<span class="px-1.5 py-0.5 rounded-[2px] border text-[10px] font-extrabold ' + rsCls + '">' + (rsVal !== null ? ("RS " + rsVal) : "冷門") + '</span>'
+        +   '<span class="hidden sm:inline text-[11px] font-bold text-[#E5C158]">睇圖 ▶</span>'
+        + '</div>'
+        + '</button>';
+    }).join("");
+    if (rows.length > limit) {
+      outHtml += '<div class="text-center text-[11px] text-slate-400 py-2">已顯示頭 ' + limit + ' 隻（共 ' + rows.length + ' 隻）— 可用上方搜尋或撳「🎯 去自選篩股」睇晒全部。</div>';
+    }
+    listEl.innerHTML = outHtml;
+  }
+
+  function closePeerModal() {
+    var modal = document.getElementById("v642-peer-modal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  window.v642OpenPeerExplorer = function(opts) {
+    opts = opts || {};
+    var modal = document.getElementById("v642-peer-modal");
+    if (!modal) return;
+    modal.classList.remove("hidden");
+    var listEl = document.getElementById("v642-peer-list");
+    if (listEl) listEl.innerHTML = '<div class="py-10 text-center text-xs text-amber-200">正在載入同業股票名單...</div>';
+    Promise.all([ensureUniRowMap(), ensureIndSecMap()]).then(function() {
+      var sec = String(opts.sec || "").trim();
+      var ind = String(opts.ind || "").trim();
+      if (opts.sym && !sec && !ind) {
+        var tx = window.v642ResolveTaxonomy(opts.sym);
+        sec = tx.sectorEn || "";
+        ind = tx.industryEn || "";
+      }
+      if (!sec && ind) {
+        var indMap = window._V642_IND_SEC_MAP || {};
+        var uniMap = window.V63_UNI_ROW_MAP || {};
+        for (var uTk in uniMap) {
+          if (uniMap[uTk] && uniMap[uTk].ind === ind && uniMap[uTk].sec) { sec = uniMap[uTk].sec; break; }
+        }
+        if (!sec) {
+          for (var iTk in indMap) {
+            if (Array.isArray(indMap[iTk]) && indMap[iTk][1] === ind && indMap[iTk][0]) { sec = indMap[iTk][0]; break; }
+          }
+        }
+      }
+      PEER_STATE.sectorEn = sec;
+      PEER_STATE.industryEn = ind;
+      PEER_STATE.query = "";
+      PEER_STATE.activeOnly = true;
+      var sInp = document.getElementById("v642-peer-search");
+      if (sInp) sInp.value = "";
+      renderPeerExplorer();
+    });
+  };
+
+  function jumpToPeerStock(tk) {
+    if (!tk) return;
+    closePeerModal();
+    if (typeof renderCandlestick === "function") {
+      renderCandlestick(tk, (typeof ACTIVE_TF !== "undefined" && ACTIVE_TF) ? ACTIVE_TF : "1D");
+    }
+    if (window.innerWidth < 1280 && typeof openMobileChartSheet === "function") {
+      openMobileChartSheet(tk);
+    } else {
+      var ch = document.getElementById("chart-panel") || document.getElementById("candle-title");
+      if (ch && ch.scrollIntoView) ch.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function gotoTab03Filtered() {
+    var sec = PEER_STATE.sectorEn, ind = PEER_STATE.industryEn;
+    closePeerModal();
+    if (typeof switchMainTab === "function") switchMainTab("screener");
+    var customBtn = document.querySelector('[data-scrmode="CUSTOM"], #btn-v63-mode-custom');
+    if (customBtn) customBtn.click();
+    setTimeout(function() {
+      var secEl = document.getElementById("v63-f-sec");
+      if (secEl) {
+        secEl.value = sec || "";
+        secEl.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      setTimeout(function() {
+        var indEl = document.getElementById("v63-f-ind");
+        if (indEl && ind) {
+          indEl.value = ind;
+          indEl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }, 150);
+    }, 250);
+  }
+
+  function bindV642() {
+    var closeBtn = document.getElementById("v642-peer-close");
+    if (closeBtn) closeBtn.addEventListener("click", closePeerModal);
+    var gotoBtn = document.getElementById("v642-peer-goto-scr");
+    if (gotoBtn) gotoBtn.addEventListener("click", gotoTab03Filtered);
+    var modal = document.getElementById("v642-peer-modal");
+    if (modal) modal.addEventListener("click", function(ev) {
+      if (ev.target === modal) closePeerModal();
+    });
+    document.addEventListener("keydown", function(ev) {
+      if (ev.key === "Escape") closePeerModal();
+    });
+    document.querySelectorAll(".v642-sort-btn").forEach(function(b) {
+      b.addEventListener("click", function() {
+        PEER_STATE.sortKey = b.getAttribute("data-peer-sort") || "rs";
+        renderPeerExplorer();
+      });
+    });
+    var poolBtn = document.getElementById("v642-peer-pool-toggle");
+    if (poolBtn) poolBtn.addEventListener("click", function() {
+      PEER_STATE.activeOnly = !PEER_STATE.activeOnly;
+      renderPeerExplorer();
+    });
+    var sInp = document.getElementById("v642-peer-search");
+    if (sInp) sInp.addEventListener("input", function() {
+      PEER_STATE.query = sInp.value || "";
+      renderPeerExplorer();
+    });
+
+    // Global delegated click handler for all Sector / Industry tags & Peer rows
+    document.addEventListener("click", function(ev) {
+      var jumpEl = ev.target && ev.target.closest ? ev.target.closest("[data-peer-jump]") : null;
+      if (jumpEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        jumpToPeerStock(jumpEl.getAttribute("data-peer-jump"));
+        return;
+      }
+      var peerBtn = ev.target && ev.target.closest ? ev.target.closest("[data-peer-sec], [data-peer-ind], [data-peer-sym]") : null;
+      if (peerBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.v642OpenPeerExplorer({
+          sec: peerBtn.getAttribute("data-peer-sec") || "",
+          ind: peerBtn.getAttribute("data-peer-ind") || "",
+          sym: peerBtn.getAttribute("data-peer-sym") || ""
+        });
+      }
+    }, true);
+
+    // Warm taxonomy maps gently in background so chart eyebrows upgrade immediately
+    setTimeout(function() {
+      Promise.all([ensureUniRowMap(), ensureIndSecMap()]).then(function() {
+        if (typeof ACTIVE_SYMBOL !== "undefined" && ACTIVE_SYMBOL && typeof LAST_BARS !== "undefined" && LAST_BARS.length && typeof window.renderChartProfileCard === "function") {
+          window.renderChartProfileCard(ACTIVE_SYMBOL, LAST_BARS, (typeof findScreenerCandidate === "function" ? findScreenerCandidate(ACTIVE_SYMBOL) : null), (typeof findPaperTrade === "function" ? findPaperTrade(ACTIVE_SYMBOL) : null));
+        }
+      });
+    }, 800);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindV642);
+  else bindV642();
+})();
+</script>
 </body>
 </html>

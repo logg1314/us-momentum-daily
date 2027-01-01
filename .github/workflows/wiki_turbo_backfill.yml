@@ -45,7 +45,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install optional yfinance fallback
-        run: pip install -q yfinance
+        run: pip install -q yfinance opencc-python-reimplemented
 
       - name: Run parallel Cantonese wiki backfill
         env:

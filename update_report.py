@@ -344,6 +344,54 @@ def _is_mandatory_reasoning_model(model_id):
     return any(tok in low for tok in ("z-ai/", "glm-", "-pro", "-r1", "-max"))
 
 
+_OPENCC_S2HK = None
+_OPENCC_INIT_DONE = False
+_HK_SIMP_FALLBACK_MAP = str.maketrans(
+    "线盘广动转罗显标强抛恶仅涨净认驱权独讯块调撑带绩评资荡枢纽软业专户订电费疗药单发证险损个价创国发变后国实应张开总战户报担拥拟择据损数时智极构标检气没泽涨点热营环现电画盘码稳竞筑签筹紧线组终经绘统缓编缩绩网置联胜脑脚脱艺虚融补表见观规解计设许证评识译详语误说请调谈谢负财账质购赛趋势车轮轻输转边过运进远适选逻遗重钥镇链锁销错长门闪问间阅队阵限院除险随隐难震面项顺预频题风飞首馆验高",
+    "線盤廣動轉羅顯標強拋惡僅漲淨認驅權獨訊塊調撐帶績評資蕩樞紐軟業專戶訂電費療藥單發證險損個價創國發變後國實應張開總戰戶報擔擁擬擇據損數時智極構標檢氣沒澤漲點熱營環現電畫盤碼穩競築簽籌緊線組終經繪統緩編縮績網置聯勝腦腳脫藝虛融補表見觀規解計設許證評識譯詳語誤說請調談謝負財賬質購賽趨勢車輪輕輸轉邊過運進遠適選邏遺重鑰鎮鏈鎖銷錯長門閃問間閱隊陣限院除險隨隱難震面項順預頻題風飛首館驗高",
+)
+_HK_IDIOM_FIXES = (
+    ("户", "戶"),
+    ("平臺", "平台"),
+    ("臺積電", "台積電"),
+    ("臺灣", "台灣"),
+    ("後臺", "後台"),
+    ("舞臺", "舞台"),
+    ("櫃臺", "櫃台"),
+    ("中小盤股", "中細價股"),
+    ("小盤股", "細價股"),
+    ("大盤股", "大型股"),
+    ("大盤", "大市"),
+    ("市場廣度", "市場寬度"),
+    ("廣度極差", "寬度極差"),
+    ("廣度惡化", "寬度惡化"),
+    ("廣度比率", "寬度比率"),
+    ("廣度回升", "寬度回升"),
+    ("個股上漲", "個股上升"),
+    ("權重股", "重磅股"),
+    ("拋壓", "沽壓"),
+)
+
+
+def to_hk_traditional(text):
+    """Convert any Simplified Chinese & Mainland equity terms into authentic HK Traditional Chinese."""
+    global _OPENCC_S2HK, _OPENCC_INIT_DONE
+    if not text or not isinstance(text, str):
+        return text
+    if not _OPENCC_INIT_DONE:
+        _OPENCC_INIT_DONE = True
+        try:
+            from opencc import OpenCC  # type: ignore
+            _OPENCC_S2HK = OpenCC("s2hk")
+        except Exception:
+            _OPENCC_S2HK = None
+    out = _OPENCC_S2HK.convert(text) if _OPENCC_S2HK is not None else text.translate(_HK_SIMP_FALLBACK_MAP)
+    for src_t, dst_t in _HK_IDIOM_FIXES:
+        if src_t in out:
+            out = out.replace(src_t, dst_t)
+    return out
+
+
 def call_llm_text(
     prompt,
     expect_json=False,
@@ -395,9 +443,9 @@ def call_llm_text(
             return ""
 
         sys_msg = system_prompt or (
-            "你係香港專業美股及期貨研究員。如要求輸出 JSON，必須只回傳一個合法純 JSON object，不可加入任何解釋文字或 markdown 標記。"
+            "你係香港專業美股及期貨研究員。嚴禁輸出任何簡體字或內地A股術語，必須 100% 使用香港繁體中文及港式美股粵語（如：細價股、大市、市場寬度、沽壓、支持位）。如要求輸出 JSON，必須只回傳一個合法純 JSON object，不可加入任何解釋文字或 markdown 標記。"
             if expect_json
-            else "你係香港專業美股及期貨研究員，請用簡潔地道香港廣東話作答。"
+            else "你係香港專業美股及期貨研究員。嚴禁輸出任何簡體字或內地A股術語，請 100% 使用簡潔地道香港繁體中文及港式廣東話作答。"
         )
         user_content = (
             [
@@ -561,7 +609,7 @@ def call_llm_text(
             _LLM_STATS["last_model"] = used_model
             if used_model not in _LLM_STATS["models_used"]:
                 _LLM_STATS["models_used"].append(used_model)
-            return txt
+            return to_hk_traditional(txt)
 
         if not only_geo_blocked:
             _LLM_FAIL_STREAK += 1
@@ -590,7 +638,7 @@ def call_llm_text(
                 _LLM_FAIL_STREAK = 0
                 _LLM_STATS["ok"] += 1
                 _LLM_STATS["last_model"] = "gemini-2.5-flash"
-                return txt
+                return to_hk_traditional(txt)
         except Exception as e:
             print(f"WARN [Gemini]: {e}")
     return ""
@@ -4493,6 +4541,7 @@ def build_ai_brief(trade_date, indices, breadth, sectors):
             "1. 每條 bullet 必須以 [事實] / [推論] / [待驗證] 開頭並標註 (信心:高/中/低)。\n"
             "2. 嚴禁出現輸入 JSON 以外嘅任何數字、價位或年份，唔准捏造數據。\n"
             "3. 必須包含至少 1 條具體「失效條件」。\n"
+            "4. 嚴禁輸出任何簡體字或內地A股術語（如：小盘股、大盘、市场广度、抛压），必須 100% 使用香港繁體中文及港式美股粵語（如：細價股、大市、市場寬度、沽壓、支持位）。\n"
             + json.dumps({"date": trade_date, "indices": indices, "breadth": breadth, "top_sectors": top_sec, "bottom_sectors": bot_sec}, ensure_ascii=False)
         )
         raw_txt = call_llm_text(prompt, expect_json=True, temperature=0.2, max_tokens=2400)
@@ -5398,7 +5447,8 @@ def build_t2_ai_reviews(screener_data, sec_intel, regime_score, gates_out, trade
     ]
     council_prompt = (
         "你係「T2 三核審議團」嘅獨立評審，角色係紅隊風控官。請嚴格只根據以下 5 隻候選股提供嘅客觀數字審核，"
-        "絕對禁止捏造任何額外價格、營收、目標價或未提供嘅指標。\n"
+        "絕對禁止捏造任何額外價格、營收、目標價或未提供嘅指標。"
+        "嚴禁輸出任何簡體字或內地A股術語，必須 100% 使用香港繁體中文及港式美股粵語（如：細價股、大市、市場寬度、沽壓、支持位）。\n"
         "請輸出 JSON object，key 為大寫代號，value 欄位：\n"
         "- vote: 只限 'BULL'|'CAUTION'|'PASS'\n"
         "- reason_zh: 1 句地道廣東話理由（<=36字）\n"
@@ -5467,7 +5517,8 @@ def build_t2_ai_reviews(screener_data, sec_intel, regime_score, gates_out, trade
         vis_prompt = (
             f"呢張拼圖包含 {len(sheet_inputs)} 隻美股 90 日 K 線圖（白=9EMA, 青=21EMA, 黃=50EMA, 綠虛線=Pivot, 紅虛線=5日止損，底部=成交量）。"
             f"對應編號：{sym_legend}。\n"
-            "請以專業動能交易員角度評估每隻圖嘅 base 質素、收窄程度、量縮同追高風險。\n"
+            "請以專業動能交易員角度評估每隻圖嘅 base 質素、收窄程度、量縮同追高風險。"
+            "嚴禁輸出任何簡體字，必須 100% 使用香港繁體中文及港式粵語。\n"
             "只回傳純 JSON object，key 為大寫代號，value 欄位：\n"
             "- vision_grade: 只限 'A+'|'A'|'B'|'C'\n"
             "- chase_risk: 只限 'LOW'|'MED'|'HIGH'\n"
@@ -5532,6 +5583,7 @@ def build_weekly_ai_memo(trade_date, breadth_history, gates_out, sectors_out, pa
     }
     prompt = (
         "你係資深美股動能基金策略總監。請嚴格根據以下本週客觀數據寫一份簡潔精闢嘅【香港廣東話每週深度策略備忘】。"
+        "嚴禁輸出任何簡體字或內地A股術語，必須 100% 使用香港繁體中文及港式美股粵語（如：細價股、大市、市場寬度、沽壓、支持位）。"
         "不可捏造未提供數字。只回傳純 JSON object，欄位：\n"
         "- headline_zh: 1 句本週總結標題（<=35字）\n"
         "- market_structure_zh: 2-3 句剖析大市寬度同板塊輪動（<=160字）\n"
