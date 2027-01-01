@@ -20940,6 +20940,17 @@ bootApp();
         });
       }
 
+      var engineBtn = document.createElement("button");
+      engineBtn.type = "button";
+      engineBtn.id = "wr-btn-engine";
+      engineBtn.className = "wr-hud-btn";
+      engineBtn.textContent = "⚡ 引擎";
+      engineBtn.title = "開啟 08 本地引擎控制台";
+      engineBtn.addEventListener("click", function() {
+        callOpenWindow("engine", null, "開啟本地引擎失敗");
+      });
+      wrap.appendChild(engineBtn);
+
       var mwBtn = document.createElement("button");
       mwBtn.type = "button";
       mwBtn.id = "wr-btn-multiwin";
@@ -21033,6 +21044,9 @@ bootApp();
         }
       });
       addSep();
+      addItem("⚡ 本地引擎控制台", function() {
+        callOpenWindow("engine", null, "開啟本地引擎失敗");
+      });
       addItem("⚙️ App 設定", function() {
         callOpenWindow("settings", null, "開啟設定失敗");
       });
