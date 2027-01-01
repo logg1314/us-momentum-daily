@@ -3,8 +3,10 @@
  *
  * Security: Never hardcode API keys or tokens here! Set secrets in Cloudflare Worker:
  *   - `MASSIVE_API_KEY`: Massive API key
- *   - `WARROOM_APP_TOKEN`: Shared app bearer token for /bars, /quote, /drawings/:sym
- *   - `WARROOM_KV`: KV namespace binding for drawing bundle sync
+ *   - `WARROOM_APP_TOKEN`: Shared app bearer token for /bars, /quote, /drawings/:sym, /notify*, /alerts
+ *   - `WARROOM_KV`: KV namespace binding for drawing bundle sync & push hub state
+ *   - `FIREBASE_SERVICE_ACCOUNT_JSON`: Optional Firebase service account JSON for FCM HTTP v1
+ *   - `TG_BOT_TOKEN` / `TG_CHAT_ID`: Optional Telegram forwarding bot credentials
  *
  * Supported Query Modes (Public, unauthenticated for GitHub Pages dashboard):
  *   1) Default bars:   ?ticker=NVDA&tf=1D (supports 1D, 1H, 15m, 5m; preserves vw & n)
@@ -21,12 +23,38 @@
  *   - GET  /quote?syms=NVDA,SPY,...
  *   - GET  /drawings/:sym
  *   - PUT  /drawings/:sym
+ *   - GET  /notify/settings
+ *   - PUT  /notify/settings
+ *   - POST /notify
+ *   - GET  /notify/inbox?since=<seq>&limit=<n>
+ *   - GET  /alerts
+ *   - PUT  /alerts
  */
 
 const MASSIVE_BASE = "https://api.massive.com";
 const SYM_RE = /^[A-Z0-9.\-]{1,12}$/;
+const ALERT_SYM_RE = /^[A-Z0-9.\-^]{1,12}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAX_DRAWING_BODY_BYTES = 256 * 1024;
+const MAX_PUSH_BODY_BYTES = 128 * 1024;
+
+const PUSH_TOPICS = ["orb", "stop", "pending", "report", "gate", "engine", "price"];
+const PUSH_TOPIC_SET = new Set(PUSH_TOPICS);
+const PUSH_SEVERITIES = new Set(["info", "warn", "critical", "success"]);
+const PUSH_SETTINGS_KEY = "push:settings";
+const PUSH_INBOX_KEY = "push:inbox";
+const PUSH_ALERTS_KEY = "push:alerts";
+const PUSH_LAST_SUMMARY_KEY = "push:last_summary_state";
+const PUSH_INBOX_MAX_ITEMS = 100;
+const PUSH_ALERTS_MAX_ITEMS = 100;
+const PAPER_TRADE_JSON_URL = "https://logg1314.github.io/us-momentum-daily/data/paper_trade.json";
+const SUMMARY_JSON_URL = "https://logg1314.github.io/us-momentum-daily/data/summary.json";
+const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
+const GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const FCM_TOKEN_CACHE_MAX_MS = 50 * 60 * 1000;
+
+let _fcmTokenCache = { cacheKey: "", accessToken: "", expiresAtMs: 0 };
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -1225,6 +1253,883 @@ async function handleAppDrawingsRoute(request, url, env) {
   return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
 }
 
+function getHktDateParts(ms = Date.now()) {
+  const shifted = new Date(ms + 8 * 3600 * 1000);
+  const iso = shifted.toISOString();
+  return {
+    dateStr: iso.slice(0, 10),
+    hhmm: iso.slice(11, 16),
+    hh: shifted.getUTCHours(),
+    mm: shifted.getUTCMinutes(),
+    minsFromMidnight: shifted.getUTCHours() * 60 + shifted.getUTCMinutes(),
+    formatted: `${iso.slice(0, 10)} ${iso.slice(11, 19)} HKT`,
+  };
+}
+
+function isInHktQuietHours(nowMs, startHHMM, endHHMM) {
+  const sMatch = HHMM_RE.exec(String(startHHMM || "").trim());
+  const eMatch = HHMM_RE.exec(String(endHHMM || "").trim());
+  if (!sMatch || !eMatch) return false;
+  const startMin = Number(sMatch[1]) * 60 + Number(sMatch[2]);
+  const endMin = Number(eMatch[1]) * 60 + Number(eMatch[2]);
+  if (startMin === endMin) return false;
+  const curMin = getHktDateParts(nowMs).minsFromMidnight;
+  if (startMin < endMin) {
+    return curMin >= startMin && curMin < endMin;
+  }
+  return curMin >= startMin || curMin < endMin;
+}
+
+function toBool(val, fallback = false) {
+  if (typeof val === "boolean") return val;
+  if (val === undefined || val === null) return fallback;
+  if (val === 1 || val === "1" || val === "true") return true;
+  if (val === 0 || val === "0" || val === "false") return false;
+  return Boolean(val);
+}
+
+function defaultPushSettings(updatedAt = "") {
+  return {
+    version: 1,
+    updated_at: updatedAt,
+    mute_all: false,
+    quiet_hours_enabled: false,
+    quiet_start_hkt: "05:00",
+    quiet_end_hkt: "08:30",
+    topics: {
+      orb: true,
+      stop: true,
+      pending: true,
+      report: true,
+      gate: true,
+      engine: true,
+      price: true,
+    },
+    telegram_enabled: true,
+  };
+}
+
+function mergePushSettings(raw) {
+  const def = defaultPushSettings("");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return def;
+  const topics = { ...def.topics };
+  if (raw.topics && typeof raw.topics === "object" && !Array.isArray(raw.topics)) {
+    for (const t of PUSH_TOPICS) {
+      if (Object.prototype.hasOwnProperty.call(raw.topics, t)) {
+        topics[t] = toBool(raw.topics[t], true);
+      }
+    }
+  }
+  const startRaw = typeof raw.quiet_start_hkt === "string" ? raw.quiet_start_hkt.trim() : "";
+  const endRaw = typeof raw.quiet_end_hkt === "string" ? raw.quiet_end_hkt.trim() : "";
+  return {
+    version: 1,
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : "",
+    mute_all: toBool(raw.mute_all, false),
+    quiet_hours_enabled: toBool(raw.quiet_hours_enabled, false),
+    quiet_start_hkt: HHMM_RE.test(startRaw) ? startRaw : def.quiet_start_hkt,
+    quiet_end_hkt: HHMM_RE.test(endRaw) ? endRaw : def.quiet_end_hkt,
+    topics,
+    telegram_enabled: toBool(raw.telegram_enabled, def.telegram_enabled),
+  };
+}
+
+async function readJsonBodyLimited(request, maxBytes) {
+  const contentLength = Number(request.headers.get("Content-Length") || 0);
+  if (contentLength > maxBytes) {
+    return { ok: false, status: 413, error: `Payload too large (max ${Math.floor(maxBytes / 1024)} KB)` };
+  }
+  const bodyText = await request.text();
+  const byteLen = new TextEncoder().encode(bodyText).byteLength;
+  if (byteLen > maxBytes) {
+    return { ok: false, status: 413, error: `Payload too large (max ${Math.floor(maxBytes / 1024)} KB)` };
+  }
+  let payload;
+  try {
+    payload = JSON.parse(bodyText);
+  } catch (_) {
+    return { ok: false, status: 400, error: "Invalid JSON body" };
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok: false, status: 400, error: "Body must be a JSON object" };
+  }
+  return { ok: true, payload };
+}
+
+async function readPushSettings(env) {
+  if (!env || !env.WARROOM_KV) return defaultPushSettings("");
+  try {
+    const raw = await env.WARROOM_KV.get(PUSH_SETTINGS_KEY, { type: "text" });
+    if (!raw) return defaultPushSettings("");
+    return mergePushSettings(JSON.parse(raw));
+  } catch (_) {
+    return defaultPushSettings("");
+  }
+}
+
+async function readPushInbox(env) {
+  if (!env || !env.WARROOM_KV) return { head_seq: 0, items: [] };
+  try {
+    const raw = await env.WARROOM_KV.get(PUSH_INBOX_KEY, { type: "text" });
+    if (!raw) return { head_seq: 0, items: [] };
+    const parsed = JSON.parse(raw);
+    const items = Array.isArray(parsed && parsed.items) ? parsed.items : [];
+    const maxItemSeq = items.reduce((mx, it) => Math.max(mx, Number((it && it.seq) || 0)), 0);
+    const headSeq = Math.max(Number((parsed && parsed.head_seq) || 0) || 0, maxItemSeq);
+    return { head_seq: headSeq, items };
+  } catch (_) {
+    return { head_seq: 0, items: [] };
+  }
+}
+
+function sanitizePublicInboxItem(item) {
+  return {
+    seq: Number(item.seq || 0),
+    id: String(item.id || ""),
+    topic: String(item.topic || ""),
+    title: String(item.title || ""),
+    body: String(item.body || ""),
+    symbol: item.symbol ? String(item.symbol).toUpperCase() : null,
+    severity: PUSH_SEVERITIES.has(item.severity) ? item.severity : "info",
+    created_at_hkt: String(item.created_at_hkt || ""),
+    created_ms: Number(item.created_ms || 0),
+  };
+}
+
+async function readPriceAlerts(env) {
+  if (!env || !env.WARROOM_KV) return { version: 1, updated_at: "", items: [] };
+  try {
+    const raw = await env.WARROOM_KV.get(PUSH_ALERTS_KEY, { type: "text" });
+    if (!raw) return { version: 1, updated_at: "", items: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      version: 1,
+      updated_at: typeof (parsed && parsed.updated_at) === "string" ? parsed.updated_at : "",
+      items: Array.isArray(parsed && parsed.items) ? parsed.items : [],
+    };
+  } catch (_) {
+    return { version: 1, updated_at: "", items: [] };
+  }
+}
+
+function base64UrlEncodeBytes(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlEncodeJson(obj) {
+  return base64UrlEncodeBytes(new TextEncoder().encode(JSON.stringify(obj)));
+}
+
+function pemToArrayBuffer(pem) {
+  const cleaned = String(pem || "")
+    .replace(/\\n/g, "\n")
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g, "")
+    .replace(/-----END [A-Z0-9 ]*PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(cleaned);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function getFcmAccessToken(sa, nowMs = Date.now()) {
+  const cacheKey = `${sa.client_email}:${sa.project_id}`;
+  if (_fcmTokenCache.cacheKey === cacheKey && _fcmTokenCache.accessToken && nowMs < _fcmTokenCache.expiresAtMs) {
+    return _fcmTokenCache.accessToken;
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+  const headerB64 = base64UrlEncodeJson({ alg: "RS256", typ: "JWT" });
+  const claimB64 = base64UrlEncodeJson({
+    iss: sa.client_email,
+    scope: FCM_SCOPE,
+    aud: GOOGLE_OAUTH_TOKEN_URL,
+    iat: nowSec,
+    exp: nowSec + 3600,
+  });
+  const signingInput = `${headerB64}.${claimB64}`;
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToArrayBuffer(sa.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBuf = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    new TextEncoder().encode(signingInput)
+  );
+  const jwt = `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sigBuf))}`;
+
+  const tokenBody = new URLSearchParams({
+    grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+    assertion: jwt,
+  }).toString();
+
+  const tokenRes = await fetch(GOOGLE_OAUTH_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: tokenBody,
+  });
+  if (!tokenRes || !tokenRes.ok) return null;
+
+  const tokenData = await tokenRes.json();
+  const accessToken = tokenData && typeof tokenData.access_token === "string" ? tokenData.access_token : "";
+  if (!accessToken) return null;
+
+  const expiresInSec = Number((tokenData && tokenData.expires_in) || 3600);
+  const ttlMs = Math.min(Math.max(60, expiresInSec - 60) * 1000, FCM_TOKEN_CACHE_MAX_MS);
+  _fcmTokenCache = {
+    cacheKey,
+    accessToken,
+    expiresAtMs: nowMs + ttlMs,
+  };
+  return accessToken;
+}
+
+async function sendFcmTopicMessage(env, item, nowMs = Date.now()) {
+  if (!env || !env.FIREBASE_SERVICE_ACCOUNT_JSON) return false;
+  try {
+    const rawSa = env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    const sa = typeof rawSa === "string" ? JSON.parse(rawSa) : rawSa;
+    if (!sa || !sa.project_id || !sa.client_email || !sa.private_key) return false;
+
+    const accessToken = await getFcmAccessToken(sa, nowMs);
+    if (!accessToken) return false;
+
+    const fcmUrl = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`;
+    const res = await fetch(fcmUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          topic: `warroom_${item.topic}`,
+          notification: {
+            title: item.title,
+            body: item.body,
+          },
+          data: {
+            seq: String(item.seq),
+            id: String(item.id),
+            topic: String(item.topic),
+            symbol: item.symbol ? String(item.symbol) : "",
+            severity: String(item.severity),
+            created_at_hkt: String(item.created_at_hkt),
+            created_ms: String(item.created_ms),
+          },
+          android: {
+            priority: item.severity === "critical" ? "high" : "normal",
+            notification: {
+              channel_id: `warroom_${item.topic}`,
+              sound: "default",
+            },
+          },
+        },
+      }),
+    });
+    if (res && res.status === 401) {
+      _fcmTokenCache = { cacheKey: "", accessToken: "", expiresAtMs: 0 };
+    }
+    return Boolean(res && res.ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function sendTelegramPush(env, item) {
+  if (!env || !env.TG_BOT_TOKEN || !env.TG_CHAT_ID) return false;
+  try {
+    const prefix = item.severity === "critical"
+      ? "🚨"
+      : (item.severity === "warn" ? "⚠️" : (item.severity === "success" ? "✅" : "🔔"));
+    const header = item.symbol
+      ? `${prefix} [${item.topic.toUpperCase()} · ${item.symbol}] ${item.title}`
+      : `${prefix} [${item.topic.toUpperCase()}] ${item.title}`;
+    const text = `${header}\n${item.body}\n(${item.created_at_hkt})`;
+    const tgRes = await fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: env.TG_CHAT_ID,
+        text,
+        disable_web_page_preview: true,
+      }),
+    });
+    return Boolean(tgRes && tgRes.ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function dispatchPushNotification(env, input, nowMs = Date.now()) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, status: 400, error: "Body must be a JSON object" };
+  }
+  const topic = String(input.topic || "").trim().toLowerCase();
+  if (!PUSH_TOPIC_SET.has(topic)) {
+    return { ok: false, status: 400, error: `Invalid topic (expected one of ${PUSH_TOPICS.join(", ")})` };
+  }
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const body = typeof input.body === "string" ? input.body.trim() : "";
+  if (!title || !body) {
+    return { ok: false, status: 400, error: "title and body must be non-empty strings" };
+  }
+  const severity = input.severity === undefined || input.severity === null || input.severity === ""
+    ? "info"
+    : String(input.severity).trim().toLowerCase();
+  if (!PUSH_SEVERITIES.has(severity)) {
+    return { ok: false, status: 400, error: "Invalid severity (expected info, warn, critical, or success)" };
+  }
+
+  const symbolRaw = typeof input.symbol === "string" ? input.symbol.trim().toUpperCase() : "";
+  const symbol = symbolRaw ? symbolRaw.slice(0, 12) : null;
+  const idempotencyKey = typeof input.idempotency_key === "string" ? input.idempotency_key.trim().slice(0, 128) : "";
+  const forceTest = input.force_test === true;
+  const ephemeral = input.ephemeral === true;
+  const createdAtHkt = getHktDateParts(nowMs).formatted;
+
+  const settings = await readPushSettings(env);
+  if (!forceTest) {
+    if (settings.mute_all === true) {
+      return { ok: true, delivered: false, suppressed: true, reason: "mute_all", item: null, fcm_sent: false, telegram_sent: false };
+    }
+    if (settings.topics[topic] === false) {
+      return { ok: true, delivered: false, suppressed: true, reason: "topic_disabled", item: null, fcm_sent: false, telegram_sent: false };
+    }
+    if (settings.quiet_hours_enabled === true && isInHktQuietHours(nowMs, settings.quiet_start_hkt, settings.quiet_end_hkt)) {
+      return { ok: true, delivered: false, suppressed: true, reason: "quiet_hours", item: null, fcm_sent: false, telegram_sent: false };
+    }
+  }
+
+  if (ephemeral) {
+    return {
+      ok: true,
+      delivered: true,
+      suppressed: false,
+      reason: "ephemeral_selftest",
+      item: {
+        seq: 0,
+        id: `ephemeral-${nowMs}`,
+        topic,
+        title,
+        body,
+        symbol,
+        severity,
+        created_at_hkt: createdAtHkt,
+        created_ms: nowMs,
+      },
+      fcm_sent: false,
+      telegram_sent: false,
+    };
+  }
+
+  if (!env || !env.WARROOM_KV) {
+    return { ok: false, status: 500, error: "Missing WARROOM_KV binding" };
+  }
+
+  const inbox = await readPushInbox(env);
+  if (idempotencyKey) {
+    const existing = inbox.items.find(
+      (it) => it && ((it.idempotency_key && it.idempotency_key === idempotencyKey) || it.id === idempotencyKey)
+    );
+    if (existing) {
+      return {
+        ok: true,
+        delivered: false,
+        suppressed: true,
+        reason: "duplicate",
+        item: sanitizePublicInboxItem(existing),
+        fcm_sent: false,
+        telegram_sent: false,
+      };
+    }
+  }
+
+  const seq = (Number(inbox.head_seq) || 0) + 1;
+  const storedItem = {
+    seq,
+    id: `n-${nowMs}-${seq}`,
+    topic,
+    title,
+    body,
+    symbol,
+    severity,
+    created_at_hkt: createdAtHkt,
+    created_ms: nowMs,
+  };
+  if (idempotencyKey) {
+    storedItem.idempotency_key = idempotencyKey;
+  }
+
+  const nextItems = inbox.items.concat([storedItem]).slice(-PUSH_INBOX_MAX_ITEMS);
+  await env.WARROOM_KV.put(PUSH_INBOX_KEY, JSON.stringify({ head_seq: seq, items: nextItems }));
+
+  const publicItem = sanitizePublicInboxItem(storedItem);
+  const fcmPromise = env.FIREBASE_SERVICE_ACCOUNT_JSON
+    ? sendFcmTopicMessage(env, publicItem, nowMs)
+    : Promise.resolve(false);
+  const tgPromise = settings.telegram_enabled && env.TG_BOT_TOKEN && env.TG_CHAT_ID
+    ? sendTelegramPush(env, publicItem)
+    : Promise.resolve(false);
+  const [fcmSent, telegramSent] = await Promise.all([fcmPromise, tgPromise]);
+
+  return {
+    ok: true,
+    delivered: true,
+    suppressed: false,
+    reason: null,
+    item: publicItem,
+    fcm_sent: fcmSent,
+    telegram_sent: telegramSent,
+  };
+}
+
+async function handleNotifySettingsRoute(request, env) {
+  if (!env || !env.WARROOM_KV) {
+    return jsonResp({ ok: false, error: "Missing WARROOM_KV binding" }, 500, 0);
+  }
+  if (request.method === "GET") {
+    const data = await readPushSettings(env);
+    return jsonResp({
+      ok: true,
+      data,
+      fcm_configured: Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),
+      telegram_configured: Boolean(env.TG_BOT_TOKEN && env.TG_CHAT_ID),
+    }, 200, 0);
+  }
+  if (request.method === "PUT") {
+    const parsed = await readJsonBodyLimited(request, MAX_PUSH_BODY_BYTES);
+    if (!parsed.ok) {
+      return jsonResp({ ok: false, error: parsed.error }, parsed.status, 0);
+    }
+    const payload = parsed.payload;
+    const current = await readPushSettings(env);
+
+    let quietStart = current.quiet_start_hkt;
+    if (payload.quiet_start_hkt !== undefined) {
+      if (typeof payload.quiet_start_hkt !== "string" || !HHMM_RE.test(payload.quiet_start_hkt.trim())) {
+        return jsonResp({ ok: false, error: "quiet_start_hkt must be HH:MM (24h)" }, 400, 0);
+      }
+      quietStart = payload.quiet_start_hkt.trim();
+    }
+    let quietEnd = current.quiet_end_hkt;
+    if (payload.quiet_end_hkt !== undefined) {
+      if (typeof payload.quiet_end_hkt !== "string" || !HHMM_RE.test(payload.quiet_end_hkt.trim())) {
+        return jsonResp({ ok: false, error: "quiet_end_hkt must be HH:MM (24h)" }, 400, 0);
+      }
+      quietEnd = payload.quiet_end_hkt.trim();
+    }
+
+    const topics = { ...current.topics };
+    if (payload.topics !== undefined) {
+      if (!payload.topics || typeof payload.topics !== "object" || Array.isArray(payload.topics)) {
+        return jsonResp({ ok: false, error: "topics must be a JSON object" }, 400, 0);
+      }
+      for (const t of PUSH_TOPICS) {
+        if (Object.prototype.hasOwnProperty.call(payload.topics, t)) {
+          topics[t] = toBool(payload.topics[t], topics[t]);
+        }
+      }
+    }
+
+    const updatedAt = new Date().toISOString();
+    const saved = {
+      version: 1,
+      updated_at: updatedAt,
+      mute_all: payload.mute_all !== undefined ? toBool(payload.mute_all, current.mute_all) : current.mute_all,
+      quiet_hours_enabled: payload.quiet_hours_enabled !== undefined
+        ? toBool(payload.quiet_hours_enabled, current.quiet_hours_enabled)
+        : current.quiet_hours_enabled,
+      quiet_start_hkt: quietStart,
+      quiet_end_hkt: quietEnd,
+      topics,
+      telegram_enabled: payload.telegram_enabled !== undefined
+        ? toBool(payload.telegram_enabled, current.telegram_enabled)
+        : current.telegram_enabled,
+    };
+    await env.WARROOM_KV.put(PUSH_SETTINGS_KEY, JSON.stringify(saved));
+    return jsonResp({ ok: true, data: saved, updated_at: updatedAt }, 200, 0);
+  }
+  return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+}
+
+async function handleNotifyRoute(request, env) {
+  if (request.method !== "POST") {
+    return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+  }
+  const parsed = await readJsonBodyLimited(request, MAX_PUSH_BODY_BYTES);
+  if (!parsed.ok) {
+    return jsonResp({ ok: false, error: parsed.error }, parsed.status, 0);
+  }
+  const result = await dispatchPushNotification(env, parsed.payload, Date.now());
+  if (!result.ok) {
+    return jsonResp({ ok: false, error: result.error }, result.status || 400, 0);
+  }
+  return jsonResp(result, 200, 0);
+}
+
+async function handleNotifyInboxRoute(url, env) {
+  if (!env || !env.WARROOM_KV) {
+    return jsonResp({ ok: false, error: "Missing WARROOM_KV binding" }, 500, 0);
+  }
+  const sinceRaw = Number.parseInt(url.searchParams.get("since") || "0", 10);
+  const since = Number.isFinite(sinceRaw) && sinceRaw > 0 ? sinceRaw : 0;
+  const limitRaw = Number.parseInt(url.searchParams.get("limit") || "50", 10);
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0
+    ? Math.min(limitRaw, PUSH_INBOX_MAX_ITEMS)
+    : 50;
+
+  const inbox = await readPushInbox(env);
+  const items = inbox.items
+    .filter((it) => it && Number(it.seq || 0) > since)
+    .sort((a, b) => Number(a.seq || 0) - Number(b.seq || 0))
+    .slice(0, limit)
+    .map(sanitizePublicInboxItem);
+
+  return jsonResp({ ok: true, head_seq: inbox.head_seq, items }, 200, 0);
+}
+
+async function handleAlertsRoute(request, env) {
+  if (!env || !env.WARROOM_KV) {
+    return jsonResp({ ok: false, error: "Missing WARROOM_KV binding" }, 500, 0);
+  }
+  if (request.method === "GET") {
+    const bundle = await readPriceAlerts(env);
+    return jsonResp({ ok: true, data: bundle }, 200, 0);
+  }
+  if (request.method === "PUT") {
+    const parsed = await readJsonBodyLimited(request, MAX_PUSH_BODY_BYTES);
+    if (!parsed.ok) {
+      return jsonResp({ ok: false, error: parsed.error }, parsed.status, 0);
+    }
+    const payload = parsed.payload;
+    if (!Array.isArray(payload.items)) {
+      return jsonResp({ ok: false, error: "items must be an array" }, 400, 0);
+    }
+    if (payload.items.length > PUSH_ALERTS_MAX_ITEMS) {
+      return jsonResp({ ok: false, error: `Too many alerts (max ${PUSH_ALERTS_MAX_ITEMS})` }, 400, 0);
+    }
+    const nowMs = Date.now();
+    const hktNow = getHktDateParts(nowMs).formatted;
+    const sanitized = [];
+    for (let i = 0; i < payload.items.length; i++) {
+      const raw = payload.items[i];
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return jsonResp({ ok: false, error: `Invalid alert item at index ${i}` }, 400, 0);
+      }
+      const symbol = String(raw.symbol || "").trim().toUpperCase();
+      if (!ALERT_SYM_RE.test(symbol)) {
+        return jsonResp({ ok: false, error: `Invalid alert symbol at index ${i}` }, 400, 0);
+      }
+      const condition = String(raw.condition || "").trim().toLowerCase();
+      if (condition !== "gte" && condition !== "lte") {
+        return jsonResp({ ok: false, error: `Invalid alert condition at index ${i} (expected gte or lte)` }, 400, 0);
+      }
+      const targetPrice = Number(raw.target_price);
+      if (!Number.isFinite(targetPrice) || targetPrice <= 0) {
+        return jsonResp({ ok: false, error: `Invalid target_price at index ${i} (must be > 0)` }, 400, 0);
+      }
+      const id = typeof raw.id === "string" && raw.id.trim()
+        ? raw.id.trim().slice(0, 80)
+        : `al-${nowMs}-${i}`;
+      const note = typeof raw.note === "string" ? raw.note.trim().slice(0, 200) : "";
+      const enabled = raw.enabled === undefined ? true : toBool(raw.enabled, true);
+      const triggered = raw.triggered === undefined ? false : toBool(raw.triggered, false);
+      const triggeredAtHkt = triggered && typeof raw.triggered_at_hkt === "string" && raw.triggered_at_hkt.trim()
+        ? raw.triggered_at_hkt.trim()
+        : null;
+      const rawTrigPx = raw.triggered_price;
+      const triggeredPrice = triggered && rawTrigPx !== null && rawTrigPx !== undefined
+        && Number.isFinite(Number(rawTrigPx)) && Number(rawTrigPx) > 0
+        ? +Number(rawTrigPx).toFixed(4)
+        : null;
+      const createdAtHkt = typeof raw.created_at_hkt === "string" && raw.created_at_hkt.trim()
+        ? raw.created_at_hkt.trim()
+        : hktNow;
+
+      sanitized.push({
+        id,
+        symbol,
+        condition,
+        target_price: +targetPrice.toFixed(4),
+        note,
+        enabled,
+        triggered,
+        triggered_at_hkt: triggeredAtHkt,
+        triggered_price: triggeredPrice,
+        created_at_hkt: createdAtHkt,
+      });
+    }
+
+    const updatedAt = new Date(nowMs).toISOString();
+    const bundle = {
+      version: 1,
+      updated_at: updatedAt,
+      items: sanitized,
+    };
+    await env.WARROOM_KV.put(PUSH_ALERTS_KEY, JSON.stringify(bundle));
+    return jsonResp({ ok: true, data: bundle, updated_at: updatedAt, count: sanitized.length }, 200, 0);
+  }
+  return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res || !res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchSnapshotPricesMap(symbols, apiKey) {
+  const prices = {};
+  if (!Array.isArray(symbols) || !symbols.length || !apiKey) return prices;
+  for (let i = 0; i < symbols.length; i += 45) {
+    const batch = symbols.slice(i, i + 45);
+    try {
+      const snap = await fetchMassive(
+        `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(batch.join(","))}`,
+        apiKey
+      );
+      for (const t of (snap && snap.tickers) || []) {
+        const sym = String((t && t.ticker) || "").trim().toUpperCase();
+        const px = resolveSnapshotPrice(t, 0);
+        if (sym && px > 0) prices[sym] = px;
+      }
+    } catch (_) {}
+  }
+  return prices;
+}
+
+async function runPushAlertMonitorCron(env, nowMs = Date.now()) {
+  if (!env || !env.WARROOM_KV) return { ok: false, skipped: "NO_WARROOM_KV" };
+
+  const hkt = getHktDateParts(nowMs);
+  const et = getEtClockInfo(new Date(nowMs));
+  const summaryEvents = [];
+  let alertsTriggered = 0;
+  let stopsTriggered = 0;
+  let pendingTriggered = 0;
+
+  const [alertsBundle, paperData, summaryData, lastSummaryRaw] = await Promise.all([
+    readPriceAlerts(env),
+    fetchJsonWithTimeout(PAPER_TRADE_JSON_URL, 8000),
+    fetchJsonWithTimeout(SUMMARY_JSON_URL, 8000),
+    env.WARROOM_KV.get(PUSH_LAST_SUMMARY_KEY, { type: "text" }).catch(() => null),
+  ]);
+
+  if (summaryData && typeof summaryData === "object") {
+    const latestDate = String(summaryData.latest_date || "").trim();
+    const verdict = String(((summaryData.trading_system_gates || {}).verdict_v24) || "").trim().toUpperCase();
+    let prevState = null;
+    if (lastSummaryRaw) {
+      try { prevState = JSON.parse(lastSummaryRaw); } catch (_) { prevState = null; }
+    }
+    if (!prevState || typeof prevState !== "object") {
+      if (latestDate || verdict) {
+        await env.WARROOM_KV.put(PUSH_LAST_SUMMARY_KEY, JSON.stringify({
+          latest_date: latestDate,
+          verdict_v24: verdict,
+          updated_at: new Date(nowMs).toISOString(),
+        }));
+      }
+    } else {
+      let stateChanged = false;
+      const prevDate = String(prevState.latest_date || "").trim();
+      const prevVerdict = String(prevState.verdict_v24 || "").trim().toUpperCase();
+      if (latestDate && latestDate !== prevDate) {
+        stateChanged = true;
+        summaryEvents.push("report");
+        await dispatchPushNotification(env, {
+          topic: "report",
+          title: `盤後日報已更新 (${latestDate})`,
+          body: verdict ? `最新戰報已發佈，GATE-08：${verdict}` : `最新美股動能日報已發佈 (${latestDate})。`,
+          severity: "success",
+          idempotency_key: `report:${latestDate}`,
+        }, nowMs);
+      }
+      if (verdict && verdict !== prevVerdict) {
+        stateChanged = true;
+        summaryEvents.push("gate");
+        const gateSeverity = verdict === "HARD_LOCK" ? "critical" : (verdict === "OPEN" ? "success" : "warn");
+        await dispatchPushNotification(env, {
+          topic: "gate",
+          title: `市場大閘轉燈：${prevVerdict || "N/A"} → ${verdict}`,
+          body: `GATE-08 狀態已由 ${prevVerdict || "未知"} 轉為 ${verdict}${latestDate ? ` (${latestDate})` : ""}。`,
+          severity: gateSeverity,
+          idempotency_key: `gate:${latestDate || et.dateStr}:${prevVerdict}->${verdict}`,
+        }, nowMs);
+      }
+      if (stateChanged) {
+        await env.WARROOM_KV.put(PUSH_LAST_SUMMARY_KEY, JSON.stringify({
+          latest_date: latestDate || prevDate,
+          verdict_v24: verdict || prevVerdict,
+          updated_at: new Date(nowMs).toISOString(),
+        }));
+      }
+    }
+  }
+
+  const symSet = new Set();
+  const alertItems = Array.isArray(alertsBundle.items) ? alertsBundle.items : [];
+  for (const a of alertItems) {
+    if (!a || a.enabled === false || a.triggered === true) continue;
+    const sym = String(a.symbol || "").trim().toUpperCase();
+    if (ALERT_SYM_RE.test(sym)) symSet.add(sym);
+  }
+
+  const trades = paperData && Array.isArray(paperData.trades) ? paperData.trades : [];
+  const openTrades = [];
+  const pendingTrades = [];
+  for (const t of trades) {
+    if (!t || typeof t !== "object") continue;
+    const st = String(t.status || "").trim().toUpperCase();
+    const sym = String(t.ticker || t.Ticker || t.symbol || "").trim().toUpperCase();
+    if (!sym) continue;
+    if (st === "OPEN") {
+      openTrades.push(t);
+      symSet.add(sym);
+    } else if (st === "PENDING") {
+      pendingTrades.push(t);
+      symSet.add(sym);
+    }
+  }
+
+  const pendingOrders = paperData && Array.isArray(paperData.pending_orders) ? paperData.pending_orders : [];
+  const allPending = pendingOrders.concat(pendingTrades);
+  for (const o of pendingOrders) {
+    if (!o || typeof o !== "object") continue;
+    const sym = String(o.ticker || o.Ticker || o.symbol || "").trim().toUpperCase();
+    if (sym) symSet.add(sym);
+  }
+
+  const symbols = Array.from(symSet);
+  const priceMap = symbols.length && env.MASSIVE_API_KEY
+    ? await fetchSnapshotPricesMap(symbols, env.MASSIVE_API_KEY)
+    : {};
+
+  let alertsDirty = false;
+  for (const a of alertItems) {
+    if (!a || a.enabled === false || a.triggered === true) continue;
+    const sym = String(a.symbol || "").trim().toUpperCase();
+    const targetPx = Number(a.target_price || 0);
+    const price = Number(priceMap[sym] || 0);
+    if (!(price > 0 && targetPx > 0)) continue;
+    const hit = a.condition === "gte" ? price >= targetPx : price <= targetPx;
+    if (!hit) continue;
+
+    a.triggered = true;
+    a.triggered_at_hkt = hkt.formatted;
+    a.triggered_price = +price.toFixed(4);
+    alertsDirty = true;
+    alertsTriggered++;
+
+    const dirLabel = a.condition === "gte" ? "升穿" : "跌穿";
+    const noteSuffix = a.note ? ` · ${a.note}` : "";
+    await dispatchPushNotification(env, {
+      topic: "price",
+      symbol: sym,
+      severity: "warn",
+      title: `到價提醒：${sym} ${dirLabel} $${targetPx.toFixed(2)}`,
+      body: `現價 $${price.toFixed(2)}${noteSuffix}`,
+      idempotency_key: `price:${a.id}:${targetPx}:${Math.floor(nowMs / 60000)}`,
+    }, nowMs);
+  }
+  if (alertsDirty) {
+    alertsBundle.updated_at = new Date(nowMs).toISOString();
+    await env.WARROOM_KV.put(PUSH_ALERTS_KEY, JSON.stringify(alertsBundle));
+  }
+
+  if (openTrades.length || allPending.length) {
+    const dedupKvKey = `push:dedup:${et.dateStr}`;
+    let dedupMap = {};
+    try {
+      const dedupRaw = await env.WARROOM_KV.get(dedupKvKey, { type: "text" });
+      if (dedupRaw) {
+        const parsed = JSON.parse(dedupRaw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) dedupMap = parsed;
+      }
+    } catch (_) {}
+    let dedupDirty = false;
+
+    for (const t of openTrades) {
+      const sym = String(t.ticker || t.Ticker || t.symbol || "").trim().toUpperCase();
+      const stopPrice = Number(t.current_stop || t.init_stop || 0);
+      const price = Number(priceMap[sym] || 0);
+      if (!(price > 0 && stopPrice > 0 && price <= stopPrice)) continue;
+      const dedupKey = `stop:${sym}:${stopPrice}`;
+      if (dedupMap[dedupKey]) continue;
+
+      dedupMap[dedupKey] = hkt.formatted;
+      dedupDirty = true;
+      stopsTriggered++;
+      await dispatchPushNotification(env, {
+        topic: "stop",
+        symbol: sym,
+        severity: "critical",
+        title: `止損警報：${sym} 跌穿 $${stopPrice.toFixed(2)}`,
+        body: `模擬倉 ${sym} 現價 $${price.toFixed(2)} 已觸及或跌穿止損位 $${stopPrice.toFixed(2)}。`,
+        idempotency_key: `${et.dateStr}:${dedupKey}`,
+      }, nowMs);
+    }
+
+    for (const o of allPending) {
+      if (!o || typeof o !== "object") continue;
+      const sym = String(o.ticker || o.Ticker || o.symbol || "").trim().toUpperCase();
+      const triggerPx = Number(o.buy_stop_price || o.Buy_Stop_Price || o.entry_price || o.trigger_price || o.pivot || 0);
+      const price = Number(priceMap[sym] || 0);
+      if (!(price > 0 && triggerPx > 0 && price >= triggerPx)) continue;
+      const dedupKey = `pending:${sym}:${triggerPx}`;
+      if (dedupMap[dedupKey]) continue;
+
+      dedupMap[dedupKey] = hkt.formatted;
+      dedupDirty = true;
+      pendingTriggered++;
+      await dispatchPushNotification(env, {
+        topic: "pending",
+        symbol: sym,
+        severity: "warn",
+        title: `掛單到價：${sym} 升穿 $${triggerPx.toFixed(2)}`,
+        body: `模擬倉掛單 ${sym} 現價 $${price.toFixed(2)} 已達買入觸發價 $${triggerPx.toFixed(2)}。`,
+        idempotency_key: `${et.dateStr}:${dedupKey}`,
+      }, nowMs);
+    }
+
+    if (dedupDirty) {
+      await env.WARROOM_KV.put(dedupKvKey, JSON.stringify(dedupMap), { expirationTtl: 7 * 86400 });
+    }
+  }
+
+  return {
+    ok: true,
+    symbols_checked: symbols.length,
+    summary_events: summaryEvents,
+    alerts_triggered: alertsTriggered,
+    stops_triggered: stopsTriggered,
+    pending_triggered: pendingTriggered,
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
@@ -1236,16 +2141,51 @@ export default {
     const isDrawingsRoute = pathname.startsWith("/drawings/");
     const isBarsRoute = pathname === "/bars";
     const isQuoteRoute = pathname === "/quote";
+    const isNotifySettingsRoute = pathname === "/notify/settings";
+    const isNotifyRoute = pathname === "/notify";
+    const isNotifyInboxRoute = pathname === "/notify/inbox";
+    const isAlertsRoute = pathname === "/alerts";
 
-    if (request.method !== "GET" && request.method !== "PUT") {
+    if (request.method !== "GET" && request.method !== "PUT" && request.method !== "POST") {
       return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
     }
-    if (request.method === "PUT" && !isDrawingsRoute) {
+    if (request.method === "PUT" && !isDrawingsRoute && !isNotifySettingsRoute && !isAlertsRoute) {
+      return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
+    }
+    if (request.method === "POST" && !isNotifyRoute) {
       return jsonResp({ ok: false, error: "Method not allowed" }, 405, 0);
     }
 
     try {
       // Authenticated War Room App routes (check auth BEFORE any cache lookup or upstream call)
+      if (isNotifySettingsRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        return await handleNotifySettingsRoute(request, env);
+      }
+
+      if (isNotifyRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        return await handleNotifyRoute(request, env);
+      }
+
+      if (isNotifyInboxRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        return await handleNotifyInboxRoute(url, env);
+      }
+
+      if (isAlertsRoute) {
+        if (!isAuthorized(request, env)) {
+          return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
+        }
+        return await handleAlertsRoute(request, env);
+      }
+
       if (isDrawingsRoute) {
         if (!isAuthorized(request, env)) {
           return jsonResp({ ok: false, error: "Unauthorized" }, 401, 0);
@@ -1328,6 +2268,16 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
+    const cronExpr = String((event && event.cron) || "").trim();
+    if (cronExpr === "* 13-21 * * 1-5") {
+      const monitorJob = runPushAlertMonitorCron(env);
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(monitorJob);
+      } else {
+        await monitorJob;
+      }
+      return;
+    }
     if (!env.MASSIVE_API_KEY) return;
     const et = getEtClockInfo();
     const parts = new Intl.DateTimeFormat("en-US", {

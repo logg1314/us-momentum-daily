@@ -21091,6 +21091,17 @@ bootApp();
       });
       wrap.appendChild(engineBtn);
 
+      var alertsBtn = document.createElement("button");
+      alertsBtn.type = "button";
+      alertsBtn.id = "wr-btn-alerts";
+      alertsBtn.className = "wr-hud-btn";
+      alertsBtn.textContent = "🔔 提醒";
+      alertsBtn.title = "開啟通知與到價提醒";
+      alertsBtn.addEventListener("click", function() {
+        callOpenAlerts();
+      });
+      wrap.appendChild(alertsBtn);
+
       var mwBtn = document.createElement("button");
       mwBtn.type = "button";
       mwBtn.id = "wr-btn-multiwin";
@@ -21129,6 +21140,18 @@ bootApp();
           });
         } catch (e) {
           toast(failLabel + "：" + errMsg(e));
+        }
+      }
+      function callOpenAlerts() {
+        var cur = getNative();
+        if (!cur) return;
+        try {
+          var p = cur.openAlerts ? cur.openAlerts(null, "warroom") : cur.openWindow("alerts");
+          Promise.resolve(p).catch(function(e) {
+            toast("開啟通知與到價提醒失敗：" + errMsg(e));
+          });
+        } catch (e) {
+          toast("開啟通知與到價提醒失敗：" + errMsg(e));
         }
       }
 
@@ -21184,6 +21207,9 @@ bootApp();
         }
       });
       addSep();
+      addItem("🔔 通知與到價提醒", function() {
+        callOpenAlerts();
+      });
       addItem("⚡ 本地引擎控制台", function() {
         callOpenWindow("engine", null, "開啟本地引擎失敗");
       });

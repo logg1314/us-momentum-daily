@@ -175,3 +175,46 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      - name: Send optional War Room push notification (/notify)
+        if: always() && github.event.action != 'combat_feed_updated' && steps.guard.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          WARROOM_APP_TOKEN: ${{ secrets.WARROOM_APP_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ -z "${WARROOM_APP_TOKEN:-}" ]; then
+            echo "ℹ️ WARROOM_APP_TOKEN not set; skipping /notify."
+            exit 0
+          fi
+          PAYLOAD="$(python3 -c '
+          import datetime, json, os
+          status = os.environ.get("JOB_STATUS", "unknown").strip().lower()
+          run_id = os.environ.get("RUN_ID", "0").strip()
+          run_num = os.environ.get("RUN_NUMBER", "0").strip()
+          event_name = os.environ.get("EVENT_NAME", "").strip()
+          latest_date = ""
+          if os.path.exists("data/summary.json"):
+              try:
+                  latest_date = str(json.load(open("data/summary.json", encoding="utf-8")).get("latest_date") or "").strip()
+              except Exception:
+                  latest_date = ""
+          date_lbl = latest_date or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+          ok = status == "success"
+          payload = {
+              "topic": "report",
+              "title": f"戰情室盤後日報已更新 ({date_lbl})" if ok else f"戰情室日報更新失敗 ({status})",
+              "body": f"daily_update 狀態：{status}｜日期：{date_lbl}｜觸發：{event_name}｜Run #{run_num}",
+              "severity": "success" if ok else "critical",
+              "idempotency_key": f"daily-update-{date_lbl}-{status}-{run_id}",
+          }
+          print(json.dumps(payload, ensure_ascii=False))
+          ')"
+          curl -fsS --max-time 10 -X POST "https://massive-proxy.logg1314156.workers.dev/notify" \
+            -H "Authorization: Bearer ${WARROOM_APP_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data "$PAYLOAD" >/dev/null || true
+
